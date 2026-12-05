@@ -1,20 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxMP4.h"
+#ifdef KODI_XODK_PLAYER_PROBE
+#include "XodkPlayer.h"
+#define XboxPauseAudio SDL_PauseAudioDevice
+#define XboxClearAudio SDL_ClearQueuedAudio
+#define XboxQueuedBytes SDL_GetQueuedAudioSize
+#else
 #include "XboxYuy2.h"
 #include "NXDKPlayer.h"
 #include "cores/DataCacheCore.h"
 #include "utils/log.h"
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <limits>
-#include <SDL.h>
+#ifndef KODI_XODK_PLAYER_PROBE
+#include "XboxAudio.h"
+#ifndef XODK
 #include <pbkit/pbkit.h>
 #include <pbgl.h>
+#endif
+#endif
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#ifndef KODI_XODK_PLAYER_PROBE
 #include <libswscale/swscale.h>
+#endif
 }
 
 namespace
@@ -49,11 +62,15 @@ void CXboxMP4::ClearPictures()
 }
 CXboxMP4::~CXboxMP4()
 {
+#ifndef XODK
   if (m_previousSwapInterval >= 0) pbgl_set_swap_interval(m_previousSwapInterval);
+#endif
   ClearPictures();
   av_frame_free(&m_pending);
+#ifndef KODI_XODK_PLAYER_PROBE
   if (m_surface) MmFreeContiguousMemory(m_surface);
   sws_freeContext(m_scale);
+#endif
   av_packet_free(&m_packet);
   av_frame_free(&m_frame);
   avcodec_free_context(&m_video);
@@ -63,7 +80,7 @@ CXboxMP4::~CXboxMP4()
   avio_context_free(&m_io);
 }
 
-bool CXboxMP4::Open(const std::string& path, CNXDKPlayer& p, double& fps, bool videoOnly)
+bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, bool videoOnly)
 {
   if (!p.m_file.Open(path)) { CLog::Log(LOGERROR, "MP4 could not open {}", path); return false; }
   m_format = avformat_alloc_context();
@@ -108,6 +125,7 @@ bool CXboxMP4::Open(const std::string& path, CNXDKPlayer& p, double& fps, bool v
   CLog::Log(LOGINFO, "MP4 header {}x{} fps={} duration={}", p.m_width, p.m_height, fps, p.m_duration);
   if (p.m_width <= 0 || p.m_width > 1280 || p.m_height <= 0 || p.m_height > 720 ||
       !std::isfinite(fps) || fps <= 0 || fps > 60 || p.m_duration <= 0) return false;
+#ifndef XODK
   // NV2A's packed YUV sampler uses limited-range BT.601. Other encodings
   // use the RGB conversion path.
   const auto matrix = m_video->colorspace;
@@ -121,6 +139,7 @@ bool CXboxMP4::Open(const std::string& path, CNXDKPlayer& p, double& fps, bool v
         m_pitch * m_height, 0, 0x03ffffff, 4096, PAGE_READWRITE | PAGE_WRITECOMBINE));
   }
   CLog::Log(LOGINFO, "MP4 texture path: {}", UsesYuy2() ? "NV2A YUY2" : "RGB");
+#endif
   m_audioIndex = videoOnly ? -1 : av_find_best_stream(m_format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
   if (m_audioIndex >= 0) {
     auto* stream = m_format->streams[m_audioIndex];
@@ -135,12 +154,14 @@ bool CXboxMP4::Open(const std::string& path, CNXDKPlayer& p, double& fps, bool v
   }
   // Block the GUI on vblank instead of spinning on a full flip queue.
   // The decoder needs that CPU time on the single-core Xbox.
+#ifndef XODK
   m_previousSwapInterval = pbgl_get_swap_interval();
   if (m_previousSwapInterval == 0) pbgl_set_swap_interval(1);
+#endif
   return true;
 }
 
-int CXboxMP4::Decode(CNXDKPlayer& p, bool video, const AVPacket* packet, double minimumPts)
+int CXboxMP4::Decode(CXboxPlaybackHost& p, bool video, const AVPacket* packet, double minimumPts)
 {
   auto* codec = video ? m_video : m_audio;
   int rc = avcodec_send_packet(codec, packet);
@@ -176,7 +197,11 @@ int CXboxMP4::Decode(CNXDKPlayer& p, bool video, const AVPacket* packet, double 
         for (unsigned i = 0; i < samples.count; ++i)
           for (int ch = 0; ch < 2; ++ch)
             samples.interleaved[2*i+ch] = reinterpret_cast<float*>(m_frame->extended_data[ch])[i];
+        #ifdef KODI_XODK_PLAYER_PROBE
+        if (!p.Queue(samples.interleaved, samples.count)) return AVERROR(EIO);
+#else
         CNXDKPlayer::AudioFrame(nullptr, &samples, &p);
+#endif
       }
     }
     av_frame_unref(m_frame);
@@ -184,11 +209,18 @@ int CXboxMP4::Decode(CNXDKPlayer& p, bool video, const AVPacket* packet, double 
   return rc == AVERROR(EAGAIN) || rc == AVERROR_EOF ? 0 : rc;
 }
 
-bool CXboxMP4::Present(CNXDKPlayer& p, double seconds)
+bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
 {
   const double unit = av_q2d(m_format->streams[m_videoIndex]->time_base);
   if (m_pictures.empty() || m_pictures.front()->best_effort_timestamp * unit > seconds)
     return true;
+#ifdef KODI_XODK_PLAYER_PROBE
+  AVFrame* frame = m_pictures.front();
+  m_pictures.pop_front();
+  bool shown = p.Show(frame);
+  av_frame_free(&frame);
+  return shown;
+#else
   if (UsesYuy2())
   {
     std::lock_guard<std::mutex> lock(p.m_frameLock);
@@ -244,8 +276,10 @@ bool CXboxMP4::Present(CNXDKPlayer& p, double seconds)
   av_frame_free(&latest);
   if (ok) p.m_frameReady = p.m_frameDirty = true;
   return ok;
+#endif
 }
 
+#ifndef KODI_XODK_PLAYER_PROBE
 void CXboxMP4::UploadYuy2()
 {
   if (!m_pending) return;
@@ -254,7 +288,9 @@ void CXboxMP4::UploadYuy2()
 }
 void CXboxMP4::BindYuy2() const { XboxVideo::BindYuy2(m_surface, m_pitch, m_width, m_height); }
 
-bool CXboxMP4::Run(CNXDKPlayer& p)
+#endif
+
+bool CXboxMP4::Run(CXboxPlaybackHost& p)
 {
   using Clock = std::chrono::steady_clock;
   auto began = Clock::now();
@@ -269,6 +305,9 @@ bool CXboxMP4::Run(CNXDKPlayer& p)
   if (p.m_start > 0) p.m_seek = static_cast<int64_t>(p.m_start * 1000);
   auto report = began;
   while (!p.m_bStop && !p.m_failed) {
+#ifdef KODI_XODK_PLAYER_PROBE
+    p.Poll();
+#endif
     const auto requested = p.m_seek.exchange(-1);
     if (requested >= 0) {
       if (av_seek_frame(m_format, -1, requested * 1000, AVSEEK_FLAG_BACKWARD) < 0) return false;
@@ -281,8 +320,8 @@ bool CXboxMP4::Run(CNXDKPlayer& p)
       avcodec_flush_buffers(m_video);
       if (m_audio) {
         avcodec_flush_buffers(m_audio);
-        SDL_PauseAudioDevice(p.m_audioDevice, 1);
-        SDL_ClearQueuedAudio(p.m_audioDevice);
+        XboxPauseAudio(p.m_audioDevice, 1);
+        XboxClearAudio(p.m_audioDevice);
       }
       p.m_audioSamples = 0;
       start = requested / 1000.0;
@@ -290,14 +329,18 @@ bool CXboxMP4::Run(CNXDKPlayer& p)
       lastMedia = -1;
       eof = running = false;
       began = Clock::now();
+#ifdef KODI_XODK_PLAYER_PROBE
+      p.SetPosition(requested);
+#else
       auto& cache = CDataCacheCore::GetInstance();
       const auto offset = requested - cache.GetPlayTime();
       cache.SetPlayTimes(0, requested, 0, p.m_duration * 1000);
       cache.SeekFinished(offset);
       p.m_callback.OnPlayBackSeek(requested, offset);
+#endif
     }
     if (p.m_paused) {
-      if (!paused && m_audio) SDL_PauseAudioDevice(p.m_audioDevice, 1);
+      if (!paused && m_audio) XboxPauseAudio(p.m_audioDevice, 1);
       paused = true;
       const auto before = Clock::now();
       SDL_Delay(5);
@@ -305,11 +348,11 @@ bool CXboxMP4::Run(CNXDKPlayer& p)
       lastProgress = Clock::now();
       continue;
     }
-    if (paused && m_audio && running) SDL_PauseAudioDevice(p.m_audioDevice, 0);
+    if (paused && m_audio && running) XboxPauseAudio(p.m_audioDevice, 0);
     paused = false;
-    const unsigned queued = m_audio ? SDL_GetQueuedAudioSize(p.m_audioDevice)/8 : 0;
+    const unsigned queued = m_audio ? XboxQueuedBytes(p.m_audioDevice)/8 : 0;
     if (!running && (!m_audio || queued >= static_cast<unsigned>(p.m_rate/8) || eof)) {
-      if (m_audio) SDL_PauseAudioDevice(p.m_audioDevice, 0);
+      if (m_audio) XboxPauseAudio(p.m_audioDevice, 0);
       running = true;
       began = Clock::now();
     }
@@ -330,7 +373,11 @@ bool CXboxMP4::Run(CNXDKPlayer& p)
       const auto beforePresent = Clock::now();
       if (!Present(p, eof && !queued ? std::numeric_limits<double>::infinity() : now)) return false;
       presentTime += Clock::now() - beforePresent;
+#ifdef KODI_XODK_PLAYER_PROBE
+      p.SetPosition(static_cast<int64_t>(now*1000));
+#else
       CDataCacheCore::GetInstance().SetPlayTimes(0, now*1000, 0, p.m_duration*1000);
+#endif
     }
     if (Clock::now()-report >= std::chrono::seconds(5) || (eof && !queued && m_pictures.empty())) {
       CLog::Log(LOGINFO, "MP4 wall={}ms media={}ms decoded={} presented={} samples={} underruns={}",

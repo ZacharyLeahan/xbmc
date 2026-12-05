@@ -8,7 +8,12 @@
 
 #include "platform/MessagePrinter.h"
 
+#ifdef XODK
+#include <xodk/debug/output.h>
+#define debugPrint xodk_debug_output_print
+#else
 #include <hal/debug.h>
+#endif
 
 void CMessagePrinter::DisplayMessage(const std::string& message)
 {

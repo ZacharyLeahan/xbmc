@@ -61,6 +61,9 @@ CThreadImplWin::CThreadImplWin(std::thread::native_handle_type handle) : IThread
 
 void CThreadImplWin::SetThreadInfo(const std::string& name)
 {
+#ifdef XODK
+  CLog::Log(LOGDEBUG, "Thread {} started (id {})", name, GetCurrentThreadId());
+#else
   const unsigned int MS_VC_EXCEPTION = 0x406d1388;
 
 #pragma pack(push,8)
@@ -86,6 +89,7 @@ void CThreadImplWin::SetThreadInfo(const std::string& name)
   {
   }
 
+#endif
 #ifndef _XBOX
   CWIN32Util::SetThreadLocalLocale(true); // avoid crashing with setlocale(), see https://connect.microsoft.com/VisualStudio/feedback/details/794122
 #endif

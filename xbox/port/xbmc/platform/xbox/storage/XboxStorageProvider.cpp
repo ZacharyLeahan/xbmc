@@ -17,7 +17,11 @@
 #include "platform/win32/CharsetConverter.h"
 
 #include <windows.h>
+#ifdef XODK
+#include <xodk/console/storage.h>
+#else
 #include <nxdk/mount.h>
+#endif
 
 const struct HddDrive
 {
@@ -68,7 +72,12 @@ void CXboxStorageProvider::Initialize()
   for (int i = 5; i < sizeof(drives) / sizeof(HddDrive); ++i)
   {
     std::string strPath = StringUtils::Format("\\Device\\Harddisk{}\\Partition{}\\", drives[i].haddrive, drives[i].partition);
+#ifdef XODK
+    if (!xodk_console_is_drive_mounted(drives[i].letter))
+      xodk_console_mount_drive(drives[i].letter, strPath.c_str());
+#else
     nxMountDrive(drives[i].letter, strPath.c_str());
+#endif
   }
 }
 

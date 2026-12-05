@@ -45,8 +45,12 @@ struct AxisConfig {
 };
 typedef std::vector<AxisConfig> AxesConfig; // [<axis, isTrigger, rest state value>]
 
+#ifdef XODK
+#include <SDL3/SDL.h>
+#else
 #include <SDL_joystick.h>
 #include <SDL_events.h>
+#endif
 
 #define MAX_AXISAMOUNT 32768
 
@@ -107,6 +111,7 @@ private:
 
   std::vector<AxisState> m_Axes;
   int m_AxisIdx; // active axis
+  bool m_buttonConsumed{false};
   int m_ButtonIdx; // active button
   uint8_t m_HatState; // state of active hat
   int m_HatIdx; // active hat

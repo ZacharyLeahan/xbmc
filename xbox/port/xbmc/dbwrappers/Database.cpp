@@ -28,7 +28,7 @@
 #endif
 
 #include <memory>
-#ifdef NXDK
+#if defined(NXDK) || defined(XODK)
 #include <windows.h> // GetLastError()
 #endif
 

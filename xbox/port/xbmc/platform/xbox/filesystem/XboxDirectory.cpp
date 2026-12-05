@@ -19,7 +19,6 @@
 
 #include "platform/xbox/XBOXUtil.h"
 
-#include <nxdk/mount.h>
 
 #include <windows.h>
 
@@ -158,7 +157,7 @@ bool CXboxDirectory::GetDirectory(const CURL& url, CFileItemList &items)
       pItem->m_dateTime = 0;
 
     if (!pItem->m_bIsFolder)
-        pItem->m_dwSize = (__int64(findData.nFileSizeHigh) << 32) + findData.nFileSizeLow;
+        pItem->m_dwSize = (static_cast<int64_t>(findData.nFileSizeHigh) << 32) + findData.nFileSizeLow;
 
     items.Add(pItem);
   } while (FindNextFileA(hSearch, &findData));

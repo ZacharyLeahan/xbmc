@@ -7,13 +7,13 @@
  */
 
 #ifndef TARGET_WINDOWS
-#ifndef NXDK
+#if !defined(NXDK) && !defined(XODK)
 #error This file is for win32 platforms only
 #endif
 #endif //!TARGET_WINDOWS
 
 #include "Win32InterfaceForCLog.h"
-#ifndef NXDK
+#if !defined(NXDK) && !defined(XODK)
 #include "platform/win32/WIN32Util.h"
 #endif
 #include "utils/StringUtils.h"
@@ -36,7 +36,7 @@ bool CWin32InterfaceForCLog::OpenLogFile(const std::string& logFilename, const s
   if (m_hFile != INVALID_HANDLE_VALUE)
     return false; // file was already opened
 
-#ifdef NXDK
+#if defined(NXDK) || defined(XODK)
   std::string strLogFileW(logFilename);
   std::string strLogFileOldW(backupOldLogToFilename);
 #else
@@ -49,14 +49,14 @@ bool CWin32InterfaceForCLog::OpenLogFile(const std::string& logFilename, const s
 
   if (!strLogFileOldW.empty())
   {
-#ifdef NXDK
+#if defined(NXDK) || defined(XODK)
     (void)DeleteFileA(strLogFileOldW.c_str()); // if it's failed, try to continue
 #else
     (void)DeleteFileW(strLogFileOldW.c_str()); // if it's failed, try to continue
 #endif
 #ifdef TARGET_WINDOWS_STORE
     (void)MoveFileEx(strLogFileW.c_str(), strLogFileOldW.c_str(), MOVEFILE_REPLACE_EXISTING); // if it's failed, try to continue
-#elif defined(NXDK)
+#elif defined(NXDK) || defined(XODK)
     (void)MoveFileA(strLogFileW.c_str(), strLogFileOldW.c_str()); // if it's failed, try to continue
 #else
     (void)MoveFileW(strLogFileW.c_str(), strLogFileOldW.c_str()); // if it's failed, try to continue
@@ -66,7 +66,7 @@ bool CWin32InterfaceForCLog::OpenLogFile(const std::string& logFilename, const s
 #ifdef TARGET_WINDOWS_STORE
   m_hFile = CreateFile2(strLogFileW.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
                                   CREATE_ALWAYS, NULL);
-#elif defined(NXDK)
+#elif defined(NXDK) || defined(XODK)
   m_hFile = CreateFileA(strLogFileW.c_str(), GENERIC_WRITE, FILE_SHARE_READ, NULL,
     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 #else
@@ -80,7 +80,7 @@ bool CWin32InterfaceForCLog::OpenLogFile(const std::string& logFilename, const s
   static const unsigned char BOM[3] = { 0xEF, 0xBB, 0xBF };
   DWORD written;
   (void)WriteFile(m_hFile, BOM, sizeof(BOM), &written, NULL); // write BOM, ignore possible errors
-#ifdef NXDK
+#if defined(NXDK) || defined(XODK)
   IO_STATUS_BLOCK ioStatus;
   NtFlushBuffersFile(m_hFile, &ioStatus);
 #else
@@ -117,7 +117,7 @@ bool CWin32InterfaceForCLog::WriteStringToLog(const std::string& logString)
 void CWin32InterfaceForCLog::PrintDebugString(const std::string& debugString)
 {
 #ifdef _DEBUG
-#ifdef NXDK
+#if defined(NXDK) || defined(XODK)
   ::OutputDebugStringA(debugString.c_str());
   ::OutputDebugStringA("\n");
 #else

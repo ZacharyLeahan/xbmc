@@ -15,6 +15,9 @@
 
 // Native local playback with pl_mpeg and the optional FFmpeg MP4 backend.
 // Decoding/file I/O stay off the GUI thread; GL stays on the GUI thread.
+#ifdef XODK
+struct SDL_AudioStream;
+#endif
 class CNXDKPlayer final : public IPlayer, private CThread
 {
 public:
@@ -58,7 +61,11 @@ private:
   uint64_t m_bytesRead{0};
   unsigned m_fileSeeks{0};
   plm_t* m_decoder{nullptr};
+#ifdef XODK
+  SDL_AudioStream* m_audioDevice{};
+#else
   unsigned int m_audioDevice{0};
+#endif
   bool m_audioInitialized{false};
   int m_rate{0}, m_width{0}, m_height{0}, m_textureWidth{0}, m_textureHeight{0};
   int m_imageWidth{0}, m_imageHeight{0};

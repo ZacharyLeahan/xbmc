@@ -12,7 +12,10 @@
 #include <string>
 #include <thread>
 
-#if !defined(TARGET_WINDOWS) && !defined(_XBOX)
+#if defined(XODK)
+#include <cstdint>
+#include <ctime>
+#elif !defined(TARGET_WINDOWS) && !defined(_XBOX)
 #include "PlatformDefs.h"
 #else
 // This is needed, a forward declaration of FILETIME

@@ -13,6 +13,7 @@
 #include "Util.h"
 #include "URL.h"
 
+#include <cassert>
 #include <sys/stat.h>
 
 using namespace XFILE;
@@ -78,6 +79,9 @@ bool CXboxFile::Exists(const CURL& url)
 
 int CXboxFile::Stat(const CURL& url, struct __stat64* buffer)
 {
+#ifdef XODK
+  return stat(GetLocal(url).c_str(), buffer);
+#else
   std::string strFile = GetLocal(url);
 
   HANDLE hSearch;
@@ -103,6 +107,7 @@ int CXboxFile::Stat(const CURL& url, struct __stat64* buffer)
   buffer->st_ctime = static_cast<__time64_t>(findData.ftCreationTime.dwLowDateTime);
 
   return 0;
+#endif
 }
 
 bool CXboxFile::SetHidden(const CURL &url, bool hidden)

@@ -152,7 +152,20 @@ int LocalFileTimeToFileTime(const FileTime* localFileTime, FileTime* fileTime)
 
   FILETIME file;
 
+#ifdef XODK
+  TIME_ZONE_INFORMATION zone{};
+  if (::GetTimeZoneInformation(&zone) == TIME_ZONE_ID_INVALID)
+    return 0;
+  LARGE_INTEGER utc{};
+  utc.LowPart = localFile.dwLowDateTime;
+  utc.HighPart = localFile.dwHighDateTime;
+  utc.QuadPart += static_cast<int64_t>(zone.Bias) * 600000000;
+  file.dwLowDateTime = utc.LowPart;
+  file.dwHighDateTime = utc.HighPart;
+  const int ret = 1;
+#else
   int ret = ::LocalFileTimeToFileTime(&localFile, &file);
+#endif
 
   fileTime->lowDateTime = file.dwLowDateTime;
   fileTime->highDateTime = file.dwHighDateTime;
