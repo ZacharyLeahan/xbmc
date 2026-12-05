@@ -82,7 +82,14 @@ CXboxMP4::~CXboxMP4()
 
 bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, bool videoOnly)
 {
-  if (!p.m_file.Open(path)) { CLog::Log(LOGERROR, "MP4 could not open {}", path); return false; }
+#ifdef KODI_XODK_PLAYER_PROBE
+  const bool opened = p.m_file.Open(path);
+#else
+  // FFmpeg's AVIO buffer handles read-ahead. Send its 64-bit AVI index offsets
+  // directly to the file backend, including offsets beyond 2 GiB.
+  const bool opened = p.m_file.Open(path, XFILE::READ_NO_BUFFER);
+#endif
+  if (!opened) { CLog::Log(LOGERROR, "MP4 could not open {}", path); return false; }
   m_format = avformat_alloc_context();
   m_packet = av_packet_alloc();
   m_frame = av_frame_alloc();
