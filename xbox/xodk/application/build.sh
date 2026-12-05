@@ -6,7 +6,7 @@ xbox=$(cd "$(dirname "$0")/../.." && pwd)
 src=$(python3 "$xbox/prepare.py")
 out="$xbox/build/omega-xodk"
 prefix=${FFMPEG_PREFIX:-"$xbox/build/xodk-ffmpeg"}
-cmake -S "$src" -B "$out" -DCMAKE_BUILD_TYPE=Release \
+cmake -S "$src" -B "$out" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   -DCMAKE_TOOLCHAIN_FILE="$xbox/xodk/application/toolchain.cmake" \
   -DKODI_XBOX_FFMPEG_PREFIX="$prefix" "$@"
 cmake --build "$out" --parallel "${JOBS:-4}"

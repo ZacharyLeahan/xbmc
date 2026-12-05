@@ -123,8 +123,16 @@ bool CGUIWindowVideoBase::OnMessage(CGUIMessage& message)
   switch ( message.GetMessage() )
   {
   case GUI_MSG_WINDOW_DEINIT:
-    if (message.GetParam1() == WINDOW_FULLSCREEN_VIDEO && m_canFilterAdvanced)
-      SetProperty("Xbox.PlaybackFilterPath", m_strFilterPath);
+    if (m_canFilterAdvanced && !m_filter.IsEmpty())
+    {
+      std::string rules;
+      if (m_filter.SaveAsJson(rules, false))
+      {
+        CURL path(m_vecItems->GetPath());
+        path.SetOption("filter", rules);
+        SetProperty("Xbox.PlaybackFilterPath", path.Get());
+      }
+    }
     if (m_thumbLoader.IsLoading())
       m_thumbLoader.StopThread();
     m_database.Close();
@@ -134,8 +142,9 @@ bool CGUIWindowVideoBase::OnMessage(CGUIMessage& message)
     {
       if (!GetProperty("Xbox.PlaybackFilterPath").asString().empty())
       {
-        if (message.GetParam1() == WINDOW_FULLSCREEN_VIDEO && message.GetStringParam(0).empty())
-          m_strFilterPath = GetProperty("Xbox.PlaybackFilterPath").asString();
+        // PreviousWindow sends WINDOW_INVALID as the previous window on return.
+        if (message.GetParam1() == WINDOW_INVALID && message.GetStringParam(0).empty())
+          m_vecItems->SetPath(GetProperty("Xbox.PlaybackFilterPath").asString());
         SetProperty("Xbox.PlaybackFilterPath", "");
       }
       m_database.Open();
