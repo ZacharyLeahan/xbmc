@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -eu
+flags=(--target=i686-pc-windows-gnu -march=pentium3 -mstackrealign -femulated-tls -U__MINGW32__ -U__MINGW64__ -U_WIN32 -UWIN32 -nostdlibinc -isystem "$sdk/include" -isystem "$sdk/include/stdlib" -isystem "$sdk/include/stdlib/c" -DXODK=1 -D_XBOX=1)
+for arg in "$@"; do
+    case "$arg" in -c|-S|-E|-M|-MM|--version) exec "$XODK_PLAYER_CC" "${flags[@]}" "$@";; esac
+done
+exec "$XODK_PLAYER_CC" "${flags[@]}" -nostdlib --ld-path="${XODK_LD:-ld.lld}" -Wl,--entry,_main,--subsystem,windows -L"$sdk/lib" "$@" -lxodk -lc++ -lc++abi -lunwind -lc -lclang_rt.builtins

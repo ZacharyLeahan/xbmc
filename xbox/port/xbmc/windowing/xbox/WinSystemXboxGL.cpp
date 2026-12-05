@@ -16,11 +16,17 @@
 #include "utils/log.h"
 #include "platform/xbox/StartupDiagnostics.h"
 
+#ifdef XODK
+#include <xodk/graphics/video.h>
+constexpr int REFRESH_60HZ = 60;
+constexpr int REFRESH_50HZ = 50;
+#else
 #include <hal/video.h>
 #include <pbgl.h>
 #include <pbkit/pbkit.h>
 
 #include <SDL.h>
+#endif
 
 void CWinSystemXboxGL::Register()
 {
@@ -36,16 +42,25 @@ bool CWinSystemXboxGL::DestroyWindowSystem()
 {
   // CApplication destroys GUI resources after DestroyRenderSystem(). Their
   // texture destructors still call GL, so release the context only here.
+#ifdef XODK
+  if (m_glContext)
+    SDL_GL_DestroyContext(m_glContext);
+  if (m_window)
+    SDL_DestroyWindow(m_window);
+  m_glContext = nullptr;
+  m_window = nullptr;
+#else
   KODI::XBOX_STARTUP::Checkpoint("pbgl: shutdown");
   pbgl_shutdown();
   KODI::XBOX_STARTUP::Checkpoint("pbgl: shutdown complete");
+#endif
   return true;
 }
 
 void CWinSystemXboxGL::PresentRenderImpl(bool rendered)
 {
   KODI::XBOX_STARTUP::RecordPresent(rendered);
-#ifdef KODI_XBOX_STARTUP_DIAGNOSTICS
+#if defined(KODI_XBOX_STARTUP_DIAGNOSTICS) && !defined(XODK)
   static bool reported = false;
   if (!reported)
   {
@@ -59,7 +74,11 @@ void CWinSystemXboxGL::PresentRenderImpl(bool rendered)
   }
 #endif
   if (rendered)
+#ifdef XODK
+    SDL_GL_SwapWindow(m_window);
+#else
     pbgl_swap_buffers();
+#endif
 }
 
 bool CWinSystemXboxGL::CreateNewWindow(const std::string& name, bool fullScreen, RESOLUTION_INFO& res)
@@ -78,6 +97,26 @@ bool CWinSystemXboxGL::SetFullScreen(bool fullScreen, RESOLUTION_INFO& res, bool
 
   // Kodi requests the same mode again after pbkit has taken ownership of scanout.
   // Reinitializing HAL video here replaces its framebuffer and display state.
+#ifdef XODK
+  if (!m_window)
+  {
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+      return false;
+    m_window = SDL_CreateWindow("Kodi", m_nWidth, m_nHeight, SDL_WINDOW_OPENGL);
+    if (!m_window)
+      return false;
+    m_glContext = SDL_GL_CreateContext(m_window);
+    if (!m_glContext)
+    {
+      SDL_DestroyWindow(m_window);
+      m_window = nullptr;
+      return false;
+    }
+    SDL_GL_SetSwapInterval(1);
+  }
+  else if (!SDL_SetWindowSize(m_window, m_nWidth, m_nHeight))
+    return false;
+#else
   const VIDEO_MODE current = XVideoGetMode();
   if (current.width != m_nWidth || current.height != m_nHeight || current.bpp != 32)
   {
@@ -87,6 +126,7 @@ bool CWinSystemXboxGL::SetFullScreen(bool fullScreen, RESOLUTION_INFO& res, bool
       return false;
     }
   }
+#endif
   CRenderSystemGL::ResetRenderSystem(m_nWidth, m_nHeight);
 
   return true;
@@ -155,10 +195,16 @@ void CWinSystemXboxGL::UpdateResolutions()
   // erase previous stored modes
   CDisplaySettings::GetInstance().ClearCustomResolutions();
 
+#ifdef XODK
+  xodk_video_mode xmode{}, desktop{};
+  xodk_video_mode_list_position cursor{};
+  while (xodk_video_next_mode(&cursor, 32, XODK_VIDEO_DEFAULT_REFRESH_HZ, &xmode))
+#else
   VIDEO_MODE xmode = {};
   VIDEO_MODE desktop = {};
   void *p = NULL;
   while(XVideoListModes(&xmode, 0, 0, &p))
+#endif
   {
     // ignore 640 wide modes
     if (xmode.width < 720)
@@ -197,7 +243,12 @@ void CWinSystemXboxGL::UpdateResolutions()
 
   // Keep the default independent of the enumeration's final output parameter.
   RESOLUTION_INFO& info = CDisplaySettings::GetInstance().GetResolutionInfo(RES_DESKTOP);
-  UpdateDesktopResolution(info, "RES_DESKTOP", desktop.width, desktop.height, desktop.refresh, 0);
+#ifdef XODK
+  const auto refresh = desktop.refresh_hz;
+#else
+  const auto refresh = desktop.refresh;
+#endif
+  UpdateDesktopResolution(info, "RES_DESKTOP", desktop.width, desktop.height, refresh, 0);
 
   CDisplaySettings::GetInstance().ApplyCalibrations();
 }

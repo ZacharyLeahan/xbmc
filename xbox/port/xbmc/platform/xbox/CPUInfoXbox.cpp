@@ -9,7 +9,12 @@
 #include "CPUInfoXbox.h"
 
 #include <windows.h>
+#ifdef XODK
+#include <x86intrin.h>
+#include "runtime/kernel/kernel.h"
+#else
 #include <xboxkrnl/xboxkrnl.h>
+#endif
 
 std::shared_ptr<CCPUInfo> CCPUInfo::GetCPUInfo()
 {

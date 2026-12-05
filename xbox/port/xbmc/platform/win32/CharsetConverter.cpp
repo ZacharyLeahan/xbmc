@@ -9,6 +9,9 @@
 #include "CharsetConverter.h"
 
 #include <memory>
+#ifdef XODK
+#include <windows.h>
+#endif
 namespace KODI
 {
 namespace PLATFORM

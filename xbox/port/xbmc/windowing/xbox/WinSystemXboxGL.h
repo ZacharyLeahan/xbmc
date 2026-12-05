@@ -10,6 +10,9 @@
 
 #if defined(_XBOX) && defined(HAS_GL)
 
+#ifdef XODK
+#include <SDL3/SDL.h>
+#endif
 #include "rendering/gl/RenderSystemGL.h"
 #include "windowing/WinSystem.h"
 
@@ -36,6 +39,10 @@ protected:
   void PresentRenderImpl(bool rendered) override;
 
 private:
+#ifdef XODK
+  SDL_Window* m_window{};
+  SDL_GLContext m_glContext{};
+#endif
   RESOLUTION_INFO GetResolutionInfo(RESOLUTION res);
 };
 

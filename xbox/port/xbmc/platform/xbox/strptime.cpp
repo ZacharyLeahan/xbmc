@@ -57,6 +57,10 @@ extern "C" {
   typedef unsigned char u_char;
   typedef unsigned int uint;
   #endif
+  #ifdef XODK
+  #include <strings.h>
+  #define strnicmp strncasecmp
+  #endif
   #include <ctype.h>
   #include <locale.h>
   #include <string.h>

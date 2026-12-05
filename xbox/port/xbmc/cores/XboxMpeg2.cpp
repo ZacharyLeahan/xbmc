@@ -7,8 +7,10 @@
 #include "media/video/video_decoder.h"
 #include "XboxYuy2.h"
 #include "utils/log.h"
-#include <SDL.h>
+#include "XboxAudio.h"
+#ifndef XODK
 #include <pbgl.h>
+#endif
 #include <GL/gl.h>
 #include <algorithm>
 #include <array>
@@ -58,7 +60,9 @@ struct CXboxMpeg2::State
   }
   ~State()
   {
+#ifndef XODK
     if (previousInterval >= 0) pbgl_set_swap_interval(previousInterval);
+#endif
     if (audio) plm_audio_destroy(audio);
     for (auto& picture : pictures)
       if (picture.data) MmFreeContiguousMemory(picture.data);
@@ -94,8 +98,10 @@ bool CXboxMpeg2::Open(const char* path, CNXDKPlayer& p, double& fps, bool videoO
     if (format.codec != video::AudioCodec::MP2 || !format.mpeg1 || !m->StartAudio()) return false;
     p.m_rate = format.sampleRate;
   }
+#ifndef XODK
   m->previousInterval = pbgl_get_swap_interval();
   pbgl_set_swap_interval(1);
+#endif
   return true;
 }
 
@@ -143,7 +149,7 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
   while (!p.m_bStop && !p.m_failed) {
     auto seek = p.m_seek.exchange(-1);
     if (seek >= 0) {
-      if (p.m_audioDevice) { SDL_PauseAudioDevice(p.m_audioDevice, 1); SDL_ClearQueuedAudio(p.m_audioDevice); }
+      if (p.m_audioDevice) { XboxPauseAudio(p.m_audioDevice, 1); XboxClearAudio(p.m_audioDevice); }
       double landed = 0;
       if (!m->stream.SeekToTime(seek/1000.0, &landed)) return false;
       m->decoder->Resynchronize(landed);
@@ -164,7 +170,7 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
     }
     if (p.m_paused) {
       if (!paused && started) {
-        if (p.m_audioDevice) SDL_PauseAudioDevice(p.m_audioDevice, 1);
+        if (p.m_audioDevice) XboxPauseAudio(p.m_audioDevice, 1);
         std::lock_guard<std::mutex> lock(m->lock);
         m->base = m->Now();
         m->running = false;
@@ -174,12 +180,12 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
     }
     if (paused && started) {
       lastAudioAdvance = Clock::now();
-      if (p.m_audioDevice) SDL_PauseAudioDevice(p.m_audioDevice, 0);
+      if (p.m_audioDevice) XboxPauseAudio(p.m_audioDevice, 0);
       std::lock_guard<std::mutex> lock(m->lock);
       m->origin = Clock::now(); m->running = true;
     }
     paused = false;
-    unsigned queued = p.m_audioDevice ? SDL_GetQueuedAudioSize(p.m_audioDevice)/8 : 0;
+    unsigned queued = p.m_audioDevice ? XboxQueuedBytes(p.m_audioDevice)/8 : 0;
     if (started && p.m_audioDevice && queued) {
       const uint64_t played = p.m_audioSamples - std::min<uint64_t>(p.m_audioSamples, queued);
       if (played != lastPlayed) {
@@ -205,7 +211,7 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
       drained = m->ready.empty();
       if (!started && (m->ready.size() >= 3 || videoEnd)) {
         m->base = clockBase; m->origin = Clock::now(); m->running = started = true;
-        if (p.m_audioDevice) SDL_PauseAudioDevice(p.m_audioDevice, 0);
+        if (p.m_audioDevice) XboxPauseAudio(p.m_audioDevice, 0);
         began = lastAudioAdvance = Clock::now();
       }
       for (int i = 0; i < static_cast<int>(m->pictures.size()); ++i)

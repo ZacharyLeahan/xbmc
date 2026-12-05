@@ -34,15 +34,22 @@ a899de6518a051a09942229c6cd22e1aaca42195. Ported files retain their license
 notices. The MPEG-2 path uses [Koos's XODK decoder](https://github.com/kooscode/xodk)
 with the input adapter in port/lib/xodk-video.
 
-## XODK compatibility target
+## XODK application
 
-With Koos's XODK v0.1.8 and LLVM 21.1.8 installed, run from the repository root:
+The Xbox fork also builds the full Kodi Omega application with XODK 0.1.8,
+SDL3 and its OpenGL implementation. Use LLVM 21.1.8, the matching SDK source
+checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tree.
+
+    export XODK_SDK=/absolute/path/to/installed/xodk
+    export XODK_SOURCE=/absolute/path/to/xodk-sources
+    bash xbox/xodk/player/build-ffmpeg.sh /absolute/path/to/FFmpeg
+    bash xbox/xodk/application/build.sh
+
+Copy the contents of xbox/build/omega-xodk/xiso to a separate application
+directory on the console. The NXDK package has its own build directory.
+This FFmpeg configuration targets the MPEG-4 Part 2 and MP3 AVI movie library.
+On XODK the player converts frames to RGB for presentation through OpenGL.
+
+The independent event-runtime smoke test can still be built with:
 
     make -f xbox/xodk/Makefile XODK_SDK=/path/to/xodk
-
-This builds a separate Xbox executable using upstream Omega's CEvent and XODK's
-thread and C++ exception runtime. It checks timeout, cross-thread signal and
-auto-reset behavior when run. The full application currently uses NXDK, SDL2,
-pbGL and its Xbox-target FFmpeg libraries. Moving the application to XODK also
-requires adapting its startup, platform I/O, controller and renderer interfaces
-and rebuilding C++ dependencies for XODK's ABI.

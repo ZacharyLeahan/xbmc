@@ -29,7 +29,7 @@ CRenderSystemGL::~CRenderSystemGL() = default;
 
 bool CRenderSystemGL::InitRenderSystem()
 {
-#ifdef _XBOX
+#ifdef NXDK
   // Yield at vblank so the library and texture workers can run on the single CPU.
   pbgl_set_swap_interval(1);
   const int result = pbgl_init(GL_TRUE);

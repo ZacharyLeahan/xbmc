@@ -55,7 +55,7 @@ DEF_TO_STR_VALUE(foo) // outputs "4"
 #define DEF_TO_STR_NAME(x) #x
 #define DEF_TO_STR_VALUE(x) DEF_TO_STR_NAME(x)
 
-#ifndef NXDK
+#if !defined(NXDK) && !defined(XODK)
 template<typename T, std::enable_if_t<!std::is_enum<T>::value, int> = 0>
 constexpr auto&& EnumToInt(T&& arg) noexcept
 {

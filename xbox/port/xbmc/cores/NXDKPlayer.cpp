@@ -19,7 +19,7 @@
 #include "video/Bookmark.h"
 #include "windowing/WinSystem.h"
 #include "windowing/GraphicContext.h"
-#include <SDL.h>
+#include "XboxAudio.h"
 #include <algorithm>
 #include <cmath>
 
@@ -97,7 +97,11 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
 
   if (m_rate > 0 && !options.videoOnly)
   {
-    if (m_rate <= 0 || SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+#ifdef XODK
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+#else
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+#endif
     {
       CLog::Log(LOGERROR, "NXDKPlayer: audio initialization failed: {}", SDL_GetError());
       CloseFile(true);
@@ -106,11 +110,17 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
     m_audioInitialized = true;
     SDL_AudioSpec desired{};
     desired.freq = m_rate;
+#ifdef XODK
+    desired.format = SDL_AUDIO_F32;
+    desired.channels = 2;
+    m_audioDevice = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &desired, nullptr, nullptr);
+#else
     desired.format = AUDIO_F32SYS;
     desired.channels = 2;
     desired.samples = 1024;
     // SDL converts to the Xbox AC97 driver's 48 kHz signed-16 stereo format.
     m_audioDevice = SDL_OpenAudioDevice(nullptr, 0, &desired, nullptr, 0);
+#endif
     if (!m_audioDevice)
     {
       CLog::Log(LOGERROR, "NXDKPlayer: audio device failed: {}", SDL_GetError());
@@ -229,7 +239,11 @@ bool CNXDKPlayer::CloseFile(bool reopen)
   }
   if (m_audioDevice)
   {
+#ifdef XODK
+    SDL_DestroyAudioStream(m_audioDevice);
+#else
     SDL_CloseAudioDevice(m_audioDevice);
+#endif
     m_audioDevice = 0;
   }
   if (m_audioInitialized)
@@ -317,8 +331,12 @@ void CNXDKPlayer::AudioFrame(plm_t*, plm_samples_t* samples, void* context)
   for (unsigned i = 0; i < samples->count * 2; ++i)
     samples->interleaved[i] *= gain;
   // Never allow a stalled audio device to grow an unbounded queue.
-  if (SDL_GetQueuedAudioSize(self.m_audioDevice) > static_cast<unsigned>(self.m_rate * 8) ||
+  if (XboxQueuedBytes(self.m_audioDevice) > static_cast<unsigned>(self.m_rate * 8) ||
+#ifdef XODK
+      !SDL_PutAudioStreamData(self.m_audioDevice, samples->interleaved, samples->count * 8))
+#else
       SDL_QueueAudio(self.m_audioDevice, samples->interleaved, samples->count * 8) != 0)
+#endif
     self.m_failed = true;
   else
     self.m_audioSamples += samples->count;
@@ -356,7 +374,7 @@ void CNXDKPlayer::Process()
   else
     plm_decode(m_decoder, 0.001); // first frame + bounded audio prefill
   CLog::Log(LOGINFO, "NXDKPlayer: prefilled {} frames and {} audio samples/channel", m_decodedFrames, m_audioSamples);
-  if (m_audioDevice) SDL_PauseAudioDevice(m_audioDevice, 0);
+  if (m_audioDevice) XboxPauseAudio(m_audioDevice, 0);
   auto last = std::chrono::steady_clock::now();
   auto lastProgress = last;
   double previous = -1;
@@ -368,7 +386,7 @@ void CNXDKPlayer::Process()
     if (m_audioDevice && paused != audioPaused)
     {
       CLog::Log(LOGINFO, "NXDKPlayer: applying audio pause={}", paused);
-      SDL_PauseAudioDevice(m_audioDevice, paused);
+      XboxPauseAudio(m_audioDevice, paused);
       CLog::Log(LOGINFO, "NXDKPlayer: audio pause applied");
       audioPaused = paused;
     }
@@ -377,8 +395,8 @@ void CNXDKPlayer::Process()
     {
       if (m_audioDevice)
       {
-        SDL_PauseAudioDevice(m_audioDevice, 1);
-        SDL_ClearQueuedAudio(m_audioDevice);
+        XboxPauseAudio(m_audioDevice, 1);
+        XboxClearAudio(m_audioDevice);
       }
       m_audioSamples = 0;
       const double before = plm_get_time(m_decoder);
@@ -390,7 +408,7 @@ void CNXDKPlayer::Process()
       }
       base = plm_get_time(m_decoder);
       CDataCacheCore::GetInstance().SetPlayTimes(0, base * 1000, 0, m_duration * 1000);
-      if (m_audioDevice) SDL_PauseAudioDevice(m_audioDevice, paused);
+      if (m_audioDevice) XboxPauseAudio(m_audioDevice, paused);
       CDataCacheCore::GetInstance().SeekFinished((base - before) * 1000);
       m_callback.OnPlayBackSeek(base * 1000, (base - before) * 1000);
       CLog::Log(LOGINFO, "NXDKPlayer: seek to {} seconds", base);
@@ -401,7 +419,7 @@ void CNXDKPlayer::Process()
     {
       CLog::Log(LOGINFO, "NXDKPlayer: progress {} ms, {} frames, {} audio samples, queue={} bytes, paused={}",
                 int64_t(plm_get_time(m_decoder) * 1000), m_decodedFrames, m_audioSamples,
-                m_audioDevice ? SDL_GetQueuedAudioSize(m_audioDevice) : 0, paused);
+                m_audioDevice ? XboxQueuedBytes(m_audioDevice) : 0, paused);
       lastReport = now;
     }
     const double elapsed = std::chrono::duration<double>(now - last).count();
@@ -411,7 +429,7 @@ void CNXDKPlayer::Process()
       double target = plm_get_time(m_decoder) + std::min(elapsed, 0.10);
       if (m_audioDevice)
       {
-        const auto queued = SDL_GetQueuedAudioSize(m_audioDevice) / 8;
+        const auto queued = XboxQueuedBytes(m_audioDevice) / 8;
         if (queued) target = base + (m_audioSamples - queued) / static_cast<double>(m_rate);
       }
       const double tick = std::clamp(target - plm_get_time(m_decoder), 0.0, 0.10);
@@ -433,7 +451,7 @@ void CNXDKPlayer::Process()
   }
   // Drain the short queued tail at EOF, but stop promptly on user cancellation.
   auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-  while (!m_bStop && !m_failed && m_audioDevice && SDL_GetQueuedAudioSize(m_audioDevice) &&
+  while (!m_bStop && !m_failed && m_audioDevice && XboxQueuedBytes(m_audioDevice) &&
          std::chrono::steady_clock::now() < deadline)
     Sleep(std::chrono::milliseconds(5));
   if (!m_bStop)

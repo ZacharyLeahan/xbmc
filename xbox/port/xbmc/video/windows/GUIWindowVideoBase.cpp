@@ -83,6 +83,14 @@ using namespace KODI::MESSAGING;
 #define PROPERTY_GROUP_BY           "group.by"
 #define PROPERTY_GROUP_MIXED        "group.mixed"
 
+namespace
+{
+bool IsMovieLibraryListing(const CFileItemList& items)
+{
+  return items.IsVideoDb() && items.GetContent() == "movies";
+}
+}
+
 CGUIWindowVideoBase::CGUIWindowVideoBase(int id, const std::string &xmlFile)
     : CGUIMediaWindow(id, xmlFile.c_str())
 {
@@ -115,6 +123,16 @@ bool CGUIWindowVideoBase::OnMessage(CGUIMessage& message)
   switch ( message.GetMessage() )
   {
   case GUI_MSG_WINDOW_DEINIT:
+    if (m_canFilterAdvanced && !m_filter.IsEmpty())
+    {
+      std::string rules;
+      if (m_filter.SaveAsJson(rules, false))
+      {
+        CURL path(m_vecItems->GetPath());
+        path.SetOption("filter", rules);
+        SetProperty("Xbox.PlaybackFilterPath", path.Get());
+      }
+    }
     if (m_thumbLoader.IsLoading())
       m_thumbLoader.StopThread();
     m_database.Close();
@@ -122,6 +140,13 @@ bool CGUIWindowVideoBase::OnMessage(CGUIMessage& message)
 
   case GUI_MSG_WINDOW_INIT:
     {
+      if (!GetProperty("Xbox.PlaybackFilterPath").asString().empty())
+      {
+        // PreviousWindow sends WINDOW_INVALID as the previous window on return.
+        if (message.GetParam1() == WINDOW_INVALID && message.GetStringParam(0).empty())
+          m_vecItems->SetPath(GetProperty("Xbox.PlaybackFilterPath").asString());
+        SetProperty("Xbox.PlaybackFilterPath", "");
+      }
       m_database.Open();
       m_dlgProgress = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogProgress>(WINDOW_DIALOG_PROGRESS);
       return CGUIMediaWindow::OnMessage(message);
@@ -980,7 +1005,7 @@ bool CGUIWindowVideoBase::OnPlayMedia(const std::shared_ptr<CFileItem>& pItem,
 
   const auto& components = CServiceBroker::GetAppComponents();
   const auto appPlayer = components.GetComponent<CApplicationPlayer>();
-  if (!appPlayer->IsPlayingVideo())
+  if (!appPlayer->IsPlayingVideo() && !IsMovieLibraryListing(*m_vecItems))
     m_thumbLoader.Load(*m_vecItems);
 
   return true;
@@ -1158,7 +1183,7 @@ bool CGUIWindowVideoBase::Update(const std::string &strDirectory, bool updateFil
     return false;
 
   // might already be running from GetGroupedItems
-  if (!m_thumbLoader.IsLoading())
+  if (!IsMovieLibraryListing(*m_vecItems) && !m_thumbLoader.IsLoading())
     m_thumbLoader.Load(*m_vecItems);
 
   UpdateVideoVersionItems();
@@ -1256,6 +1281,14 @@ void CGUIWindowVideoBase::GetGroupedItems(CFileItemList &items)
   if (m_thumbLoader.IsLoading())
     m_thumbLoader.StopThread();
 
+  // Finish populating library metadata before publishing these items to the GUI.
+  // The background loader otherwise mutates the same items during window initialization.
+  if (IsMovieLibraryListing(items))
+  {
+    for (const auto& item : items)
+      m_thumbLoader.LoadItemCached(item.get());
+    return;
+  }
   m_thumbLoader.Load(items);
 }
 

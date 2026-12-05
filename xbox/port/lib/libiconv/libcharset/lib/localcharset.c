@@ -310,6 +310,8 @@ locale_charset ()
 
 # endif
 
+#elif defined XODK
+  codeset = "UTF-8";
 #elif defined WIN32 && !defined NXDK
 
   static char buf[2 + 10 + 1];

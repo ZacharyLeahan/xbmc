@@ -24,10 +24,49 @@
 #include "threads/Helpers.h"
 
 #include <functional>
+#ifdef XODK
+#include <condition_variable>
+#else
 #include <windows.h>
+#endif
 
 namespace XbmcThreads
 {
+#ifdef XODK
+  class ConditionVariable
+  {
+    std::condition_variable_any condition;
+
+    // A wait must release every acquisition of Kodi's recursive mutex.
+    struct WaitLock
+    {
+      CCriticalSection& section;
+      unsigned int depth{};
+      void unlock() { depth = section.exit(); }
+      void lock() { section.restore(depth); }
+    };
+
+  public:
+    void wait(CCriticalSection& section)
+    {
+      WaitLock lock{section};
+      condition.wait(lock);
+    }
+    bool wait(CCriticalSection& section, unsigned long milliseconds)
+    {
+      WaitLock lock{section};
+      return condition.wait_for(lock, std::chrono::milliseconds(milliseconds)) !=
+             std::cv_status::timeout;
+    }
+    void wait(std::unique_lock<CCriticalSection>& lock) { wait(*lock.mutex()); }
+    bool wait(std::unique_lock<CCriticalSection>& lock, unsigned long milliseconds)
+    {
+      return wait(*lock.mutex(), milliseconds);
+    }
+    void notifyAll() { condition.notify_all(); }
+    void notify() { condition.notify_one(); }
+  };
+#else
   /**
    * ConditionVariableXp is effectively a condition variable implementation
    *  assuming we're on Windows XP or earlier. This means we don't have
@@ -163,6 +202,8 @@ namespace XbmcThreads
       }
     }
   };
+
+#endif
 
   /**
    * This is a condition variable along with its predicate. This allows the use of a

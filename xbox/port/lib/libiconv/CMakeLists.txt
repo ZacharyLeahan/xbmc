@@ -8,3 +8,8 @@ target_include_directories(libiconv
   ${CMAKE_CURRENT_SOURCE_DIR}/include
   ${CMAKE_CURRENT_SOURCE_DIR}/libcharset/include
 )
+
+if(KODI_XODK)
+  # The vendored gperf table uses GNU89 external inline semantics.
+  set_source_files_properties(lib/iconv.c PROPERTIES COMPILE_OPTIONS -fgnu89-inline)
+endif()

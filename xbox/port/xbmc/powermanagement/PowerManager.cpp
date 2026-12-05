@@ -18,6 +18,9 @@
 #include "settings/lib/SettingsManager.h"
 #include "utils/log.h"
 
+#ifdef XODK
+#include "runtime/kernel/kernel.h"
+#endif
 #include <list>
 #include <memory>
 

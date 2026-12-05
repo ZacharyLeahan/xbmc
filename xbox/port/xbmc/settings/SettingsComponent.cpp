@@ -389,6 +389,11 @@ bool CSettingsComponent::InitDirectoriesXbox(bool bPlatformDirectories)
 #else
   std::string strWin32UserFolder = "E:\\UDATA\\Kodi\\";
 #endif
+  // A side-by-side installation can keep its profile with its executable.
+  const auto portableFolder = URIUtils::AddFileToFolder(xbmcPath, "portable_data/");
+  const bool portable = XFILE::CDirectory::Exists(portableFolder);
+  if (portable)
+    strWin32UserFolder = portableFolder;
   CSpecialProtocol::SetLogPath(strWin32UserFolder);
   CSpecialProtocol::SetHomePath(strWin32UserFolder);
   CSpecialProtocol::SetMasterProfilePath(URIUtils::AddFileToFolder(strWin32UserFolder, "userdata"));
@@ -397,6 +402,9 @@ bool CSettingsComponent::InitDirectoriesXbox(bool bPlatformDirectories)
 #else
   CSpecialProtocol::SetTempPath("Z:\\");
 #endif
+
+  if (portable)
+    CSpecialProtocol::SetTempPath(URIUtils::AddFileToFolder(portableFolder, "cache/"));
 
   CreateUserDirs();
 

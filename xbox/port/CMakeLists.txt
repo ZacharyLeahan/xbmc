@@ -23,12 +23,15 @@ project(xbmc C CXX ASM)
 include(FetchContent)
 include(FindPkgConfig)
 include(PostbuildAction)
-include(PrebuildNXDK)
+if(NOT KODI_XODK)
+  include(PrebuildNXDK)
+endif()
 
 if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 20)
   message(FATAL_ERROR "Kodi's NXDK runtime requires Clang 20 or newer")
 endif()
 
+if(NOT KODI_XODK)
 include(CheckCXXSourceCompiles)
 check_cxx_source_compiles("
 #if !defined(_CPPUNWIND) || !defined(_CPPRTTI)
@@ -47,6 +50,7 @@ if(NOT NXDK_HAS_EXCEPTION_RUNTIME)
   message(FATAL_ERROR
     "NXDK must include Kodi's exception/RTTI runtime. Run scripts/bootstrap-nxdk.py "
     "and scripts/build-nxdk.sh; unpatched upstream NXDK is unsupported.")
+endif()
 endif()
 
 set(CMAKE_ASM_FLAGS_DEBUG "${CMAKE_ASM_FLAGS_DEBUG} -g -gdwarf-4 -Wall -Wextra")
@@ -90,10 +94,12 @@ set(PYTHON_VERSION "2.7.18")
 set(KODI_WEBSERVER_EXTRA_WHITELIST "")
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/xbmc/CompileInfo.cpp.in ${CMAKE_CURRENT_SOURCE_DIR}/xbmc/CompileInfo.cpp @ONLY)
 
+if(NOT KODI_XODK)
+  add_compile_definitions(NXDK)
+endif()
 add_definitions(
   -D_CRT_RAND_S
   -D_XBOX
-  -DNXDK
   -DSDL_DISABLE_JOYSTICK_INIT_DELAY # SDL
   -DXBOX # SDL
   -DMEMP_NUM_NETBUF=6 # lwip
@@ -108,6 +114,11 @@ endif()
 set(CMAKE_CXX_USE_RESPONSE_FILE_FOR_OBJECTS ON)
 set(CMAKE_CXX_RESPONSE_FILE_LINK_FLAG "@")
 
+set(KODI_XBOX_MAIN xbmc/platform/xbox/main.cpp)
+if(KODI_XODK)
+  set(KODI_XBOX_MAIN "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/main.cpp")
+  add_compile_definitions(SDL_ENABLE_OLD_NAMES KODI_XODK_APPLICATION)
+endif()
 add_executable(xbmc
   xbmc/AutoSwitch.cpp
   xbmc/BackgroundInfoLoader.cpp
@@ -138,7 +149,7 @@ add_executable(xbmc
   xbmc/TextureCacheJob.cpp
   xbmc/TextureDatabase.cpp
   xbmc/ThumbLoader.cpp
-  xbmc/unimplemented.cpp
+  $<$<NOT:$<BOOL:${KODI_XODK}>>:xbmc/unimplemented.cpp>
   xbmc/URL.cpp
   xbmc/Util.cpp
   xbmc/XBDateTime.cpp
@@ -520,7 +531,7 @@ add_executable(xbmc
   xbmc/platform/xbox/AudioContext.cpp
   xbmc/platform/xbox/CPUInfoXbox.cpp
   xbmc/platform/xbox/GPUInfoXbox.cpp
-  xbmc/platform/xbox/main.cpp
+  ${KODI_XBOX_MAIN}
   xbmc/platform/xbox/MemUtils.cpp
   xbmc/platform/xbox/MessagePrinter.cpp
   xbmc/platform/xbox/XBOXUtil.cpp
@@ -727,7 +738,14 @@ add_executable(xbmc
   xbmc/windows/GUIWindowSystemInfo.cpp
 )
 
-target_include_directories(xbmc PRIVATE xbmc xbmc/cores/VideoPlayer xbmc/platform/xbox)
+target_include_directories(xbmc PRIVATE xbmc xbmc/cores/VideoPlayer)
+if(KODI_XODK)
+  # Use the SDK's sys/types.h and sys/stat.h instead of the NXDK substitutes.
+  target_include_directories(xbmc PRIVATE "${XODK_SOURCE}/src/network/lwip_port/include" "${XODK_SOURCE}/third_party/lwip/src/include")
+  target_compile_options(xbmc PRIVATE "-iquote${CMAKE_CURRENT_SOURCE_DIR}/xbmc/platform/xbox")
+else()
+  target_include_directories(xbmc PRIVATE xbmc/platform/xbox)
+endif()
 
 target_sources(xbmc PRIVATE
   lib/xodk-video/media/video/accurate_inverse_transform.cpp
@@ -743,7 +761,14 @@ target_sources(xbmc PRIVATE
 target_include_directories(xbmc PRIVATE lib/xodk-video)
 
 set(KODI_XBOX_FFMPEG_PREFIX "" CACHE PATH "Unpacked Xbox FFmpeg library prefix")
-if(KODI_XBOX_FFMPEG_PREFIX)
+if(KODI_XODK AND KODI_XBOX_FFMPEG_PREFIX)
+  target_sources(xbmc PRIVATE xbmc/cores/XboxMP4.cpp)
+  target_compile_definitions(xbmc PRIVATE KODI_XBOX_FFMPEG)
+  target_include_directories(xbmc PRIVATE "${KODI_XBOX_FFMPEG_PREFIX}/include")
+  foreach(archive avformat avcodec swscale avutil)
+    target_link_libraries(xbmc PRIVATE "${KODI_XBOX_FFMPEG_PREFIX}/lib/lib${archive}.a")
+  endforeach()
+elseif(KODI_XBOX_FFMPEG_PREFIX)
   find_package(FFmpeg CONFIG REQUIRED PATHS "${KODI_XBOX_FFMPEG_PREFIX}/lib/cmake/FFmpeg" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
   target_sources(xbmc PRIVATE xbmc/cores/XboxMP4.cpp xbmc/platform/xbox/FFmpegAllocator.c xbmc/platform/xbox/FFmpegMath.c)
   set_property(SOURCE xbmc/cores/NXDKPlayer.cpp xbmc/application/Application.cpp APPEND PROPERTY COMPILE_DEFINITIONS KODI_XBOX_FFMPEG)
@@ -775,6 +800,10 @@ if(KODI_XBOX_STARTUP_DIAGNOSTICS)
   endif()
 endif()
 
+if(KODI_XODK)
+  set(ZLIB_LIBRARY "${XODK_SDK}/lib/libxodk.a" CACHE FILEPATH "" FORCE)
+  set(ZLIB_INCLUDE_DIR "${XODK_SDK}/include" CACHE PATH "" FORCE)
+else()
 # Bring in networking support
 target_link_libraries(xbmc PUBLIC ${NXDK_DIR}/lib/libnxdk_net.lib)
 target_include_directories(xbmc PRIVATE ${NXDK_DIR}/lib/net/lwip/src/include ${NXDK_DIR}/lib/net/nforceif/include ${NXDK_DIR}/lib/net/nvnetdrv)
@@ -793,6 +822,8 @@ target_include_directories(xbmc PRIVATE ${NXDK_DIR}/lib/libjpeg ${NXDK_DIR}/lib/
 # Bring in zlib support
 target_link_libraries(xbmc PUBLIC ${NXDK_DIR}/lib/libzlib.lib)
 target_include_directories(xbmc PRIVATE ${NXDK_DIR}/lib/zlib/zlib)
+
+endif()
 
 # Bring in fribidi library
 add_subdirectory(lib/fribidi)
@@ -821,10 +852,16 @@ FetchContent_Declare(
 set(ENABLE_OPT OFF CACHE BOOL "Build as static library")
 set(SPNG_SHARED OFF CACHE BOOL "Build as static library")
 set(BUILD_EXAMPLES OFF CACHE BOOL "Do not build tests")
-set(ZLIB_LIBRARY ${NXDK_DIR}/lib/libzlib.lib CACHE PATH "" FORCE)
-set(ZLIB_INCLUDE_DIR ${NXDK_DIR}/lib/zlib/zlib CACHE STRING "" FORCE)
+if(NOT KODI_XODK)
+  set(ZLIB_LIBRARY ${NXDK_DIR}/lib/libzlib.lib CACHE PATH "" FORCE)
+endif()
+if(NOT KODI_XODK)
+  set(ZLIB_INCLUDE_DIR ${NXDK_DIR}/lib/zlib/zlib CACHE STRING "" FORCE)
+endif()
 FetchContent_MakeAvailable(spng_static)
-target_include_directories(spng_static PRIVATE ${CMAKE_SOURCE_DIR}/xbmc/platform/xbox)
+if(NOT KODI_XODK)
+  target_include_directories(spng_static PRIVATE ${CMAKE_SOURCE_DIR}/xbmc/platform/xbox)
+endif()
 target_link_libraries(xbmc PRIVATE spng_static)
 
 # Bring in FMT library
@@ -895,8 +932,12 @@ FetchContent_Declare(
 )
 set(PCRE2_BUILD_TESTS OFF CACHE BOOL "Disable PCRE2 tests")
 set(PCRE2_BUILD_PCRE2GREP OFF CACHE BOOL "Disable building pcre2grep program")
-set(ZLIB_LIBRARY ${NXDK_DIR}/lib/libzlib.lib CACHE PATH "" FORCE)
-set(ZLIB_INCLUDE_DIR ${NXDK_DIR}/lib/zlib/zlib CACHE STRING "" FORCE)
+if(NOT KODI_XODK)
+  set(ZLIB_LIBRARY ${NXDK_DIR}/lib/libzlib.lib CACHE PATH "" FORCE)
+endif()
+if(NOT KODI_XODK)
+  set(ZLIB_INCLUDE_DIR ${NXDK_DIR}/lib/zlib/zlib CACHE STRING "" FORCE)
+endif()
 add_definitions(-DZ_SOLO)
 FetchContent_MakeAvailable(pcre2)
 target_link_libraries(xbmc PRIVATE pcre2-8)
@@ -913,9 +954,18 @@ FetchContent_Declare(
                 || echo "Patch already applied"
 )
 set(CROSSGUID_TESTS OFF CACHE BOOL "Disablee crossguid tests")
-FetchContent_MakeAvailable(crossguid)
+if(KODI_XODK)
+  # The fork's GUID generator only needs the C runtime.
+  set(NXDK ON)
+  FetchContent_MakeAvailable(crossguid)
+  unset(NXDK)
+  set_target_properties(crossguid PROPERTIES CXX_EXTENSIONS ON)
+else()
+  FetchContent_MakeAvailable(crossguid)
+endif()
 target_link_libraries(xbmc PRIVATE crossguid)
 
+if(NOT KODI_XODK)
 # Bring in pbgl
 message(STATUS "Downloading pbgl")
 FetchContent_Declare(
@@ -930,6 +980,8 @@ endif()
 FetchContent_MakeAvailable(pbgl)
 target_link_libraries(xbmc PRIVATE pbgl)
 
+endif()
+
 # Bring in freetype
 message(STATUS "Downloading freetype")
 FetchContent_Declare(
@@ -943,8 +995,12 @@ set(FT_DISABLE_BZIP2 TRUE CACHE BOOL "" FORCE)
 set(FT_DISABLE_PNG TRUE CACHE BOOL "" FORCE)
 set(FT_DISABLE_HARFBUZZ TRUE CACHE BOOL "" FORCE)
 set(FT_DISABLE_BROTLI TRUE CACHE BOOL "" FORCE)
-set(ZLIB_LIBRARY ${NXDK_DIR}/lib/libzlib.lib CACHE PATH "" FORCE)
-set(ZLIB_INCLUDE_DIR ${NXDK_DIR}/lib/zlib/zlib CACHE STRING "" FORCE)
+if(NOT KODI_XODK)
+  set(ZLIB_LIBRARY ${NXDK_DIR}/lib/libzlib.lib CACHE PATH "" FORCE)
+endif()
+if(NOT KODI_XODK)
+  set(ZLIB_INCLUDE_DIR ${NXDK_DIR}/lib/zlib/zlib CACHE STRING "" FORCE)
+endif()
 add_definitions(-DZ_SOLO)
 FetchContent_MakeAvailable(freetype)
 target_link_libraries(xbmc PRIVATE freetype)
@@ -952,4 +1008,11 @@ target_link_libraries(xbmc PRIVATE freetype)
 #Pre-build commands
 
 #Post-build commands
-add_xbox_build_steps(xbmc ${XBE_TITLE} ${XBOX_ISO_DIR})
+if(KODI_XODK)
+  target_link_libraries(xbmc PRIVATE "${XODK_SDK}/lib/sdl_opengl.o")
+  foreach(archive xodk c++ c++abi unwind c clang_rt.builtins)
+    target_link_libraries(xbmc PRIVATE "${XODK_SDK}/lib/lib${archive}.a")
+  endforeach()
+else()
+  add_xbox_build_steps(xbmc ${XBE_TITLE} ${XBOX_ISO_DIR})
+endif()

@@ -28,7 +28,9 @@
 
 #include <math.h>
 
+#ifndef XODK
 #include <SDL.h>
+#endif
 
 CJoystick::CJoystick()
 {
@@ -39,6 +41,7 @@ CJoystick::CJoystick()
 
 void CJoystick::Reset()
 {
+  m_buttonConsumed = false;
   m_AxisIdx = -1;
   m_ButtonIdx = -1;
   m_HatIdx = -1;
@@ -52,7 +55,11 @@ void CJoystick::Initialize()
   if (!IsEnabled())
     return;
 
-  if(SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0)
+  #ifdef XODK
+  if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
+#else
+  if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0)
+#endif
   {
     CLog::Log(LOGERROR, "(Re)start joystick subsystem failed : {}",SDL_GetError());
     return;
@@ -196,6 +203,8 @@ void CJoystick::Update()
   }
   m_HatIdx = hatIdx;
 
+  if (buttonIdx != m_ButtonIdx)
+    m_buttonConsumed = false;
   if (buttonIdx == -1 && m_ButtonIdx != -1)
   {
     MapButton(m_ButtonIdx, joy, buttonNum);
@@ -273,6 +282,13 @@ bool CJoystick::GetButton(std::string &joyName, int& id, bool consider_repeat)
   if (!consider_repeat)
     return true;
 
+#ifdef XODK
+  // A slow window transition can outlast the repeat delay before SDL samples release.
+  if (m_buttonConsumed)
+    return false;
+  m_buttonConsumed = true;
+  return true;
+#else
   static uint32_t lastPressTicksButton = 0;
   // allow it if it is the first press
   if (lastPressTicksButton < m_pressTicksButton)
@@ -288,6 +304,7 @@ bool CJoystick::GetButton(std::string &joyName, int& id, bool consider_repeat)
 
   lastPressTicksButton = nowTicks;
   return true;
+#endif
 }
 
 bool CJoystick::GetAxis(std::string &joyName, int& id) const
@@ -305,7 +322,7 @@ bool CJoystick::GetAxis(std::string &joyName, int& id) const
 bool CJoystick::GetAxes(std::list<std::pair<std::string, int> >& axes, bool consider_still)
 {
   std::list<std::pair<std::string, int> > ret;
-  if (!IsEnabled() || !IsAxisActive())
+  if (!IsEnabled() || !IsAxisActive() || IsHatActive() || IsButtonActive())
     return false;
 
   SDL_Joystick *joy;

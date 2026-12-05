@@ -9,20 +9,27 @@ struct AVIOContext;
 struct AVPacket;
 struct AVFrame;
 struct SwsContext;
+#if defined(XODK) && !defined(KODI_XODK_APPLICATION)
+#define KODI_XODK_PLAYER_PROBE
+class CXodkPlayer;
+using CXboxPlaybackHost = CXodkPlayer;
+#else
 class CNXDKPlayer;
+using CXboxPlaybackHost = CNXDKPlayer;
+#endif
 
 class CXboxMP4
 {
 public:
   ~CXboxMP4();
-  bool Open(const std::string& path, CNXDKPlayer& player, double& fps, bool videoOnly);
+  bool Open(const std::string& path, CXboxPlaybackHost& player, double& fps, bool videoOnly);
   bool UsesYuy2() const { return m_surface != nullptr; }
   void UploadYuy2();
   void BindYuy2() const;
-  bool Run(CNXDKPlayer& player);
+  bool Run(CXboxPlaybackHost& player);
 private:
-  int Decode(CNXDKPlayer& player, bool video, const AVPacket* packet, double minimumPts);
-  bool Present(CNXDKPlayer& player, double seconds);
+  int Decode(CXboxPlaybackHost& player, bool video, const AVPacket* packet, double minimumPts);
+  bool Present(CXboxPlaybackHost& player, double seconds);
   void ClearPictures();
   AVFormatContext* m_format{};
   AVIOContext* m_io{};
