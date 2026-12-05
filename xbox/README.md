@@ -27,7 +27,7 @@ of shared files. Edit the tracked source. prepare.py assembles the source and
 asset tree consumed by the Xbox CMake project. This keeps console home-screen
 preferences, game launching and playback changes scoped to the Xbox build.
 
-The Xbox port derives from [Nikola Antonić's Kodi port](https://github.com/xbmc4xbox/kodi4xbox)
+The Xbox port derives from [Nikola AntoniÄ‡'s Kodi port](https://github.com/xbmc4xbox/kodi4xbox)
 and [the playback fork](https://github.com/ZacharyLeahan/kodi4xbox).
 The import includes the local playback and library changes developed on top of
 a899de6518a051a09942229c6cd22e1aaca42195. Ported files retain their license
@@ -37,7 +37,7 @@ with the input adapter in port/lib/xodk-video.
 ## XODK application
 
 The Xbox fork also builds the full Kodi Omega application with XODK 0.1.8,
-SDL3 and its OpenGL implementation. Use LLVM 21.1.8, the matching SDK source
+SDL3 and its OpenGL implementation. Use LLVM 21.1.8, NASM, the matching SDK source
 checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tree.
 
     export XODK_SDK=/absolute/path/to/installed/xodk
@@ -48,7 +48,8 @@ checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tre
 Copy the contents of xbox/build/omega-xodk/xiso to a separate application
 directory on the console. The NXDK package has its own build directory.
 This FFmpeg configuration targets the MPEG-4 Part 2 and MP3 AVI movie library.
-On XODK the player converts frames to RGB for presentation through OpenGL.
+On XODK the player uploads the decoder's Y, U and V planes directly. The NV2A samples
+the three textures and converts the picture to RGB during rendering.
 
 The independent event-runtime smoke test can still be built with:
 

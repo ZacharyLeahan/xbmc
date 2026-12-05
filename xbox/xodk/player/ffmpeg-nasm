@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The Xbox linker consumes 32-bit COFF objects even with FFmpeg targeting bare metal.
+exec nasm "$@" -f win32

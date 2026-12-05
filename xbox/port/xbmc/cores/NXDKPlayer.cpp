@@ -63,6 +63,7 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   }
   m_imageWidth = m_width;
   m_imageHeight = m_height;
+#ifndef XODK
   if (m_mp4)
   {
     const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
@@ -74,12 +75,23 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
       m_imageHeight = std::max(1, int(m_height * scale));
     }
   }
+#endif
   m_textureWidth = m_textureHeight = 1;
+#ifdef XODK
+  // Exact-size GL textures use XODK's linear layout for NPOT movie frames.
+  m_textureWidth = m_imageWidth;
+  m_textureHeight = m_imageHeight;
+#else
   while (m_textureWidth < m_imageWidth) m_textureWidth *= 2;
   while (m_textureHeight < m_imageHeight) m_textureHeight *= 2;
+#endif
   if (m_mpeg2
 #ifdef KODI_XBOX_FFMPEG
+#ifdef XODK
+      || m_mp4
+#else
       || (m_mp4 && m_mp4->UsesYuy2())
+#endif
 #endif
   ) m_textureWidth = m_textureHeight = 1;
   else
@@ -492,6 +504,14 @@ float CNXDKPlayer::GetRenderAspectRatio() const {
 
 void CNXDKPlayer::FlushRenderer()
 {
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+  if (m_mp4 && m_mp4->HasPlanarTextures())
+  {
+    std::unique_lock<CCriticalSection> lock(CServiceBroker::GetWinSystem()->GetGfxContext());
+    glFinish();
+    m_mp4->ReleasePlanarTextures();
+  }
+#endif
   if (!m_texture) return;
   auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
   std::unique_lock<CCriticalSection> lock(gfx);
@@ -509,6 +529,25 @@ void CNXDKPlayer::Render(bool clear, uint32_t alpha, bool gui)
   if (!m_frameReady) return;
   auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
   if (clear) gfx.Clear();
+  CRect rect = gfx.GetViewWindow();
+  float width = rect.Width(), height = width / GetRenderAspectRatio();
+  if (height > rect.Height()) { height = rect.Height(); width = height * GetRenderAspectRatio(); }
+  const float x = rect.x1 + (rect.Width() - width) / 2;
+  const float y = rect.y1 + (rect.Height() - height) / 2;
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+  if (m_mp4)
+  {
+    while (glGetError() != GL_NO_ERROR) {}
+    if (!m_mp4->DrawPlanar(x, y, width, height, alpha))
+    {
+      CLog::Log(LOGERROR, "XODK planar video draw failed");
+      m_failed = true;
+    }
+    else if (m_frameDirty) ++m_presentedFrames;
+    m_frameDirty = false;
+    return;
+  }
+#endif
   // pbGL supports RGBA input; BGRA is rejected before allocating a texture.
   // Never submit an incomplete texture to NV2A.
   while (glGetError() != GL_NO_ERROR) {}
@@ -528,8 +567,10 @@ void CNXDKPlayer::Render(bool clear, uint32_t alpha, bool gui)
   }
   if (!m_mpeg2 && (allocate || m_frameDirty))
   {
-    // pbGL uploads in place: the previous draw must finish before we rewrite it.
+#ifndef XODK
+    // pbGL updates in place. Wait for the previous draw before rewriting its texture.
     if (!allocate) glFinish();
+#endif
 #ifdef KODI_XBOX_FFMPEG
     if (m_mp4 && m_mp4->UsesYuy2())
       m_mp4->UploadYuy2();
@@ -549,11 +590,6 @@ void CNXDKPlayer::Render(bool clear, uint32_t alpha, bool gui)
   }
   if (m_frameDirty) ++m_presentedFrames;
   m_frameDirty = false;
-  CRect rect = gfx.GetViewWindow();
-  float width = rect.Width(), height = width / GetRenderAspectRatio();
-  if (height > rect.Height()) { height = rect.Height(); width = height * GetRenderAspectRatio(); }
-  const float x = rect.x1 + (rect.Width() - width) / 2;
-  const float y = rect.y1 + (rect.Height() - height) / 2;
   float u = float(m_imageWidth) / m_textureWidth, v = float(m_imageHeight) / m_textureHeight;
   glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
   glEnable(GL_BLEND);

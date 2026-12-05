@@ -18,16 +18,27 @@ class CNXDKPlayer;
 using CXboxPlaybackHost = CNXDKPlayer;
 #endif
 
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+#include "XboxPlanarVideo.h"
+#endif
 class CXboxMP4
 {
 public:
   ~CXboxMP4();
   bool Open(const std::string& path, CXboxPlaybackHost& player, double& fps, bool videoOnly);
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+  bool HasPlanarTextures() const { return m_planar.Allocated(); }
+  void ReleasePlanarTextures() { m_planar.Release(); }
+  bool DrawPlanar(float x, float y, float width, float height, unsigned alpha);
+#endif
   bool UsesYuy2() const { return m_surface != nullptr; }
   void UploadYuy2();
   void BindYuy2() const;
   bool Run(CXboxPlaybackHost& player);
 private:
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+  CXboxPlanarVideo m_planar;
+#endif
   int Decode(CXboxPlaybackHost& player, bool video, const AVPacket* packet, double minimumPts);
   bool Present(CXboxPlaybackHost& player, double seconds);
   void ClearPictures();

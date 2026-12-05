@@ -221,7 +221,9 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
   av_frame_free(&frame);
   return shown;
 #else
+#ifndef XODK
   if (UsesYuy2())
+#endif
   {
     std::lock_guard<std::mutex> lock(p.m_frameLock);
     // The audio device advances in blocks. Two pictures can become due in a
@@ -248,6 +250,7 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
     p.m_frameReady = p.m_frameDirty = true;
     return true;
   }
+#ifndef XODK
   AVFrame* latest = nullptr;
   while (!m_pictures.empty() && m_pictures.front()->best_effort_timestamp * unit <= seconds) {
     av_frame_free(&latest);
@@ -277,9 +280,18 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
   if (ok) p.m_frameReady = p.m_frameDirty = true;
   return ok;
 #endif
+#endif
 }
 
 #ifndef KODI_XODK_PLAYER_PROBE
+#ifdef XODK
+bool CXboxMP4::DrawPlanar(float x, float y, float width, float height, unsigned alpha)
+{
+  const bool ok = m_planar.Draw(m_pending, x, y, width, height, alpha);
+  av_frame_free(&m_pending);
+  return ok;
+}
+#endif
 void CXboxMP4::UploadYuy2()
 {
   if (!m_pending) return;
