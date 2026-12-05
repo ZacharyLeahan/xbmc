@@ -1,0 +1,368 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "XboxMP4.h"
+#include "XboxYuy2.h"
+#include "NXDKPlayer.h"
+#include "cores/DataCacheCore.h"
+#include "utils/log.h"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <limits>
+#include <SDL.h>
+#include <pbkit/pbkit.h>
+#include <pbgl.h>
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libswscale/swscale.h>
+}
+
+namespace
+{
+int Read(void* file, uint8_t* data, int size)
+{
+  const auto n = static_cast<XFILE::CFile*>(file)->Read(data, size);
+  return n > 0 ? static_cast<int>(n) : (n == 0 ? AVERROR_EOF : AVERROR(EIO));
+}
+int64_t Seek(void* file, int64_t offset, int origin)
+{
+  auto& input = *static_cast<XFILE::CFile*>(file);
+  if (origin == AVSEEK_SIZE) return input.GetLength();
+  const auto pos = input.Seek(offset, origin & ~AVSEEK_FORCE);
+  return pos < 0 ? AVERROR(EIO) : pos;
+}
+bool OpenDecoder(AVStream* stream, AVCodecID id, AVCodecContext*& context)
+{
+  if (stream->codecpar->codec_id != id) return false;
+  const AVCodec* codec = id == AV_CODEC_ID_MP3 ? avcodec_find_decoder_by_name("mp3float") : avcodec_find_decoder(id);
+  if (!codec) return false;
+  context = avcodec_alloc_context3(codec);
+  return context && avcodec_parameters_to_context(context, stream->codecpar) == 0 &&
+         avcodec_open2(context, codec, nullptr) == 0;
+}
+}
+
+void CXboxMP4::ClearPictures()
+{
+  for (auto* frame : m_pictures) av_frame_free(&frame);
+  m_pictures.clear();
+}
+CXboxMP4::~CXboxMP4()
+{
+  if (m_previousSwapInterval >= 0) pbgl_set_swap_interval(m_previousSwapInterval);
+  ClearPictures();
+  av_frame_free(&m_pending);
+  if (m_surface) MmFreeContiguousMemory(m_surface);
+  sws_freeContext(m_scale);
+  av_packet_free(&m_packet);
+  av_frame_free(&m_frame);
+  avcodec_free_context(&m_video);
+  avcodec_free_context(&m_audio);
+  avformat_close_input(&m_format);
+  if (m_io) av_freep(&m_io->buffer);
+  avio_context_free(&m_io);
+}
+
+bool CXboxMP4::Open(const std::string& path, CNXDKPlayer& p, double& fps, bool videoOnly)
+{
+  if (!p.m_file.Open(path)) { CLog::Log(LOGERROR, "MP4 could not open {}", path); return false; }
+  m_format = avformat_alloc_context();
+  m_packet = av_packet_alloc();
+  m_frame = av_frame_alloc();
+  if (!m_format || !m_packet || !m_frame) return false;
+  auto* buffer = static_cast<uint8_t*>(av_malloc(65536));
+  if (!buffer) return false;
+  m_io = avio_alloc_context(buffer, 65536, 0, &p.m_file, Read, nullptr, Seek);
+  if (!m_io) { av_free(buffer); return false; }
+  m_format->pb = m_io;
+  m_format->flags |= AVFMT_FLAG_CUSTOM_IO;
+  CLog::Log(LOGDEBUG, "FFmpeg probing {} ({} bytes)", path, p.m_file.GetLength());
+  const int openStatus = avformat_open_input(&m_format, nullptr, nullptr, nullptr);
+  if (openStatus < 0) { CLog::Log(LOGERROR, "MP4 demux open failed {}", openStatus); return false; }
+  CLog::Log(LOGDEBUG, "FFmpeg opened {} streams", m_format->nb_streams);
+  m_videoIndex = av_find_best_stream(m_format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+  if (m_videoIndex < 0) { CLog::Log(LOGERROR, "MP4 missing video {}", m_videoIndex); return false; }
+  AVStream* video = m_format->streams[m_videoIndex];
+  // The MOV demuxer leaves MPEG-4 Part 2 dimensions to the decoder.
+  // Probe the first packets before allocating the display surface.
+  if ((!video->codecpar->width || !video->codecpar->height) &&
+      avformat_find_stream_info(m_format, nullptr) < 0)
+  {
+    CLog::Log(LOGERROR, "FFmpeg could not probe the movie dimensions");
+    return false;
+  }
+  const auto videoCodec = video->codecpar->codec_id;
+  if ((videoCodec != AV_CODEC_ID_H264 && videoCodec != AV_CODEC_ID_MPEG4) ||
+      !OpenDecoder(video, videoCodec, m_video)) {
+    CLog::Log(LOGERROR, "FFmpeg video decoder unavailable for {}", avcodec_get_name(videoCodec));
+    return false;
+  }
+  fps = av_q2d(video->avg_frame_rate);
+  if (!(fps > 0) && video->duration > 0)
+    fps = video->nb_frames / (video->duration * av_q2d(video->time_base));
+  m_frameRate = fps;
+  p.m_width = m_video->width;
+  p.m_height = m_video->height;
+  p.m_duration = m_format->duration > 0 ? static_cast<double>(m_format->duration) / AV_TIME_BASE :
+                  video->duration * av_q2d(video->time_base);
+  CLog::Log(LOGINFO, "MP4 header {}x{} fps={} duration={}", p.m_width, p.m_height, fps, p.m_duration);
+  if (p.m_width <= 0 || p.m_width > 1280 || p.m_height <= 0 || p.m_height > 720 ||
+      !std::isfinite(fps) || fps <= 0 || fps > 60 || p.m_duration <= 0) return false;
+  // NV2A's packed YUV sampler uses limited-range BT.601. Other encodings
+  // use the RGB conversion path.
+  const auto matrix = m_video->colorspace;
+  if (!(p.m_width & 1) && m_video->color_range != AVCOL_RANGE_JPEG &&
+      (matrix == AVCOL_SPC_UNSPECIFIED || matrix == AVCOL_SPC_BT470BG || matrix == AVCOL_SPC_SMPTE170M))
+  {
+    m_width = p.m_width;
+    m_height = p.m_height;
+    m_pitch = (2 * m_width + 63) & ~63u;
+    m_surface = static_cast<unsigned char*>(MmAllocateContiguousMemoryEx(
+        m_pitch * m_height, 0, 0x03ffffff, 4096, PAGE_READWRITE | PAGE_WRITECOMBINE));
+  }
+  CLog::Log(LOGINFO, "MP4 texture path: {}", UsesYuy2() ? "NV2A YUY2" : "RGB");
+  m_audioIndex = videoOnly ? -1 : av_find_best_stream(m_format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+  if (m_audioIndex >= 0) {
+    auto* stream = m_format->streams[m_audioIndex];
+    const auto audioCodec = stream->codecpar->codec_id;
+    if ((audioCodec != AV_CODEC_ID_AAC && audioCodec != AV_CODEC_ID_MP3) ||
+        !OpenDecoder(stream, audioCodec, m_audio) ||
+        m_audio->ch_layout.nb_channels != 2 || m_audio->sample_rate <= 0) {
+      CLog::Log(LOGERROR, "FFmpeg stereo audio decoder unavailable for {}", avcodec_get_name(audioCodec));
+      return false;
+    }
+    p.m_rate = m_audio->sample_rate;
+  }
+  // Block the GUI on vblank instead of spinning on a full flip queue.
+  // The decoder needs that CPU time on the single-core Xbox.
+  m_previousSwapInterval = pbgl_get_swap_interval();
+  if (m_previousSwapInterval == 0) pbgl_set_swap_interval(1);
+  return true;
+}
+
+int CXboxMP4::Decode(CNXDKPlayer& p, bool video, const AVPacket* packet, double minimumPts)
+{
+  auto* codec = video ? m_video : m_audio;
+  int rc = avcodec_send_packet(codec, packet);
+  if (rc < 0) return rc;
+  auto* stream = m_format->streams[video ? m_videoIndex : m_audioIndex];
+  while ((rc = avcodec_receive_frame(codec, m_frame)) >= 0) {
+    // AVI may omit presentation timestamps for reordered MPEG-4 pictures.
+    if (video) {
+      if (m_frame->best_effort_timestamp == AV_NOPTS_VALUE)
+        m_frame->best_effort_timestamp = m_nextVideoTimestamp;
+      m_nextVideoTimestamp = m_frame->best_effort_timestamp +
+          std::max<int64_t>(1, std::llrint(1.0 / (m_frameRate * av_q2d(stream->time_base))));
+    }
+    const double pts = m_frame->best_effort_timestamp == AV_NOPTS_VALUE ? minimumPts :
+        m_frame->best_effort_timestamp * av_q2d(stream->time_base);
+    if (pts >= minimumPts) {
+      if (video) {
+        if (m_frame->width != p.m_width || m_frame->height != p.m_height ||
+            m_frame->format != AV_PIX_FMT_YUV420P) return AVERROR(EINVAL);
+        auto* copy = av_frame_clone(m_frame);
+        if (!copy) return AVERROR(ENOMEM);
+        m_pictures.push_back(copy);
+        ++p.m_decodedFrames;
+        if (m_pictures.size() > 12) {
+          av_frame_free(&m_pictures.front());
+          m_pictures.pop_front();
+        }
+      } else {
+        if (m_frame->format != AV_SAMPLE_FMT_FLTP || m_frame->ch_layout.nb_channels != 2 ||
+            m_frame->nb_samples > PLM_AUDIO_SAMPLES_PER_FRAME) return AVERROR(EINVAL);
+        plm_samples_t samples{};
+        samples.count = m_frame->nb_samples;
+        for (unsigned i = 0; i < samples.count; ++i)
+          for (int ch = 0; ch < 2; ++ch)
+            samples.interleaved[2*i+ch] = reinterpret_cast<float*>(m_frame->extended_data[ch])[i];
+        CNXDKPlayer::AudioFrame(nullptr, &samples, &p);
+      }
+    }
+    av_frame_unref(m_frame);
+  }
+  return rc == AVERROR(EAGAIN) || rc == AVERROR_EOF ? 0 : rc;
+}
+
+bool CXboxMP4::Present(CNXDKPlayer& p, double seconds)
+{
+  const double unit = av_q2d(m_format->streams[m_videoIndex]->time_base);
+  if (m_pictures.empty() || m_pictures.front()->best_effort_timestamp * unit > seconds)
+    return true;
+  if (UsesYuy2())
+  {
+    std::lock_guard<std::mutex> lock(p.m_frameLock);
+    // The audio device advances in blocks. Two pictures can become due in a
+    // single worker iteration even though the display can still show both.
+    const double oldest = seconds - std::max(0.125, 2.0 / m_frameRate);
+    if (m_pending && m_pending->best_effort_timestamp * unit >= oldest)
+    {
+      ++m_busyHandoffs;
+      return true;
+    }
+    if (m_pending)
+    {
+      ++m_latePictures;
+      av_frame_free(&m_pending);
+    }
+    while (m_pictures.size() > 1 && m_pictures[1]->best_effort_timestamp * unit < oldest)
+    {
+      av_frame_free(&m_pictures.front());
+      m_pictures.pop_front();
+      ++m_latePictures;
+    }
+    m_pending = m_pictures.front();
+    m_pictures.pop_front();
+    p.m_frameReady = p.m_frameDirty = true;
+    return true;
+  }
+  AVFrame* latest = nullptr;
+  while (!m_pictures.empty() && m_pictures.front()->best_effort_timestamp * unit <= seconds) {
+    av_frame_free(&latest);
+    latest = m_pictures.front();
+    m_pictures.pop_front();
+  }
+  if (!latest) return true;
+  if (!m_scale)
+  {
+    m_scale = sws_getContext(p.m_width, p.m_height, AV_PIX_FMT_YUV420P,
+                             p.m_imageWidth, p.m_imageHeight, AV_PIX_FMT_RGBA, SWS_POINT,
+                             nullptr, nullptr, nullptr);
+    if (m_scale)
+    {
+      const auto matrix = latest->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_DEFAULT;
+      const auto* coefficients = sws_getCoefficients(matrix);
+      sws_setColorspaceDetails(m_scale, coefficients, latest->color_range == AVCOL_RANGE_JPEG,
+                               coefficients, 1, 0, 1 << 16, 1 << 16);
+    }
+  }
+  std::lock_guard<std::mutex> lock(p.m_frameLock);
+  uint8_t* dst[4] = {p.m_pixels.data()};
+  int strides[4] = {p.m_imageWidth * 4};
+  bool ok = m_scale && sws_scale(m_scale, latest->data, latest->linesize, 0, p.m_height,
+                                  dst, strides) == p.m_imageHeight;
+  av_frame_free(&latest);
+  if (ok) p.m_frameReady = p.m_frameDirty = true;
+  return ok;
+}
+
+void CXboxMP4::UploadYuy2()
+{
+  if (!m_pending) return;
+  XboxVideo::PackYuy2(m_surface, m_pitch, m_width, m_height, m_pending->data, m_pending->linesize);
+  av_frame_free(&m_pending);
+}
+void CXboxMP4::BindYuy2() const { XboxVideo::BindYuy2(m_surface, m_pitch, m_width, m_height); }
+
+bool CXboxMP4::Run(CNXDKPlayer& p)
+{
+  using Clock = std::chrono::steady_clock;
+  auto began = Clock::now();
+  double start = 0;
+  bool eof = false, running = false, paused = false;
+  unsigned underruns = 0;
+  bool emptyBefore = false;
+  std::chrono::steady_clock::duration videoTime{}, audioTime{}, presentTime{};
+
+  auto lastProgress = began;
+  double lastMedia = -1;
+  if (p.m_start > 0) p.m_seek = static_cast<int64_t>(p.m_start * 1000);
+  auto report = began;
+  while (!p.m_bStop && !p.m_failed) {
+    const auto requested = p.m_seek.exchange(-1);
+    if (requested >= 0) {
+      if (av_seek_frame(m_format, -1, requested * 1000, AVSEEK_FLAG_BACKWARD) < 0) return false;
+      ClearPictures();
+      {
+        std::lock_guard<std::mutex> lock(p.m_frameLock);
+        av_frame_free(&m_pending);
+        p.m_frameDirty = false;
+      }
+      avcodec_flush_buffers(m_video);
+      if (m_audio) {
+        avcodec_flush_buffers(m_audio);
+        SDL_PauseAudioDevice(p.m_audioDevice, 1);
+        SDL_ClearQueuedAudio(p.m_audioDevice);
+      }
+      p.m_audioSamples = 0;
+      start = requested / 1000.0;
+      m_nextVideoTimestamp = std::llrint(start / av_q2d(m_format->streams[m_videoIndex]->time_base));
+      lastMedia = -1;
+      eof = running = false;
+      began = Clock::now();
+      auto& cache = CDataCacheCore::GetInstance();
+      const auto offset = requested - cache.GetPlayTime();
+      cache.SetPlayTimes(0, requested, 0, p.m_duration * 1000);
+      cache.SeekFinished(offset);
+      p.m_callback.OnPlayBackSeek(requested, offset);
+    }
+    if (p.m_paused) {
+      if (!paused && m_audio) SDL_PauseAudioDevice(p.m_audioDevice, 1);
+      paused = true;
+      const auto before = Clock::now();
+      SDL_Delay(5);
+      began += Clock::now() - before;
+      lastProgress = Clock::now();
+      continue;
+    }
+    if (paused && m_audio && running) SDL_PauseAudioDevice(p.m_audioDevice, 0);
+    paused = false;
+    const unsigned queued = m_audio ? SDL_GetQueuedAudioSize(p.m_audioDevice)/8 : 0;
+    if (!running && (!m_audio || queued >= static_cast<unsigned>(p.m_rate/8) || eof)) {
+      if (m_audio) SDL_PauseAudioDevice(p.m_audioDevice, 0);
+      running = true;
+      began = Clock::now();
+    }
+    const bool empty = running && m_audio && queued == 0 && !eof;
+    if (empty && !emptyBefore) ++underruns;
+    emptyBefore = empty;
+    double now = start;
+    if (running) {
+      now += m_audio ? (p.m_audioSamples - queued) / static_cast<double>(p.m_rate)
+                     : std::chrono::duration<double>(Clock::now()-began).count();
+      if (now != lastMedia) lastProgress = Clock::now();
+      else if (Clock::now() - lastProgress > std::chrono::seconds(4)) {
+        CLog::Log(LOGERROR, "MP4 playback clock stalled at {}ms with {} queued samples",
+                  int64_t(now*1000), queued);
+        return false;
+      }
+      lastMedia = now;
+      const auto beforePresent = Clock::now();
+      if (!Present(p, eof && !queued ? std::numeric_limits<double>::infinity() : now)) return false;
+      presentTime += Clock::now() - beforePresent;
+      CDataCacheCore::GetInstance().SetPlayTimes(0, now*1000, 0, p.m_duration*1000);
+    }
+    if (Clock::now()-report >= std::chrono::seconds(5) || (eof && !queued && m_pictures.empty())) {
+      CLog::Log(LOGINFO, "MP4 wall={}ms media={}ms decoded={} presented={} samples={} underruns={}",
+                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-began).count(),
+                int64_t(now*1000), p.m_decodedFrames, p.m_presentedFrames.load(), p.m_audioSamples, underruns);
+      CLog::Log(LOGDEBUG, "MP4 cumulative worker time: video {}ms audio {}ms presentation {}ms",
+                std::chrono::duration_cast<std::chrono::milliseconds>(videoTime).count(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(audioTime).count(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(presentTime).count());
+      CLog::Log(LOGDEBUG, "MP4 pending handoffs deferred={} late pictures={}", m_busyHandoffs, m_latePictures);
+      report = Clock::now();
+    }
+    if (eof && !queued && m_pictures.empty()) break;
+    if (eof || (m_audio ? queued > static_cast<unsigned>(p.m_rate/4) :
+                         !m_pictures.empty() && running)) { SDL_Delay(1); continue; }
+    int rc = av_read_frame(m_format, m_packet);
+    if (rc == AVERROR_EOF) {
+      rc = Decode(p, true, nullptr, start);
+      if (!rc && m_audio) rc = Decode(p, false, nullptr, start);
+      eof = true;
+    } else if (rc >= 0) {
+      const auto beforeDecode = Clock::now();
+      if (m_packet->stream_index == m_videoIndex) {
+        rc = Decode(p, true, m_packet, start);
+        videoTime += Clock::now() - beforeDecode;
+      } else if (m_packet->stream_index == m_audioIndex) {
+        rc = Decode(p, false, m_packet, start);
+        audioTime += Clock::now() - beforeDecode;
+      }
+      av_packet_unref(m_packet);
+    }
+    if (rc < 0) { CLog::Log(LOGERROR, "MP4 decoder error {}", rc); return false; }
+  }
+  return !p.m_failed;
+}

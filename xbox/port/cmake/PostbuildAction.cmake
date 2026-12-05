@@ -1,0 +1,54 @@
+function(add_xbox_build_steps TARGET_NAME XBE_TITLE XBOX_ISO_DIR)
+    find_program(KODI_PYTHON3 NAMES python3 REQUIRED)
+    # Ensure ISO output directory exists
+    file(MAKE_DIRECTORY ${XBOX_ISO_DIR})
+
+    # Convert EXE to XBE
+    add_custom_target(${TARGET_NAME}_cxbe_convert ALL
+        COMMENT "CXBE Conversion: [EXE -> XBE]"
+        VERBATIM
+        COMMAND "${CMAKE_COMMAND}" -E env
+                ${NXDK_DIR}/tools/cxbe/cxbe
+                -OUT:${CMAKE_CURRENT_BINARY_DIR}/default.xbe
+                -TITLE:${XBE_TITLE}
+                ${CMAKE_CURRENT_BINARY_DIR}/xbmc.exe > NUL 2>&1
+        COMMAND "${KODI_PYTHON3}" "${CMAKE_SOURCE_DIR}/scripts/configure-xbe.py"
+                "${CMAKE_CURRENT_BINARY_DIR}/default.xbe"
+    )
+    add_dependencies(${TARGET_NAME}_cxbe_convert ${TARGET_NAME})
+
+    file(RELATIVE_PATH xiso_input "${CMAKE_CURRENT_BINARY_DIR}" "${XBOX_ISO_DIR}")
+    # Convert XBE to XISO
+    add_custom_target(${TARGET_NAME}_xbe_iso ALL
+        COMMENT "XISO Conversion: [XBE -> XISO]"
+        COMMAND ${CMAKE_COMMAND} -E copy
+                "${CMAKE_CURRENT_BINARY_DIR}/default.xbe"
+                "${XBOX_ISO_DIR}/default.xbe"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_SOURCE_DIR}/media"
+                "${XBOX_ISO_DIR}/media"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_SOURCE_DIR}/system"
+                "${XBOX_ISO_DIR}/system"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_SOURCE_DIR}/userdata"
+                "${XBOX_ISO_DIR}/userdata"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_SOURCE_DIR}/addons"
+                "${XBOX_ISO_DIR}/addons"
+        COMMAND "${CMAKE_COMMAND}" -E env
+                ${NXDK_DIR}/tools/extract-xiso/build/extract-xiso
+                -c "${xiso_input}"
+                ${XBE_TITLE}.iso
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        VERBATIM
+    )
+    add_dependencies(${TARGET_NAME}_xbe_iso ${TARGET_NAME}_cxbe_convert)
+
+    # Silence output
+    set_target_properties(${TARGET_NAME}_cxbe_convert PROPERTIES OUTPUT_QUIET ON)
+    set_target_properties(${TARGET_NAME}_xbe_iso PROPERTIES OUTPUT_QUIET ON)
+endfunction()

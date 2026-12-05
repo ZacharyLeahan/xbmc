@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+#include <cstdint>
+#include <deque>
+#include <string>
+struct AVCodecContext;
+struct AVFormatContext;
+struct AVIOContext;
+struct AVPacket;
+struct AVFrame;
+struct SwsContext;
+class CNXDKPlayer;
+
+class CXboxMP4
+{
+public:
+  ~CXboxMP4();
+  bool Open(const std::string& path, CNXDKPlayer& player, double& fps, bool videoOnly);
+  bool UsesYuy2() const { return m_surface != nullptr; }
+  void UploadYuy2();
+  void BindYuy2() const;
+  bool Run(CNXDKPlayer& player);
+private:
+  int Decode(CNXDKPlayer& player, bool video, const AVPacket* packet, double minimumPts);
+  bool Present(CNXDKPlayer& player, double seconds);
+  void ClearPictures();
+  AVFormatContext* m_format{};
+  AVIOContext* m_io{};
+  AVCodecContext* m_video{};
+  AVCodecContext* m_audio{};
+  AVPacket* m_packet{};
+  AVFrame* m_frame{};
+  SwsContext* m_scale{};
+  unsigned char* m_surface{};
+  int m_previousSwapInterval{-1};
+  unsigned m_pitch{}, m_width{}, m_height{};
+  AVFrame* m_pending{};
+  unsigned m_busyHandoffs{}, m_latePictures{};
+  double m_frameRate{};
+  int64_t m_nextVideoTimestamp{};
+  int m_videoIndex{-1}, m_audioIndex{-1};
+  std::deque<AVFrame*> m_pictures;
+};

@@ -1,0 +1,15 @@
+--- a/pkgbuilds/ffmpeg/PKGBUILD
++++ b/pkgbuilds/ffmpeg/PKGBUILD
+@@ -104,9 +104,9 @@
+         --enable-avformat \
+         --enable-swscale \
+         --enable-swresample \
+-        --enable-parser=aac,h263,h264,mpegaudio,mpegvideo,opus \
+-        --enable-decoder=aac,flac,h263,h263i,h263p,h264,mp3,mpeg2video,opus,pcm_s16le,vorbis \
+-        --enable-demuxer=aac,flac,h264,matroska,mov,mp3,mpegts,mpegvideo,ogg,wav
++        --enable-parser=mpeg4video,aac,h263,h264,mpegaudio,mpegvideo,opus \
++        --enable-decoder=mpeg4,mp3float,aac,flac,h263,h263i,h263p,h264,mp3,mpeg2video,opus,pcm_s16le,vorbis \
++        --enable-demuxer=avi,aac,flac,h264,matroska,mov,mp3,mpegts,mpegvideo,ogg,wav
+     make
+ }
+ 
