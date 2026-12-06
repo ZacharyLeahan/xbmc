@@ -25,6 +25,8 @@
 #include "utils/StringUtils.h"
 #include <atomic>
 #ifdef _XBOX
+#include "dialogs/GUIDialogSelect.h"
+#include <map>
 #include "filesystem/Directory.h"
 #include "filesystem/MultiPathDirectory.h"
 #include "messaging/helpers/DialogOKHelper.h"
@@ -133,6 +135,47 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
 #ifdef _XBOX
+      if (message.GetSenderId() == 634 && m_viewControl.GetCurrentControl() == 500 &&
+          URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
+      {
+        auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+        if (!dialog)
+          return true;
+        std::map<char, int> firstItem;
+        char current = '#';
+        for (int i = 0; i < m_vecItems->Size(); ++i)
+        {
+          const auto& item = (*m_vecItems)[i];
+          if (item->m_bIsFolder)
+            continue;
+          const auto& title = item->GetLabel();
+          const char c = title.empty() ? '#' : title.front();
+          const char initial = c >= 'a' && c <= 'z' ? c - 'a' + 'A' :
+                               c >= 'A' && c <= 'Z' ? c : '#';
+          firstItem.emplace(initial, i);
+          if (i == m_viewControl.GetSelectedItem())
+            current = initial;
+        }
+        if (firstItem.empty())
+          return true;
+        dialog->Reset();
+        dialog->SetHeading(39331);
+        std::vector<int> targets;
+        for (const auto& [letter, index] : firstItem)
+        {
+          dialog->Add(std::string(1, letter));
+          targets.push_back(index);
+        }
+        dialog->SetSelected(std::string(1, current));
+        dialog->Open();
+        const int selected = dialog->GetSelectedItem();
+        if (dialog->IsConfirmed() && selected >= 0 && static_cast<size_t>(selected) < targets.size())
+        {
+          SET_CONTROL_FOCUS(500, 0);
+          m_viewControl.SetSelectedItem(targets[selected]);
+        }
+        return true;
+      }
       if (message.GetSenderId() == 632 && URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
       {
         BrowseXboxGameSaves();

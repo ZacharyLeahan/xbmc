@@ -42,3 +42,7 @@ msgstr ""
 msgctxt "#39330"
 msgid "Address: {}[CR]Port: 21[CR]Username: {}"
 msgstr ""
+
+msgctxt "#39331"
+msgid "Jump to letter"
+msgstr ""

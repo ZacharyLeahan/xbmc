@@ -76,13 +76,18 @@ the dashboards are idle. Omega reads this catalog and records new launches in it
 open Information to read its overview. The home panel orders recently played titles first.
 
 From the Games wall, open the left menu to browse by genre, publisher, or year.
+Choose **Jump to letter** to move to the first visible game with that initial.
+The picker includes only initials in the current list. Choose **#** for
+titles beginning with a number, symbol, or letter outside A–Z.
 **Update library** scans each installed game's `default.nfo`, `program.nfo`, or
 `_resources/default.xml` and saves local metadata in `XboxGameMetadata.db`.
 After scanning, these filters also work on a fresh Omega profile with local game metadata.
 For installations without a title in their metadata, the scan reads the embedded XBE title.
 Information shows the cover, year, publisher, genres and overview when those are available.
 Omega can use JPEG or PNG `poster_small`, `poster`, and `fanart` files in
-`_resources/artwork`. A small poster takes priority on the cover wall.
+`_resources/artwork`. The wall prefers the full poster on memory-upgraded
+consoles and the small poster on 64 MiB systems. Media info shows the full
+poster alongside the selected game's details when both sizes are available.
 For games without covers, a library update checks the installed title's saved icon
 and the image embedded in `default.xbe`. These square icons appear above the game name.
 Choose **Media info** under Viewtype to read the selected game's overview as you browse.
