@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <ctime>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -50,6 +51,7 @@ struct EntryInfo {
 };
 
 [[nodiscard]] EntryInfo GetEntryInfo(const PathParts &parts);
+[[nodiscard]] std::optional<uint64_t> AvailableBytes(const PathParts &parts);
 
 struct FolderEntry {
     std::string name;

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <atomic>
 #include <vector>
+#include <utility>
 #include "utils/log.h"
 #include "disk_transfers.hpp"
 #include "file_system.hpp"
@@ -347,6 +348,9 @@ private:
 
     void Retrieve(const std::string &argument)
     {
+        // A failed transfer must consume its restart marker too. Otherwise a
+        // later file on the same connection silently starts partway through.
+        int64_t offset = std::exchange(restartOffset, 0);
         PathParts parts;
         if (!Resolve(argument, &parts))
             return;
@@ -355,9 +359,9 @@ private:
             Reply(550, "%s", file_system::DescribeError(std::error_code(parts.size() < 2 ? ENOENT : errno, std::generic_category())).c_str());
             return;
         }
-        int64_t offset = restartOffset;
-        restartOffset = 0;
-        if (offset > 0 && lseek(file, static_cast<off_t>(offset), SEEK_SET) < 0) {
+        struct stat info{};
+        if (offset > 0 && (fstat(file, &info) != 0 || offset > info.st_size ||
+                           lseek(file, static_cast<off_t>(offset), SEEK_SET) < 0)) {
             close(file);
             Reply(550, "Cannot start at %lld", static_cast<long long>(offset));
             return;
@@ -408,6 +412,7 @@ private:
     // STOR and APPE; after REST the file is written from that offset (opened as it is, not emptied).
     void Store(const std::string &argument, bool append)
     {
+        const int64_t offset = std::exchange(restartOffset, 0);
         PathParts parts;
         if (!Resolve(argument, &parts))
             return;
@@ -415,20 +420,22 @@ private:
             Reply(553, "Path is read-only");
             return;
         }
-        const int64_t offset = restartOffset;
-        restartOffset = 0;
         int data = OpenData();
         if (data < 0)
             return;
-        bool resume = offset > 0 || append;
-        int file = open(file_system::FormatDrivePath(parts).c_str(), O_WRONLY | O_CREAT | (resume ? 0 : O_TRUNC), 0666);
+        // A resumed upload requires an existing prefix. Losing the original
+        // file between SIZE and STOR must not create a zero-filled movie.
+        const int flags = append ? O_CREAT : offset > 0 ? 0 : O_CREAT | O_TRUNC;
+        int file = open(file_system::FormatDrivePath(parts).c_str(), O_WRONLY | flags, 0666);
         if (file < 0) {
             const int error = errno;
             CloseSocket(data);
             Reply(550, "%s", file_system::DescribeError(std::error_code(error, std::generic_category())).c_str());
             return;
         }
-        if (lseek(file, append ? 0 : offset, append ? SEEK_END : SEEK_SET) < 0) {
+        struct stat info{};
+        if ((!append && offset > 0 && (fstat(file, &info) != 0 || offset > info.st_size)) ||
+            lseek(file, append ? 0 : offset, append ? SEEK_END : SEEK_SET) < 0) {
             close(file);
             CloseSocket(data);
             Reply(550, "Cannot seek");
@@ -619,8 +626,17 @@ private:
         } else if (verb == "SYST") {
             Reply(215, "UNIX Type: L8");
         } else if (verb == "FEAT") {
-            constexpr char FEATURES[] = "211-Features:\r\n SIZE\r\n MDTM\r\n REST STREAM\r\n PASV\r\n EPSV\r\n MLST type*;size*;modify*;\r\n211 End\r\n";
+            constexpr char FEATURES[] = "211-Features:\r\n SIZE\r\n MDTM\r\n AVBL\r\n REST STREAM\r\n PASV\r\n EPSV\r\n MLST type*;size*;modify*;\r\n211 End\r\n";
             SendAll(control, FEATURES, sizeof(FEATURES) - 1);
+        } else if (verb == "AVBL") {
+            PathParts parts;
+            if (!Resolve(argument, &parts))
+                return;
+            const auto bytes = file_system::AvailableBytes(parts);
+            if (bytes)
+                Reply(213, "%llu", static_cast<unsigned long long>(*bytes));
+            else
+                Reply(550, "Select a mounted drive or folder");
         } else if (verb == "ALLO") {
             Reply(200, "OK");
         } else if (verb == "OPTS" || verb == "MODE" || verb == "STRU" || verb == "NOOP") {
@@ -654,6 +670,7 @@ private:
         } else if (verb == "APPE") {
             Store(argument, true);
         } else if (verb == "REST") {
+            restartOffset = 0;
             char* end = nullptr;
             errno = 0;
             const auto offset = std::strtoll(argument.c_str(), &end, 10);

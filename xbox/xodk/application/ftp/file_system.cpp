@@ -94,6 +94,16 @@ std::string FormatDrivePath(const PathParts &parts)
 
 // --- Files and folders
 
+std::optional<uint64_t> AvailableBytes(const PathParts& parts)
+{
+    if (parts.empty())
+        return std::nullopt;
+    if (parts.front() == "D")
+        return 0;
+    const auto space = xodk::console::storage::GetDriveSpace(FormatDrivePath(parts).c_str());
+    return space ? std::optional<uint64_t>{space->freeBytes} : std::nullopt;
+}
+
 namespace {
 
 // The C library's last error as an error code.
