@@ -10,7 +10,9 @@
 
 #include "utils/log.h"
 
-#include <vector>
+#include <algorithm>
+#include <cstring>
+#include <limits>
 
 CPngIO::CPngIO()
   : m_pngBuffer(nullptr)
@@ -53,7 +55,9 @@ bool CPngIO::LoadImageFromMemory(unsigned char* buffer, unsigned int bufSize,
   m_originalHeight = m_height;
   m_orientation = 0;
 
-  m_hasAlpha = (m_ihdr.color_type == 4 || m_ihdr.color_type == 6);
+  spng_trns transparency{};
+  m_hasAlpha = (m_ihdr.color_type == 4 || m_ihdr.color_type == 6 ||
+                spng_get_trns(ctx, &transparency) == 0);
 
   spng_ctx_free(ctx);
   return true;
@@ -62,6 +66,9 @@ bool CPngIO::LoadImageFromMemory(unsigned char* buffer, unsigned int bufSize,
 bool CPngIO::Decode(unsigned char * const pixels, unsigned int width, unsigned int height,
                     unsigned int pitch, unsigned int format)
 {
+  if (!pixels || m_width == 0 || m_height == 0 || m_width > width || m_height > height ||
+      m_width > pitch / 4 || pitch > std::numeric_limits<size_t>::max() / m_height)
+    return false;
   spng_ctx* ctx = spng_ctx_new(0);
   if (!ctx)
     return false;
@@ -79,8 +86,13 @@ bool CPngIO::Decode(unsigned char * const pixels, unsigned int width, unsigned i
     return false;
   }
 
-  std::vector<unsigned char> temp(decoded_size);
-  int ret = spng_decode_image(ctx, temp.data(), decoded_size, SPNG_FMT_RGBA8, 0);
+  const size_t rowBytes = static_cast<size_t>(m_width) * 4;
+  if (decoded_size != rowBytes * m_height)
+  {
+    spng_ctx_free(ctx);
+    return false;
+  }
+  int ret = spng_decode_image(ctx, pixels, decoded_size, SPNG_FMT_RGBA8, SPNG_DECODE_TRNS);
 
   spng_ctx_free(ctx);
 
@@ -90,22 +102,15 @@ bool CPngIO::Decode(unsigned char * const pixels, unsigned int width, unsigned i
     return false;
   }
 
-  // Convert RGBA → BGRA and respect pitch
-  for (unsigned int y = 0; y < m_height; y++)
+  // Decode directly into the GPU upload buffer. Move the last row first
+  // so expanding a padded pitch cannot overwrite another packed source row.
+  for (unsigned int y = m_height; y-- > 0;)
   {
-    unsigned char* dst = pixels + (y * pitch);
-    unsigned char* src = temp.data() + (y * m_width * 4);
-
-    for (unsigned int x = 0; x < m_width; x++)
-    {
-      dst[0] = src[2]; // B
-      dst[1] = src[1]; // G
-      dst[2] = src[0]; // R
-      dst[3] = src[3]; // A
-
-      dst += 4;
-      src += 4;
-    }
+    auto* dst = pixels + static_cast<size_t>(y) * pitch;
+    if (pitch != rowBytes)
+      std::memmove(dst, pixels + y * rowBytes, rowBytes);
+    for (size_t x = 0; x < rowBytes; x += 4)
+      std::swap(dst[x], dst[x + 2]);
   }
 
   return true;
