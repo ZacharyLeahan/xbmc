@@ -1902,7 +1902,6 @@ xbmc/DbUrl.cpp
 xbmc/DbUrl.h
 xbmc/FileItemListModification.cpp
 xbmc/FileItemListModification.h
-xbmc/GUILargeTextureManager.cpp
 xbmc/GUILargeTextureManager.h
 xbmc/GUIPassword.cpp
 xbmc/GUIPassword.h
