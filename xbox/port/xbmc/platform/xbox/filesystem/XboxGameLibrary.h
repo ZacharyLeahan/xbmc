@@ -11,6 +11,7 @@ class CGUIDialogProgress;
 struct XboxGameDetails
 {
   std::string title, publisher, genre, released, poster, lastPlayed;
+  int playCount{};
 };
 
 // Reads a profile-local Redux catalog, if present, and overlays this profile's launch history.

@@ -135,13 +135,15 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
   {
     // Redux MyPrograms1: games share the program table with other XBE types.
     auto query = Prepare(db.get(),
-        "SELECT c00,c03,c11,c12,c22,c20,lastPlayed FROM program WHERE c02='game'");
+        "SELECT c00,c03,c11,c12,c22,c20,lastPlayed,playCount FROM program WHERE c02='game'");
+    if (!query)
+      query = Prepare(db.get(), "SELECT c00,c03,c11,c12,c22,c20,lastPlayed,0 FROM program WHERE c02='game'");
     while (query && sqlite3_step(query.get()) == SQLITE_ROW)
     {
       auto* row = query.get();
       games.emplace(StringUtils::ToLower(Text(row, 0)),
                     XboxGameDetails{Text(row, 1), Text(row, 2), Text(row, 3), Text(row, 4),
-                                    Text(row, 5), Text(row, 6)});
+                                    Text(row, 5), Text(row, 6), sqlite3_column_int(row, 7)});
     }
   }
   if (auto db = Open("XboxGameMetadata.db", SQLITE_OPEN_READONLY))
@@ -169,11 +171,15 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
   }
   if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
   {
-    auto query = Prepare(db.get(), "SELECT path,lastPlayed FROM launches");
+    auto query = Prepare(db.get(), "SELECT path,lastPlayed,COALESCE(playCount,1) FROM launches "
+                                   "LEFT JOIN launch_counts USING(path)");
+    if (!query)
+      query = Prepare(db.get(), "SELECT path,lastPlayed,1 FROM launches");
     while (query && sqlite3_step(query.get()) == SQLITE_ROW)
     {
-      auto& time = games[StringUtils::ToLower(Text(query.get(), 0))].lastPlayed;
-      time = std::max(time, Text(query.get(), 1));
+      auto& game = games[StringUtils::ToLower(Text(query.get(), 0))];
+      game.lastPlayed = std::max(game.lastPlayed, Text(query.get(), 1));
+      game.playCount += sqlite3_column_int(query.get(), 2);
     }
   }
   return games;
@@ -187,6 +193,7 @@ void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& game)
   item.SetProperty("game.genre", game.genre);
   item.SetProperty("game.year", game.released.substr(0, 4));
   item.SetProperty("game.lastplayed", game.lastPlayed);
+  item.m_iprogramCount = game.playCount;
 }
 
 XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress)
@@ -314,7 +321,15 @@ bool ShowXboxGameInfo(const CFileItem& item)
 void RememberXboxGameLaunch(const std::string& path)
 {
   auto db = Open("XboxGameHistory.db", SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE);
-  if (!db || sqlite3_exec(db.get(), "CREATE TABLE IF NOT EXISTS launches (path TEXT PRIMARY KEY COLLATE NOCASE, lastPlayed TEXT NOT NULL)", nullptr, nullptr, nullptr) != SQLITE_OK)
+  // Keep the two-column launch table usable by earlier Omega builds. A trigger
+  // counts inserts from either version. Older history establishes one known play.
+  constexpr char schema[] =
+      "CREATE TABLE IF NOT EXISTS launches (path TEXT PRIMARY KEY COLLATE NOCASE, lastPlayed TEXT NOT NULL);"
+      "CREATE TABLE IF NOT EXISTS launch_counts (path TEXT PRIMARY KEY COLLATE NOCASE, playCount INTEGER NOT NULL);"
+      "CREATE TRIGGER IF NOT EXISTS count_game_launch BEFORE INSERT ON launches BEGIN "
+      "INSERT INTO launch_counts(path,playCount) VALUES(NEW.path,1+EXISTS(SELECT 1 FROM launches WHERE path=NEW.path)) "
+      "ON CONFLICT(path) DO UPDATE SET playCount=playCount+1; END;";
+  if (!db || sqlite3_exec(db.get(), schema, nullptr, nullptr, nullptr) != SQLITE_OK)
     return;
   auto query = Prepare(db.get(), "INSERT OR REPLACE INTO launches VALUES (?, ?)");
   if (query)

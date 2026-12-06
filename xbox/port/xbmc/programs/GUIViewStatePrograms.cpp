@@ -29,6 +29,8 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
     CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING) ? SortAttributeIgnoreArticle : SortAttributeNone);
 
   const CViewState *viewState = CViewStateSettings::GetInstance().Get("programs");
+  if (items.GetContent() == "games" && URIUtils::IsProtocol(items.GetPath(), "xboxgames"))
+    AddSortMethod(SortByProgramCount, 567, LABEL_MASKS("%K", "%C", "%L", ""));
   SetSortMethod(viewState->m_sortDescription);
   if (URIUtils::IsProtocol(items.GetPath(), "xboxgames"))
     SetViewAsControl(items.GetContent() == "games" ? 500 : 50);
