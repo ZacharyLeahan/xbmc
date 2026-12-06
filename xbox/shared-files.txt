@@ -2371,7 +2371,6 @@ xbmc/dialogs/IGUIVolumeBarCallback.h
 xbmc/favourites/ContextMenus.cpp
 xbmc/favourites/ContextMenus.h
 xbmc/favourites/FavouritesService.h
-xbmc/favourites/FavouritesURL.cpp
 xbmc/favourites/FavouritesURL.h
 xbmc/favourites/FavouritesUtils.cpp
 xbmc/favourites/FavouritesUtils.h
