@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <includes>
   <variable name="XboxGamePlatformLogo">
-    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))">special://skin/extras/platforms/nintendo_nes.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))">special://skin/extras/platforms/nintendo_nes_alt2.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Super Nintendo)">special://skin/extras/platforms/nintendo_snes.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy)">special://skin/extras/platforms/nintendo_gameboy.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Color)">special://skin/extras/platforms/nintendo_gameboy_color.png</value>
-    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Advance)">special://skin/extras/platforms/nintendo_gameboy_advance.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Advance)">special://skin/extras/platforms/nintendo_gameboy_advance_flat_alt.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo 64)">special://skin/extras/platforms/nintendo_64.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Sega Genesis)">special://skin/extras/platforms/sega_genesis.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Mega Drive)">special://skin/extras/platforms/sega_megadrive.png</value>
@@ -31,70 +31,61 @@
   </variable>
   <include name="XboxGamePlatformHeader">
     <control type="group">
-      <visible>!ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+      <visible>!Control.IsVisible(500) + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
       <centerleft>50%</centerleft>
-      <top>8</top>
-      <width>222</width>
-      <height>74</height>
-      <control type="image">
+      <top>18</top>
+      <width>190</width>
+      <height>54</height>
+      <control type="label">
         <left>0</left>
         <top>0</top>
-        <width>222</width>
-        <height>74</height>
-        <texture colordiffuse="F21B2530">colors/white.png</texture>
-      </control>
-      <control type="label">
-        <left>4</left>
-        <top>4</top>
-        <width>214</width>
-        <height>66</height>
+        <width>190</width>
+        <height>54</height>
         <font>font27</font>
         <align>center</align>
         <aligny>center</aligny>
         <label>$INFO[ListItem.Property(game.platform)]</label>
+        <visible>!$EXP[XboxHasPlatformMark]</visible>
+        <textcolor>D9DFEBF1</textcolor>
       </control>
       <control type="image">
         <left>0</left>
         <top>0</top>
-        <width>222</width>
-        <height>74</height>
+        <width>190</width>
+        <height>54</height>
         <aspectratio>keep</aspectratio>
-        <texture>$VAR[XboxGamePlatformLogo]</texture>
+        <texture colordiffuse="D9E6EFF4">$VAR[XboxGamePlatformLogo]</texture>
       </control>
     </control>
   </include>
   <include name="XboxGamePlatformTile">
     <control type="group">
       <visible>!ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
-      <left>18</left>
-      <top>103</top>
-      <width>126</width>
-      <height>42</height>
-      <control type="image">
+      <left>99</left>
+      <top>380</top>
+      <width>156</width>
+      <height>32</height>
+      <control type="label">
         <left>0</left>
         <top>0</top>
-        <width>126</width>
-        <height>42</height>
-        <texture colordiffuse="F21B2530">colors/white.png</texture>
-      </control>
-      <control type="label">
-        <left>4</left>
-        <top>4</top>
-        <width>118</width>
-        <height>34</height>
+        <width>156</width>
+        <height>32</height>
         <font>font12</font>
         <align>center</align>
         <aligny>center</aligny>
         <label>$INFO[ListItem.Property(game.platform)]</label>
+        <visible>!$EXP[XboxHasPlatformMark]</visible>
+        <textcolor>D9DFEBF1</textcolor>
       </control>
       <control type="image">
         <left>0</left>
         <top>0</top>
-        <width>126</width>
-        <height>42</height>
+        <width>156</width>
+        <height>32</height>
         <aspectratio>keep</aspectratio>
-        <texture>$VAR[XboxGamePlatformLogo]</texture>
+        <texture colordiffuse="D9E6EFF4">$VAR[XboxGamePlatformLogo]</texture>
       </control>
     </control>
   </include>
+  <expression name="XboxHasPlatformMark">[String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))] | [String.IsEqual(ListItem.Property(game.platform),Super Nintendo)] | [String.IsEqual(ListItem.Property(game.platform),Game Boy)] | [String.IsEqual(ListItem.Property(game.platform),Game Boy Color)] | [String.IsEqual(ListItem.Property(game.platform),Game Boy Advance)] | [String.IsEqual(ListItem.Property(game.platform),Nintendo 64)] | [String.IsEqual(ListItem.Property(game.platform),Sega Genesis)] | [String.IsEqual(ListItem.Property(game.platform),Mega Drive)] | [String.IsEqual(ListItem.Property(game.platform),Master System)] | [String.IsEqual(ListItem.Property(game.platform),Sega 32X)] | [String.IsEqual(ListItem.Property(game.platform),Xbox)] | [String.IsEqual(ListItem.Property(game.platform),PlayStation)] | [String.IsEqual(ListItem.Property(game.platform),Arcade)] | [String.IsEqual(ListItem.Property(game.platform),Amiga)] | [String.IsEqual(ListItem.Property(game.platform),Amstrad)] | [String.IsEqual(ListItem.Property(game.platform),Atari 2600)] | [String.IsEqual(ListItem.Property(game.platform),Atari ST)] | [String.IsEqual(ListItem.Property(game.platform),ColecoVision)] | [String.IsEqual(ListItem.Property(game.platform),Commodore 64)] | [String.IsEqual(ListItem.Property(game.platform),DOS)] | [String.IsEqual(ListItem.Property(game.platform),MSX)] | [String.IsEqual(ListItem.Property(game.platform),NeoGeo Pocket)] | [String.IsEqual(ListItem.Property(game.platform),PC Engine)] | [String.IsEqual(ListItem.Property(game.platform),PC Engine CD)] | [String.IsEqual(ListItem.Property(game.platform),Spectrum)] | [String.IsEqual(ListItem.Property(game.platform),X68000)] | [String.IsEmpty(ListItem.Property(game.platform)) + String.StartsWith(Container.FolderPath,xboxgames://) + !ListItem.IsFolder]</expression>
 </includes>

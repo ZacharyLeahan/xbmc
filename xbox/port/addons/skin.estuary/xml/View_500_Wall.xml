@@ -23,12 +23,22 @@
 				<pagecontrol>531</pagecontrol>
 				<scrolltime tween="cubic" easing="out">500</scrolltime>
 				<visible>Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | Container.Content(episodes) | Container.Content(artists) | Container.Content(albums) | Container.Content(musicvideos) | Container.Content(addons) | Container.Content(images) | Container.Content(videos) | Container.Content(games) | Container.Content(favourites)</visible>
-				<itemlayout height="445" width="300" condition="Container.Content(games) | Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | [Container.Content(musicvideos) + Skin.HasSetting(show_musicvideoposter)]">
+				<itemlayout width="355" height="360" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]">
+                    <control type="image"><left>14</left><top>95</top><width>326</width><height>236</height><aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture></control>
+                    <control type="label"><left>12</left><top>334</top><width>330</width><height>42</height><align>center</align><font>font27</font><label>$INFO[ListItem.Label]</label></control>
+                    <include>XboxGamePlatformTile</include>
+                </itemlayout>
+                <focusedlayout width="355" height="360" condition="Container.Content(games) + [String.StartsWith(Container.FolderPath,consoles://) | String.StartsWith(Container.FolderPath,xboxgames://)]">
+                    <control type="image"><left>5</left><top>87</top><width>345</width><height>332</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                    <control type="image"><gamepreview>true</gamepreview><left>14</left><top>95</top><width>326</width><height>236</height><aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture></control>
+                    <control type="label"><left>12</left><top>334</top><width>330</width><height>42</height><align>center</align><font>font27</font><label>$INFO[ListItem.Label]</label></control>
+                    <include>XboxGamePlatformTile</include>
+                </focusedlayout>
+                <itemlayout height="445" width="300" condition="Container.Content(games) | Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | [Container.Content(musicvideos) + Skin.HasSetting(show_musicvideoposter)]">
 					<control type="group">
 						<top>120</top>
 						<include>InfoWallMovieLayout</include>
 					</control>
-					<include>XboxGamePlatformTile</include>
 				</itemlayout>
 				<focusedlayout height="445" width="300" condition="Container.Content(games) | Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | [Container.Content(musicvideos) + Skin.HasSetting(show_musicvideoposter)]">
 					<control type="group">
@@ -40,7 +50,6 @@
 							<param name="focused" value="true" />
 						</include>
 					</control>
-					<include>XboxGamePlatformTile</include>
 				</focusedlayout>
 				<itemlayout height="301" width="300" condition="Container.Content(episodes) | Container.Content(videos) | [Container.Content(musicvideos) + !Skin.HasSetting(show_musicvideoposter)]">
 					<control type="group">
