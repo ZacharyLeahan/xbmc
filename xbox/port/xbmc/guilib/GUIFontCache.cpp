@@ -19,6 +19,7 @@
  */
 
 #include <stdint.h>
+#include <type_traits>
 #include <vector>
 #include "GUIFontTTF.h"
 #include "windowing/GraphicContext.h"
@@ -28,6 +29,9 @@ using namespace std::chrono_literals;
 namespace
 {
 constexpr auto FONT_CACHE_TIME_LIMIT = 1000ms;
+// Animated labels produce new screen positions even when their text is
+// unchanged. Bound the static vertex cache per font on a 64 MiB console.
+constexpr size_t MAX_STATIC_FONT_ENTRIES = 64;
 }
 
 template<class Position, class Value>
@@ -173,7 +177,10 @@ Value &CGUIFontCacheImpl<Position, Value>::Lookup(Position &pos,
     // Cache miss
     dirtyCache = true;
     CGUIFontCacheEntry<Position, Value> *entry = nullptr;
-    if (!m_list.ageMap.empty() && std::chrono::duration_cast<std::chrono::milliseconds>(nowMillis - m_list.ageMap.begin()->first) > FONT_CACHE_TIME_LIMIT)
+    const bool atLimit = std::is_same_v<Value, CGUIFontCacheStaticValue> &&
+                         m_list.hashMap.size() >= MAX_STATIC_FONT_ENTRIES;
+    if (!m_list.ageMap.empty() &&
+        (atLimit || nowMillis - m_list.ageMap.begin()->first > FONT_CACHE_TIME_LIMIT))
     {
       entry = m_list.ageMap.begin()->second->second;
       m_list.hashMap.erase(m_list.ageMap.begin()->second);
