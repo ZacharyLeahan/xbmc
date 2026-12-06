@@ -132,25 +132,27 @@ bool CRenderSystemGL::ResetRenderSystem(int width, int height)
     //clear error flags
     ResetGLErrors();
 
-    GLint maxtex;
-    glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &maxtex);
+    // ARB_multitexture exposes the fixed-function unit count used by the texture matrices.
+    GLint maxtex = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_UNITS, &maxtex);
 
     //some sanity checks
     GLenum error = glGetError();
     if (error != GL_NO_ERROR)
     {
-      CLog::Log(LOGERROR, "ResetRenderSystem() GL_MAX_TEXTURE_IMAGE_UNITS returned error {}",
+      CLog::Log(LOGERROR, "ResetRenderSystem() GL_MAX_TEXTURE_UNITS returned error {}",
                 (int)error);
       maxtex = 3;
     }
     else if (maxtex < 1 || maxtex > 32)
     {
       CLog::Log(LOGERROR,
-                "ResetRenderSystem() GL_MAX_TEXTURE_IMAGE_UNITS returned invalid value {}",
+                "ResetRenderSystem() GL_MAX_TEXTURE_UNITS returned invalid value {}",
                 (int)maxtex);
       maxtex = 3;
     }
 
+    CLog::Log(LOGDEBUG, "Resetting {} fixed-function texture units", maxtex);
     //reset texture matrix for all textures
     for (GLint i = 0; i < maxtex; i++)
     {
