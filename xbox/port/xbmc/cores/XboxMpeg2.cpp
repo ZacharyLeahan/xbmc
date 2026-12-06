@@ -213,6 +213,8 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
   bool emptyPreviously = false;
   double videoStart = m->stream.GetVideoStartTime();
   double audioLead = m->audio ? m->stream.GetAudioStartTime() - videoStart : 0.0;
+  CLog::Log(LOGDEBUG, "MPEG2 program stream starts: video {:.6f}s, sound offset {:+.6f}s",
+            videoStart, audioLead);
   double clockBase = std::min(0.0, audioLead);
   auto began = Clock::now(), report = began, lastAudioAdvance = began;
   uint64_t lastPlayed = 0;

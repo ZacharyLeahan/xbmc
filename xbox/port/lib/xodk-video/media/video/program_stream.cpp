@@ -20,6 +20,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <optional>
 #include "filesystem/File.h"
 
 namespace xodk::media::video {
@@ -80,6 +82,7 @@ constexpr size_t LARGEST_PACKET = 6 + 65535;
 // How far the probe reads: packets, and the bytes of each stream it keeps to look at.
 constexpr int PROBE_PACKETS = 4096;
 constexpr size_t PROBE_BYTES = 16 * 1024;
+constexpr size_t MAX_TIMESTAMP_PREFIX = 256 * 1024;
 
 // The duration is found among the packets of the file's end: this much of it first, more while none has a time stamp.
 constexpr long DURATION_FIRST_BYTES = 256 * 1024;
@@ -130,6 +133,59 @@ size_t FindStartCode(const std::vector<uint8_t> &bytes, size_t start, uint8_t co
             return index;
     }
     return bytes.size();
+}
+
+// PES timestamps describe the first picture starting in their packet. A packet can hold
+// several small pictures, and either end of a program stream may have no timestamp at all.
+struct StampedPacket {
+    size_t begin, end;
+    double seconds;
+};
+
+struct PictureBounds {
+    double first, last;
+};
+
+std::optional<PictureBounds> MeasurePictures(const std::vector<uint8_t>& bytes,
+                                             const std::vector<StampedPacket>& stamps,
+                                             double rate, bool fromStart)
+{
+    if (rate <= 0 || stamps.empty())
+        return {};
+    int pictures = 0, group = 0, lastDisplay = -1;
+    bool haveGroup = fromStart;
+    size_t stamp = 0;
+    std::optional<double> origin;
+    for (size_t i = 0; i + 6 <= bytes.size(); ++i) {
+        if (bytes[i] != 0 || bytes[i + 1] != 0 || bytes[i + 2] != 1)
+            continue;
+        const auto code = bytes[i + 3];
+        const auto* header = bytes.data() + i + 4;
+        if (code == 0xb8) { // group_start_code: temporal_reference starts again.
+            haveGroup = true;
+            group = pictures;
+        } else if (code == EXTENSION_START_CODE && i + 8 <= bytes.size() && (header[0] >> 4) == 8) {
+            // Field pictures and repeat_first_field need a field timeline. Keep their original timestamps.
+            if ((header[2] & 3) != 3 || (header[3] & 2))
+                return {};
+        } else if (code == PICTURE_START_CODE && haveGroup) {
+            const int display = group + (header[0] << 2) + (header[1] >> 6);
+            lastDisplay = std::max(lastDisplay, display);
+            ++pictures;
+            while (stamp < stamps.size() && stamps[stamp].end <= i)
+                ++stamp;
+            if (stamp < stamps.size() && stamps[stamp].begin <= i) {
+                const auto atZero = stamps[stamp++].seconds - display / rate;
+                if (origin && std::abs(atZero - *origin) > 0.45 / rate)
+                    return {}; // Different cadence or timestamp discontinuity.
+                origin = atZero;
+            }
+        }
+        i += 3;
+    }
+    if (!origin || lastDisplay < 0)
+        return {};
+    return PictureBounds{*origin, *origin + lastDisplay / rate};
 }
 
 // Whether the 4 bytes at header are a valid MPEG audio frame header: an 11-bit sync word, then version, layer, bit rate
@@ -194,13 +250,15 @@ OpenResult ProgramStream::Open(const char *path)
     if (probed != OpenResult::SUCCESS)
         return probed;
     // The duration is from the first video time stamp to the largest among the file's last packets.
+    double last = -1.0;
     for (long offset = DURATION_FIRST_BYTES; offset <= DURATION_MOST_BYTES; offset *= 4) {
-        const double last = FindLastVideoTime(offset);
-        if (last >= 0.0) {
-            durationSeconds = std::max(0.0, last - videoStartTime);
+        bool earlierGroup = false;
+        last = std::max(last, FindLastVideoTime(offset, earlierGroup));
+        if (last >= 0 && !earlierGroup)
             break;
-        }
     }
+    if (last >= 0)
+        durationSeconds = std::max(0.0, last - videoStartTime);
     Rewind();
     return OpenResult::SUCCESS;
 }
@@ -213,6 +271,7 @@ OpenResult ProgramStream::Probe()
     bool audioTimeFound = false;
     bool privateSound = false;
     bool privateLPCM = false;
+    std::vector<StampedPacket> stamps;
     Packet packet;
     for (int packetCount = 0; packetCount < PROBE_PACKETS && ReadPacket(&packet); packetCount++) {
         if (videoStream < 0 && IsVideoStream(packet.stream))
@@ -220,12 +279,17 @@ OpenResult ProgramStream::Probe()
         if (audioStream < 0 && IsAudioStream(packet.stream))
             audioStream = packet.stream;
         if (packet.stream == videoStream) {
+            // Keep a bounded prefix until a timestamped picture is available.
+            if (videoStart.size() < PROBE_BYTES || (stamps.empty() && videoStart.size() < MAX_TIMESTAMP_PREFIX)) {
+                const size_t begin = videoStart.size();
+                videoStart.insert(videoStart.end(), packet.payload, packet.payload + packet.length);
+                if (packet.presentationTime >= 0 && packet.length)
+                    stamps.push_back({begin, videoStart.size(), packet.presentationTime});
+            }
             if (!videoTimeFound && packet.presentationTime >= 0.0) {
                 videoStartTime = packet.presentationTime;
                 videoTimeFound = true;
             }
-            if (videoStart.size() < PROBE_BYTES)
-                videoStart.insert(videoStart.end(), packet.payload, packet.payload + packet.length);
         } else if (packet.stream == audioStream) {
             if (!audioTimeFound && packet.presentationTime >= 0.0) {
                 audioStartTime = packet.presentationTime;
@@ -252,6 +316,14 @@ OpenResult ProgramStream::Probe()
         const uint8_t identifier = videoStart[extension + 4] >> 4;
         if (identifier == SEQUENCE_EXTENSION_IDENTIFIER) {
             videoCodec = VideoCodec::MPEG2;
+            if (extension + 10 <= videoStart.size() && sequence + 8 <= videoStart.size() &&
+                (videoStart[extension + 5] & 8)) {
+                constexpr double rates[] = {0, 24000.0/1001, 24, 25, 30000.0/1001, 30, 50, 60000.0/1001, 60};
+                const size_t code = videoStart[sequence + 7] & 15;
+                const auto extensionRate = videoStart[extension + 9];
+                if (code < std::size(rates))
+                    progressiveRate = rates[code] * (1 + ((extensionRate >> 5) & 3)) / (1 + (extensionRate & 31));
+            }
             if (((videoStart[extension + 5] >> 1) & 3) != CHROMA_420) {
                 unsupportedReason = "MPEG-2 video in 4:2:2 or 4:4:4 chroma (only 4:2:0 is decoded)";
                 return OpenResult::MPEG2_NOT_SUPPORTED;
@@ -262,6 +334,8 @@ OpenResult ProgramStream::Probe()
         }
     }
 
+    if (const auto times = MeasurePictures(videoStart, stamps, progressiveRate, true))
+        videoStartTime = times->first;
     audioFormat = FindAudioFormat(audioStart);
     if (audioFormat.codec == AudioCodec::NONE && privateSound) {
         unsupportedReason = privateLPCM ? "LPCM sound (only MPEG audio, MP1, MP2 and MP3, is played)"
@@ -370,7 +444,7 @@ bool ProgramStream::ReadPacket(Packet *packet)
     }
 }
 
-double ProgramStream::FindLastVideoTime(long offset)
+double ProgramStream::FindLastVideoTime(long offset, bool& earlierGroup)
 {
     // fseeko and ftello take 64-bit offsets, so files over 2 GB find their end (long is 32 bits).
     if (file.Seek(0, SEEK_END) < 0)
@@ -388,11 +462,27 @@ double ProgramStream::FindLastVideoTime(long offset)
         bufferStart++;
     }
     double last = -1.0;
+    std::vector<uint8_t> tail;
+    std::vector<StampedPacket> stamps;
+    const bool measure = progressiveRate > 0 && offset <= DURATION_FIRST_BYTES * 4;
+    if (measure)
+        tail.reserve(static_cast<size_t>(std::min<int64_t>(size, offset)));
     Packet packet;
     while (ReadPacket(&packet)) {
-        if (packet.stream == videoStream && packet.presentationTime > last)
-            last = packet.presentationTime;
+        if (packet.stream != videoStream)
+            continue;
+        last = std::max(last, packet.presentationTime);
+        if (measure) {
+            const size_t begin = tail.size();
+            tail.insert(tail.end(), packet.payload, packet.payload + packet.length);
+            if (packet.presentationTime >= 0 && packet.length)
+                stamps.push_back({begin, tail.size(), packet.presentationTime});
+        }
     }
+    if (const auto times = MeasurePictures(tail, stamps, progressiveRate, size <= offset))
+        last = std::max(last, times->last);
+    else if (offset == DURATION_FIRST_BYTES && size > offset && !stamps.empty())
+        earlierGroup = FindStartCode(tail, 0, 0xb8) >= stamps.back().end;
     return last;
 }
 
