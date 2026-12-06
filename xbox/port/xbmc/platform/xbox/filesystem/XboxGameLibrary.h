@@ -13,6 +13,7 @@ struct XboxGameDetails
   std::string title, publisher, genre, released, poster, lastPlayed;
   int playCount{};
   std::string features;
+  std::string nativeIcon;
 };
 
 // Reads a profile-local Redux catalog, if present, and overlays this profile's launch history.

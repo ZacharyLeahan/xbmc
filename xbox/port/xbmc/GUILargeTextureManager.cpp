@@ -51,7 +51,8 @@ bool CImageLoader::DoWork()
       StringUtils::EndsWithNoCase(URIUtils::GetDirectory(texturePath), "\\_resources\\artwork\\") &&
       StringUtils::StartsWithNoCase(URIUtils::GetFileName(texturePath), "poster_small.") &&
       URIUtils::HasExtension(texturePath, ".jpg|.jpeg|.png");
-  if (m_use_cache && !smallGamePoster)
+  const bool nativeIcon = URIUtils::IsDOSPath(texturePath) && URIUtils::HasExtension(texturePath, ".xbe|.xbx");
+  if (m_use_cache && !smallGamePoster && !nativeIcon)
     loadPath = CServiceBroker::GetTextureCache()->CheckCachedImage(texturePath, needsChecking);
   else
     loadPath = texturePath;

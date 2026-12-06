@@ -302,15 +302,21 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
       cover = candidate.details->poster;
     if (cover.empty())
       cover = art.poster;
+    const bool hasPoster = !cover.empty();
     if (cover.empty() && files.thumbnail)
       cover = URIUtils::AddFileToFolder(candidate.folder, "default.tbn");
+    if (cover.empty() && candidate.details)
+      cover = candidate.details->nativeIcon;
     if (!art.fanart.empty())
       game->SetArt("fanart", art.fanart);
     if (!cover.empty())
     {
       game->SetArt("icon", cover);
       game->SetArt("thumb", cover);
-      game->SetArt("poster", cover);
+      // Estuary's icon layout keeps square title art and the game's name
+      // together. Its poster layout is designed for full box covers.
+      if (hasPoster)
+        game->SetArt("poster", cover);
     }
     items.Add(game);
     if (preview && items.Size() >= 25)

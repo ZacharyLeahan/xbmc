@@ -15,6 +15,8 @@
 #include "filesystem/ResourceFile.h"
 #include "guilib/iimage.h"
 #include "guilib/imagefactory.h"
+#include "guilib/XboxPackedImage.h"
+#include "platform/xbox/filesystem/XboxTitleImage.h"
 #include "utils/URIUtils.h"
 #include "utils/log.h"
 #if defined(TARGET_DARWIN_EMBEDDED)
@@ -263,7 +265,29 @@ bool CTexture::LoadFromFileInternal(const std::string& texturePath,
   XFILE::CFile file;
   std::vector<uint8_t> buf;
 
-  if (file.LoadFile(texturePath, buf) <= 0)
+  const bool xboxIcon = URIUtils::HasExtension(texturePath, ".xbe|.xbx");
+  if (xboxIcon)
+  {
+    if (!file.Open(texturePath))
+      return false;
+    uint32_t offset = 0, length = 0;
+    if (URIUtils::HasExtension(texturePath, ".xbe"))
+    {
+      if (!FindXboxTitleImage(file, offset, length))
+        return false;
+    }
+    else
+    {
+      const auto size = file.GetLength();
+      if (size < 8 || size > 2 * 1024 * 1024)
+        return false;
+      length = static_cast<uint32_t>(size);
+    }
+    buf.resize(length);
+    if (file.Seek(offset) != offset || file.Read(buf.data(), length) != length)
+      return false;
+  }
+  else if (file.LoadFile(texturePath, buf) <= 0)
     return false;
 
   CURL url(texturePath);
@@ -293,7 +317,16 @@ bool CTexture::LoadFromFileInternal(const std::string& texturePath,
 
   IImage* pImage;
 
-  if(strMimeType.empty())
+  if (xboxIcon || URIUtils::HasExtension(texturePath, ".tbn"))
+  {
+    if (buf.size() >= 8 && std::memcmp(buf.data(), "\x89PNG\r\n\x1a\n", 8) == 0)
+      pImage = ImageFactory::CreateLoaderFromMimeType("image/png");
+    else if (buf.size() >= 2 && buf[0] == 0xff && buf[1] == 0xd8)
+      pImage = ImageFactory::CreateLoaderFromMimeType("image/jpeg");
+    else
+      pImage = new CXboxPackedImage();
+  }
+  else if(strMimeType.empty())
     pImage = ImageFactory::CreateLoader(texturePath);
   else
     pImage = ImageFactory::CreateLoaderFromMimeType(strMimeType);

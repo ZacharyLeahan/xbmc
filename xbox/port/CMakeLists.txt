@@ -395,6 +395,8 @@ add_executable(xbmc
   xbmc/guilib/JpegIO.cpp
   xbmc/guilib/LocalizeStrings.cpp
   xbmc/guilib/PngIO.cpp
+  xbmc/guilib/XboxPackedImage.cpp
+  xbmc/platform/xbox/filesystem/XboxTitleImage.cpp
   xbmc/guilib/Texture.cpp
   xbmc/guilib/TextureGL.cpp
   xbmc/guilib/TextureManager.cpp

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "XboxGameLibrary.h"
+#include "XboxTitleImage.h"
 
 #include "FileItem.h"
 #include "ServiceBroker.h"
@@ -180,6 +181,19 @@ std::string CombineFeatures(std::string general, const std::string& online)
     general += " / " + online;
   return general;
 }
+
+std::string FindGameIcon(const std::string& launcher, uint32_t titleId)
+{
+  if (titleId)
+  {
+    const auto path = StringUtils::Format("E:\\UDATA\\{:08x}\\TitleImage.xbx", titleId);
+    if (XFILE::CFile::Exists(path))
+      return path;
+  }
+  XFILE::CFile file;
+  uint32_t offset, length;
+  return file.Open(launcher) && FindXboxTitleImage(file, offset, length) ? launcher : std::string{};
+}
 }
 
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
@@ -231,6 +245,9 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
     auto features = Prepare(db.get(), "SELECT path,labels FROM game_features");
     while (features && sqlite3_step(features.get()) == SQLITE_ROW)
       games[StringUtils::ToLower(Text(features.get(), 0))].features = Text(features.get(), 1);
+    auto icons = Prepare(db.get(), "SELECT path,image FROM game_icons");
+    while (icons && sqlite3_step(icons.get()) == SQLITE_ROW)
+      games[StringUtils::ToLower(Text(icons.get(), 0))].nativeIcon = Text(icons.get(), 1);
   }
   if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
   {
@@ -268,14 +285,17 @@ XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogPr
       "CREATE TABLE IF NOT EXISTS games (path TEXT PRIMARY KEY COLLATE NOCASE, title TEXT, "
       "publisher TEXT, genre TEXT, released TEXT, overview TEXT);"
       "CREATE TABLE IF NOT EXISTS xbe_titles (path TEXT PRIMARY KEY COLLATE NOCASE,title TEXT);"
-      "CREATE TABLE IF NOT EXISTS game_features (path TEXT PRIMARY KEY COLLATE NOCASE,labels TEXT NOT NULL)", nullptr, nullptr, nullptr) != SQLITE_OK)
+      "CREATE TABLE IF NOT EXISTS game_features (path TEXT PRIMARY KEY COLLATE NOCASE,labels TEXT NOT NULL);"
+      "CREATE TABLE IF NOT EXISTS game_icons (path TEXT PRIMARY KEY COLLATE NOCASE,image TEXT NOT NULL)", nullptr, nullptr, nullptr) != SQLITE_OK)
     return XboxGameScanResult::Failed;
   auto update = Prepare(db.get(), "INSERT OR REPLACE INTO games VALUES (?,?,?,?,?,?)");
   auto remove = Prepare(db.get(), "DELETE FROM games WHERE path=?");
   auto fallback = Prepare(db.get(), "INSERT OR REPLACE INTO xbe_titles VALUES (?,?)");
   auto writeFeatures = Prepare(db.get(), "INSERT OR REPLACE INTO game_features VALUES (?,?)");
   auto clearFeatures = Prepare(db.get(), "DELETE FROM game_features WHERE path=?");
-  if (!update || !remove || !fallback || !writeFeatures || !clearFeatures ||
+  auto writeIcon = Prepare(db.get(), "INSERT OR REPLACE INTO game_icons VALUES (?,?)");
+  auto clearIcon = Prepare(db.get(), "DELETE FROM game_icons WHERE path=?");
+  if (!update || !remove || !fallback || !writeFeatures || !clearFeatures || !writeIcon || !clearIcon ||
       sqlite3_exec(db.get(), "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
     return XboxGameScanResult::Failed;
 
@@ -315,11 +335,24 @@ XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogPr
     }
     sqlite3_reset(featureQuery);
     const auto title = hasDescription ? XMLUtils::GetString(document.RootElement(), "title") : std::string{};
+    const auto poster = item->GetArt("poster");
+    const bool needsIcon = poster.empty() || URIUtils::HasExtension(poster, ".xbe|.xbx");
+    const auto certificate = needsIcon || title.empty() ? ReadGameCertificate(item->GetPath()) : GameCertificate{};
+    const auto icon = needsIcon ? FindGameIcon(item->GetPath(), certificate.titleId) : std::string{};
+    auto* iconQuery = icon.empty() ? clearIcon.get() : writeIcon.get();
+    sqlite3_bind_text(iconQuery, 1, item->GetPath().c_str(), -1, SQLITE_TRANSIENT);
+    if (!icon.empty())
+      sqlite3_bind_text(iconQuery, 2, icon.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(iconQuery) != SQLITE_DONE)
+    {
+      result = XboxGameScanResult::Failed;
+      break;
+    }
+    sqlite3_reset(iconQuery);
     if (title.empty())
     {
-      const auto xbeTitle = ReadGameCertificate(item->GetPath()).name;
       sqlite3_bind_text(fallback.get(), 1, item->GetPath().c_str(), -1, SQLITE_TRANSIENT);
-      sqlite3_bind_text(fallback.get(), 2, xbeTitle.c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_text(fallback.get(), 2, certificate.name.c_str(), -1, SQLITE_TRANSIENT);
       if (sqlite3_step(fallback.get()) != SQLITE_DONE)
       {
         result = XboxGameScanResult::Failed;
@@ -395,7 +428,7 @@ bool ShowXboxGameInfo(const CFileItem& item)
   if (!text.empty() && !overview.empty())
     text += "\n\n";
   text += overview;
-  const auto cover = item.GetArt("poster");
+  const auto cover = item.HasArt("poster") ? item.GetArt("poster") : item.GetArt("thumb");
   if (!cover.empty())
   {
     dialog->SetProperty("XboxGameCover", cover);
@@ -432,6 +465,18 @@ void ShowXboxGameSaves(const CFileItem& item)
         continue;
       if (!name->empty())
         slot->SetLabel(*name);
+      for (const auto& image : {URIUtils::AddFileToFolder(slot->GetPath(), "SaveImage.xbx"),
+                                URIUtils::AddFileToFolder(slot->GetPath(), "TitleImage.xbx"),
+                                URIUtils::AddFileToFolder(folder, "TitleImage.xbx"),
+                                URIUtils::AddFileToFolder(folder, "SaveImage.xbx")})
+      {
+        if (XFILE::CFile::Exists(image))
+        {
+          slot->SetArt("thumb", image);
+          slot->SetArt("icon", image);
+          break;
+        }
+      }
       slot->SetLabel2(slot->m_dateTime.GetAsLocalizedDateTime(false, false));
       saves.Add(slot);
     }
