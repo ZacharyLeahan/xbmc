@@ -62,11 +62,16 @@ The independent event-runtime smoke test can still be built with:
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,
 set the username and password, then enable the service. Fresh profiles start with FTP disabled.
-Find the Xbox's LAN address under **System information → Network**, then enter it and those credentials in an FTP client. The root lists accessible partitions by letter, the running application under `/Q`, and a readable optical disc under `/D`. Both active and passive clients can transfer and resume files. Plain FTP
+Choose **Connection details** on the FTP settings screen to see the Xbox's LAN address, port and username. The root lists accessible partitions by letter, the running application under `/Q`, and a readable optical disc under `/D`. Both active and passive clients can transfer and resume files. Plain FTP
 sends credentials and file contents in clear text, so use it on a trusted LAN.
+Before uploading a large movie, a client can issue `AVBL /F` to read the free bytes on F.
+When resuming an interrupted upload, use `SIZE` to find the remote file length.
 
-Games uses the local folders in the Programs source named **Games**, or the Games folders
-on E, F and G when that source is absent. A game folder must contain a `default.xbe`.
+Games looks in the Games folders on E, F and G until you configure a Programs source named
+**Games**. To choose a folder with the controller, open the Games wall's left menu and select
+**Manage Sources → Add source → Browse**. Select the folder, name the source **Games** and
+confirm. Kodi also recognizes the numbered names it assigns when you add another Games folder.
+Each installed title needs a `default.xbe` in its own subfolder.
 For Redux titles, publisher, release year and existing play history, copy the Redux profile's
 `Database/MyPrograms1.db` into the Omega profile's `userdata/Database` directory while
 the dashboards are idle. Omega reads this catalog and records new launches in its own
@@ -81,6 +86,8 @@ For installations without a title in their metadata, the scan reads the embedded
 Information shows the cover, year, publisher, genres and overview when those are available.
 Omega can use JPEG or PNG `poster_small`, `poster`, and `fanart` files in
 `_resources/artwork`. A small poster takes priority on the cover wall.
+For games without covers, a library update checks the installed title's saved icon
+and the image embedded in `default.xbe`. These square icons appear above the game name.
 Choose **Media info** under Viewtype to read the selected game's overview as you browse.
 Choose the play-count sort to order titles by their imported and subsequent Omega launches.
 **Last played** in the left menu opens the same 25-title selection shown on Home.
@@ -92,6 +99,10 @@ Use the context menu on an installed game to add it to **Favourites**. Omega can
 these shortcuts, Redux `RunXBE` shortcuts and `PlayDisc()` entries for a mounted game disc.
 Choose **Saved games** in the same menu to browse the selected game's hard-disk save
 slots. Select a slot to see its timestamp and folder under `E:\UDATA`.
+Slots show their saved image when present and fall back to the title's icon.
+The Games wall's left menu also has **Saved games**. It lists titles from
+`E:\UDATA`, including saves left behind after uninstalling a game. Select a slot and choose
+**File manager** to open the save's folder in the left pane for copying.
 An existing Omega profile keeps its chosen debug-overlay setting. A fresh profile
 starts with the overlay hidden.
 
@@ -106,3 +117,15 @@ Select `default.xbe` in the root of a game disc to boot it. File Manager can
 also launch executables on a hard disk or copy files from a readable disc.
 The Emulators shortcut honors a configured Programs source named **Emulators**.
 Without that source it looks for Emulators folders on E, F and G.
+
+### Movie controls and subtitles
+
+While a movie is playing, **White** opens movie information and **Black** opens
+player process information. Use the playback menu's **Subtitle settings** to
+switch tracks, adjust timing or open a local SubRip file. A `.srt` alongside a
+movie with the same base name is discovered automatically. A language suffix,
+such as `Movie.en.srt`, identifies the track in the chooser. Omega remembers the
+selected track and subtitle settings for the library file.
+
+The XODK MPEG-2 player accepts progressive 4:2:0 MPEG-2 video with stereo MP2 audio in an
+MPEG program stream. It sizes its picture queue for the memory available when playback starts.
