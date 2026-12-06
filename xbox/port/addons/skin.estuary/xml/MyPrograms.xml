@@ -136,6 +136,12 @@
 						<onclick>Addon.OpenSettings($INFO[Container.PluginName])</onclick>
 						<visible>!String.IsEmpty(Container.PluginName)</visible>
 					</control>
+					<control type="button" id="633">
+						<include>MediaMenuItemsCommon</include>
+						<label>$LOCALIZE[14226]</label>
+						<onclick>Container.Update(sources://programs/)</onclick>
+						<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+					</control>
 					<control type="button" id="621">
 						<description>Get more</description>
 						<include>MediaMenuItemsCommon</include>

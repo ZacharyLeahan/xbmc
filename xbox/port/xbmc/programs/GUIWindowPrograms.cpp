@@ -15,6 +15,7 @@
 #include "Util.h"
 #include "addons/gui/GUIDialogAddonInfo.h"
 #include "dialogs/GUIDialogMediaSource.h"
+#include "view/GUIViewState.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
@@ -230,6 +231,22 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
 bool CGUIWindowPrograms::OnAddMediaSource()
 {
   return CGUIDialogMediaSource::ShowAndAddMediaSource("programs");
+}
+
+void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
+{
+  CGUIMediaWindow::OnPrepareFileItems(items);
+  if (!items.IsPath("sources://programs/") ||
+      (!items.IsEmpty() && m_guiState->DisableAddSourceButtons()))
+    return;
+
+  auto add = std::make_shared<CFileItem>(g_localizeStrings.Get(1026));
+  add->SetPath("add");
+  add->m_bIsFolder = true;
+  add->SetLabelPreformatted(true);
+  add->SetArt("icon", "DefaultAddSource.png");
+  add->SetSpecialSort(SortSpecialOnBottom);
+  items.Add(add);
 }
 
 bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilterPath /* = true */)

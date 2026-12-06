@@ -13,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <set>
+#include <utility>
 
 #include "FileItem.h"
 #include "filesystem/File.h"
@@ -133,6 +134,15 @@ GameFiles InspectGameFolder(const std::string& folder)
 // Track roots and their installed folders while enumerating. A warm directory
 // must still obey the current profile's source locks and notice installations.
 std::atomic<unsigned> scanRevision{0};
+bool IsGamesSource(const std::string& name)
+{
+  if (StringUtils::EqualsNoCase(name, "Games"))
+    return true;
+  // Omega appends a number when multiple folders are added with the same name.
+  return StringUtils::StartsWithNoCase(name, "Games (") && name.size() > 8 &&
+         name.back() == ')' && name.find_first_not_of("0123456789", 7) == name.size() - 1;
+}
+
 auto GameCacheSession()
 {
   static const auto started = std::chrono::system_clock::now().time_since_epoch().count();
@@ -149,7 +159,7 @@ std::string VisitGameFolders(Visitor&& visit)
   {
     for (const auto& source : *sources)
     {
-      if (!StringUtils::EqualsNoCase(source.strName, "Games"))
+      if (!IsGamesSource(source.strName))
         continue;
       configured = true;
       if (source.m_iHasLock != LOCK_STATE_LOCKED)
@@ -159,13 +169,16 @@ std::string VisitGameFolders(Visitor&& visit)
   if (!configured)
     roots = {"E:\\Games\\", "F:\\Games\\", "G:\\Games\\"};
 
+  std::set<std::string> scanned;
   for (const auto& root : roots)
   {
-    scope += "\n" + root;
     if (!URIUtils::IsDOSPath(root))
       continue;
     auto base = CXBOXUtil::GetFatXQualifiedPath(root);
     URIUtils::AddSlashAtEnd(base);
+    if (!scanned.insert(StringUtils::ToLower(std::as_const(base))).second)
+      continue;
+    scope += "\n" + base;
     WIN32_FIND_DATA entry{};
     const auto search = FindFirstFileA((base + "*").c_str(), &entry);
     if (search == INVALID_HANDLE_VALUE)
