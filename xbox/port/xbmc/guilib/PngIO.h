@@ -32,6 +32,7 @@ public:
 private:
   unsigned char* m_pngBuffer;
   unsigned int   m_pngSize;
+  unsigned int   m_sampleStep{1};
 
   spng_ihdr      m_ihdr;
 };

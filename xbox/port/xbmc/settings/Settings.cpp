@@ -282,6 +282,11 @@ bool CSettings::InitializeDefinitions()
 #endif
 #endif
 
+#ifdef KODI_XODK_APPLICATION
+  if (!Initialize(SETTINGS_XML_FOLDER "xodk.xml"))
+    CLog::Log(LOGERROR, "Unable to load XODK service settings");
+#endif
+
 #if defined(PLATFORM_SETTINGS_FILE)
   if (CFile::Exists(SETTINGS_XML_FOLDER DEF_TO_STR_VALUE(PLATFORM_SETTINGS_FILE)) && !Initialize(SETTINGS_XML_FOLDER DEF_TO_STR_VALUE(PLATFORM_SETTINGS_FILE)))
     CLog::Log(LOGFATAL, "Unable to load platform-specific settings definitions ({})",

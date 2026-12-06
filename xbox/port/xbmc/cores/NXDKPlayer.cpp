@@ -14,6 +14,9 @@
 #include "cores/DataCacheCore.h"
 #include "filesystem/SpecialProtocol.h"
 #include "utils/GLUtils.h"
+#ifdef XODK
+#include "utils/MemUtils.h"
+#endif
 #include "utils/StringUtils.h"
 #include "utils/log.h"
 #include "video/Bookmark.h"
@@ -29,6 +32,11 @@ CNXDKPlayer::~CNXDKPlayer() { CloseFile(); }
 bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
 {
   CloseFile(true);
+#ifdef XODK
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  CLog::Log(LOGDEBUG, "Xbox movie open: {} KiB available", memory.availPhys / 1024);
+#endif
   auto path = CSpecialProtocol::TranslatePath(file.GetDynPath());
   StringUtils::Replace(path, '/', '\\');
   if (path.size() < 3 || path[1] != ':' || path[2] != '\\')
@@ -63,6 +71,11 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   }
   m_imageWidth = m_width;
   m_imageHeight = m_height;
+  m_pixelAspect = m_decoder ? static_cast<float>(plm_get_pixel_aspect_ratio(m_decoder)) : 1.0f;
+#ifdef KODI_XBOX_FFMPEG
+  if (m_mp4) m_pixelAspect = m_mp4->PixelAspectRatio();
+#endif
+#ifndef XODK
   if (m_mp4)
   {
     const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
@@ -74,12 +87,23 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
       m_imageHeight = std::max(1, int(m_height * scale));
     }
   }
+#endif
   m_textureWidth = m_textureHeight = 1;
+#ifdef XODK
+  // Exact-size GL textures use XODK's linear layout for NPOT movie frames.
+  m_textureWidth = m_imageWidth;
+  m_textureHeight = m_imageHeight;
+#else
   while (m_textureWidth < m_imageWidth) m_textureWidth *= 2;
   while (m_textureHeight < m_imageHeight) m_textureHeight *= 2;
+#endif
   if (m_mpeg2
 #ifdef KODI_XBOX_FFMPEG
+#ifdef XODK
+      || m_mp4
+#else
       || (m_mp4 && m_mp4->UsesYuy2())
+#endif
 #endif
   ) m_textureWidth = m_textureHeight = 1;
   else
@@ -140,15 +164,38 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
     plm_set_video_decode_callback(m_decoder, VideoFrame, this);
     plm_set_loop(m_decoder, FALSE);
   }
+  {
+    std::lock_guard<std::mutex> lock(m_streamLock);
+    m_videoInfo.valid = true;
+    m_videoInfo.width = m_width;
+    m_videoInfo.height = m_height;
+    m_videoInfo.videoAspectRatio = GetRenderAspectRatio();
+    m_audioInfo.valid = HasAudio();
+    m_audioInfo.channels = HasAudio() ? 2 : 0;
+    m_audioInfo.samplerate = m_rate;
+    // All three decoders feed interleaved 32-bit float samples to SDL.
+    m_audioInfo.bitspersample = HasAudio() ? 32 : 0;
+#ifdef KODI_XBOX_FFMPEG
+    if (m_mp4)
+      m_mp4->GetStreamInfo(m_videoInfo, m_audioInfo);
+    else
+#endif
+    {
+      m_videoInfo.codecName = m_mpeg2 ? "mpeg2video" : "mpeg1video";
+      if (HasAudio())
+        m_audioInfo.codecName = "mp2";
+    }
+  }
   auto& cache = CDataCacheCore::GetInstance();
   cache.SetVideoDecoderName(m_mpeg2 ? "XODK (MPEG-2)" : m_decoder ? "pl_mpeg (MPEG-1)" : "FFmpeg", false);
   cache.SetVideoDimensions(m_width, m_height);
   cache.SetVideoFps(fps);
   cache.SetVideoDAR(GetRenderAspectRatio());
   cache.SetVideoPixelFormat("yuv420p");
-  cache.SetAudioDecoderName(HasAudio() ? ((m_mpeg2 || m_decoder) ? "MP2 / SDL AC97" : "FFmpeg / SDL AC97") : "");
+  cache.SetAudioDecoderName(HasAudio() ? m_audioInfo.codecName + " / SDL AC97" : "");
+  cache.SetAudioBitsPerSample(m_audioInfo.bitspersample);
   cache.SetAudioSampleRate(m_rate);
-  cache.SetAudioChannels(HasAudio() ? "stereo" : "");
+  cache.SetAudioChannels(!HasAudio() ? "" : m_audioInfo.channels == 1 ? "mono" : "stereo");
   cache.SetSpeed(1, 1);
   cache.SetGuiRender(true);
   cache.SetVideoRender(false);
@@ -156,6 +203,9 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   CLog::Log(LOGINFO, "NXDKPlayer: open {} ({}x{}, {} fps, {} Hz, {} seconds)",
             path, m_width, m_height, fps, m_rate, m_duration);
   CLog::Log(LOGDEBUG, "NXDKPlayer: starting decoder worker");
+  OpenSubtitles(path);
+  if (GetSubtitleCount() > 0)
+    m_callback.RequestVideoSettings(file);
   m_playing = true;
   m_callback.OnPlayBackStarted(file);
   m_callback.OnAVStarted(file);
@@ -227,6 +277,12 @@ bool CNXDKPlayer::CloseFile(bool reopen)
 {
   const bool wasPlaying = m_playing.exchange(false);
   StopThread();
+  CloseSubtitles(m_playedItem.get());
+  {
+    std::lock_guard<std::mutex> lock(m_streamLock);
+    m_videoInfo = {};
+    m_audioInfo = {};
+  }
   if (m_playedItem)
   {
     CBookmark bookmark;
@@ -268,8 +324,42 @@ bool CNXDKPlayer::CloseFile(bool reopen)
   m_duration = 0;
   m_pixels.clear();
   m_frameReady = m_frameDirty = false;
+#ifdef XODK
+  if (wasPlaying)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    CLog::Log(LOGDEBUG, "Xbox movie close: {} KiB available", memory.availPhys / 1024);
+  }
+#endif
   if (wasPlaying && !reopen) m_callback.OnPlayBackStopped();
   return true;
+}
+
+int CNXDKPlayer::GetAudioStreamCount() const
+{
+  std::lock_guard<std::mutex> lock(m_streamLock);
+  return m_audioInfo.valid ? 1 : 0;
+}
+
+int CNXDKPlayer::GetVideoStreamCount() const
+{
+  std::lock_guard<std::mutex> lock(m_streamLock);
+  return m_videoInfo.valid ? 1 : 0;
+}
+
+void CNXDKPlayer::GetAudioStreamInfo(int index, AudioStreamInfo& info) const
+{
+  std::lock_guard<std::mutex> lock(m_streamLock);
+  if (index == 0)
+    info = m_audioInfo;
+}
+
+void CNXDKPlayer::GetVideoStreamInfo(int index, VideoStreamInfo& info) const
+{
+  std::lock_guard<std::mutex> lock(m_streamLock);
+  if (index == 0)
+    info = m_videoInfo;
 }
 
 void CNXDKPlayer::ReadInput(plm_buffer_t* buffer, void* context)
@@ -487,11 +577,27 @@ void CNXDKPlayer::SeekPercentage(float percent) { SeekTime(m_duration * percent 
 void CNXDKPlayer::SetVolume(float volume) { m_volume = std::clamp(volume, 0.0f, 1.0f); }
 float CNXDKPlayer::GetRenderAspectRatio() const {
   if (m_mpeg2) return m_mpeg2->AspectRatio();
-  return m_height ? float(m_width) / m_height : 1.0f;
+  return m_height ? float(m_width) / m_height * (m_pixelAspect > 0 ? m_pixelAspect : 1.0f) : 1.0f;
 }
 
 void CNXDKPlayer::FlushRenderer()
 {
+#ifdef XODK
+  if (m_mpeg2 && m_mpeg2->HasTextures())
+  {
+    std::unique_lock<CCriticalSection> lock(CServiceBroker::GetWinSystem()->GetGfxContext());
+    glFinish();
+    m_mpeg2->ReleaseTextures();
+  }
+#endif
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+  if (m_mp4 && m_mp4->HasPlanarTextures())
+  {
+    std::unique_lock<CCriticalSection> lock(CServiceBroker::GetWinSystem()->GetGfxContext());
+    glFinish();
+    m_mp4->ReleasePlanarTextures();
+  }
+#endif
   if (!m_texture) return;
   auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
   std::unique_lock<CCriticalSection> lock(gfx);
@@ -504,11 +610,48 @@ void CNXDKPlayer::FlushRenderer()
 void CNXDKPlayer::Render(bool clear, uint32_t alpha, bool gui)
 {
   if (!gui || !m_playing) return;
+  if (clear && m_checkCaption)
+    DrawSubtitle();
   std::lock_guard<std::mutex> lock(m_frameLock);
   if (m_mpeg2 && m_mpeg2->SelectPicture()) m_frameReady = m_frameDirty = true;
   if (!m_frameReady) return;
   auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
   if (clear) gfx.Clear();
+  CRect rect = gfx.GetViewWindow();
+  const float displayPixelAspect = gfx.GetResInfo().fPixelRatio;
+  const float ratio = GetRenderAspectRatio() / (displayPixelAspect > 0 ? displayPixelAspect : 1.0f);
+  float width = rect.Width(), height = width / ratio;
+  if (height > rect.Height()) { height = rect.Height(); width = height * ratio; }
+  const float x = rect.x1 + (rect.Width() - width) / 2;
+  const float y = rect.y1 + (rect.Height() - height) / 2;
+#ifdef XODK
+  if (m_mpeg2)
+  {
+    while (glGetError() != GL_NO_ERROR) {}
+    if (!m_mpeg2->Draw(m_frameDirty, x, y, width, height, alpha))
+    {
+      CLog::Log(LOGERROR, "XODK MPEG-2 video draw failed");
+      m_failed = true;
+    }
+    else if (m_frameDirty) ++m_presentedFrames;
+    m_frameDirty = false;
+    return;
+  }
+#endif
+#if defined(XODK) && defined(KODI_XBOX_FFMPEG)
+  if (m_mp4)
+  {
+    while (glGetError() != GL_NO_ERROR) {}
+    if (!m_mp4->DrawPlanar(x, y, width, height, alpha))
+    {
+      CLog::Log(LOGERROR, "XODK planar video draw failed");
+      m_failed = true;
+    }
+    else if (m_frameDirty) ++m_presentedFrames;
+    m_frameDirty = false;
+    return;
+  }
+#endif
   // pbGL supports RGBA input; BGRA is rejected before allocating a texture.
   // Never submit an incomplete texture to NV2A.
   while (glGetError() != GL_NO_ERROR) {}
@@ -528,8 +671,10 @@ void CNXDKPlayer::Render(bool clear, uint32_t alpha, bool gui)
   }
   if (!m_mpeg2 && (allocate || m_frameDirty))
   {
-    // pbGL uploads in place: the previous draw must finish before we rewrite it.
+#ifndef XODK
+    // pbGL updates in place. Wait for the previous draw before rewriting its texture.
     if (!allocate) glFinish();
+#endif
 #ifdef KODI_XBOX_FFMPEG
     if (m_mp4 && m_mp4->UsesYuy2())
       m_mp4->UploadYuy2();
@@ -549,11 +694,6 @@ void CNXDKPlayer::Render(bool clear, uint32_t alpha, bool gui)
   }
   if (m_frameDirty) ++m_presentedFrames;
   m_frameDirty = false;
-  CRect rect = gfx.GetViewWindow();
-  float width = rect.Width(), height = width / GetRenderAspectRatio();
-  if (height > rect.Height()) { height = rect.Height(); width = height * GetRenderAspectRatio(); }
-  const float x = rect.x1 + (rect.Width() - width) / 2;
-  const float y = rect.y1 + (rect.Height() - height) / 2;
   float u = float(m_imageWidth) / m_textureWidth, v = float(m_imageHeight) / m_textureHeight;
   glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
   glEnable(GL_BLEND);

@@ -80,6 +80,7 @@
 #include "dialogs/GUIDialogKeyboardGeneric.h"
 #include "dialogs/GUIDialogNumeric.h"
 #include "dialogs/GUIDialogOK.h"
+#include "dialogs/GUIDialogPlayerProcessInfo.h"
 #include "dialogs/GUIDialogProgress.h"
 #include "dialogs/GUIDialogSeekBar.h"
 #include "dialogs/GUIDialogSelect.h"
@@ -147,6 +148,7 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIWindowAddonBrowser);
   Add(new CGUIWindowDebugInfo);
   Add(new CGUIDialogYesNo);
+  Add(new CGUIDialogPlayerProcessInfo);
   Add(new CGUIDialogProgress);
   Add(new CGUIDialogExtendedProgressBar);
   Add(new CGUIDialogKeyboardGeneric);

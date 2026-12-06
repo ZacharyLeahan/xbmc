@@ -1484,7 +1484,6 @@ addons/skin.estuary/xml/DialogSelect.xml
 addons/skin.estuary/xml/DialogSettings.xml
 addons/skin.estuary/xml/DialogSlider.xml
 addons/skin.estuary/xml/DialogSubtitles.xml
-addons/skin.estuary/xml/DialogTextViewer.xml
 addons/skin.estuary/xml/DialogVideoInfo.xml
 addons/skin.estuary/xml/DialogVideoManager.xml
 addons/skin.estuary/xml/DialogVolumeBar.xml
@@ -1516,7 +1515,6 @@ addons/skin.estuary/xml/MyPVRSearch.xml
 addons/skin.estuary/xml/MyPVRTimers.xml
 addons/skin.estuary/xml/MyPics.xml
 addons/skin.estuary/xml/MyPlaylist.xml
-addons/skin.estuary/xml/MyPrograms.xml
 addons/skin.estuary/xml/MyVideoNav.xml
 addons/skin.estuary/xml/MyWeather.xml
 addons/skin.estuary/xml/PlayerControls.xml
@@ -1533,10 +1531,8 @@ addons/skin.estuary/xml/SmartPlaylistRule.xml
 addons/skin.estuary/xml/Startup.xml
 addons/skin.estuary/xml/Timers.xml
 addons/skin.estuary/xml/Variables.xml
-addons/skin.estuary/xml/VideoFullScreen.xml
 addons/skin.estuary/xml/VideoOSD.xml
 addons/skin.estuary/xml/VideoOSDBookmarks.xml
-addons/skin.estuary/xml/View_500_Wall.xml
 addons/skin.estuary/xml/View_501_Banner.xml
 addons/skin.estuary/xml/View_502_FanArt.xml
 addons/skin.estuary/xml/View_503_NowPlaying.xml
@@ -1905,7 +1901,6 @@ xbmc/DbUrl.cpp
 xbmc/DbUrl.h
 xbmc/FileItemListModification.cpp
 xbmc/FileItemListModification.h
-xbmc/GUILargeTextureManager.cpp
 xbmc/GUILargeTextureManager.h
 xbmc/GUIPassword.cpp
 xbmc/GUIPassword.h
@@ -2351,6 +2346,8 @@ xbmc/dialogs/GUIDialogOK.cpp
 xbmc/dialogs/GUIDialogOK.h
 xbmc/dialogs/GUIDialogPlayEject.cpp
 xbmc/dialogs/GUIDialogPlayEject.h
+xbmc/dialogs/GUIDialogPlayerProcessInfo.cpp
+xbmc/dialogs/GUIDialogPlayerProcessInfo.h
 xbmc/dialogs/GUIDialogProgress.cpp
 xbmc/dialogs/GUIDialogSeekBar.cpp
 xbmc/dialogs/GUIDialogSeekBar.h
@@ -2374,7 +2371,6 @@ xbmc/dialogs/IGUIVolumeBarCallback.h
 xbmc/favourites/ContextMenus.cpp
 xbmc/favourites/ContextMenus.h
 xbmc/favourites/FavouritesService.h
-xbmc/favourites/FavouritesURL.cpp
 xbmc/favourites/FavouritesURL.h
 xbmc/favourites/FavouritesUtils.cpp
 xbmc/favourites/FavouritesUtils.h
@@ -2898,7 +2894,6 @@ xbmc/profiles/dialogs/GUIDialogProfileSettings.h
 xbmc/profiles/windows/GUIWindowSettingsProfile.cpp
 xbmc/profiles/windows/GUIWindowSettingsProfile.h
 xbmc/programs/GUIViewStatePrograms.h
-xbmc/programs/GUIWindowPrograms.h
 xbmc/settings/ISubSettings.h
 xbmc/settings/LibExportSettings.cpp
 xbmc/settings/LibExportSettings.h

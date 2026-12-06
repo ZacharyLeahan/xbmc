@@ -10,12 +10,17 @@
 #include "XboxAudio.h"
 #ifndef XODK
 #include <pbgl.h>
+#else
+#include "XboxPlanarVideo.h"
+#include "utils/MemUtils.h"
 #endif
 #include <GL/gl.h>
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <deque>
+#include <cstring>
+#include <new>
 #include <mutex>
 
 namespace video = xodk::media::video;
@@ -26,15 +31,37 @@ struct CXboxMpeg2::State
   video::ProgramStream stream;
   std::unique_ptr<video::VideoDecoder> decoder;
   plm_audio_t* audio{};
-  struct Picture { unsigned char* data{}; double pts{}; };
+  struct Picture
+  {
+    unsigned char* data{};
+    double pts{};
+    bool bt709{};
+  };
   std::array<Picture, 4> pictures{};
+  unsigned pictureCount{4};
   std::deque<int> ready;
   int shown{-1}, previousInterval{-1};
   unsigned width{}, height{}, pitch{};
+#ifdef XODK
+  CXboxPlanarVideo planar;
+  // With a single slot, Decode can wait until GL has uploaded the decoder's
+  // planes. Their lifetime extends until Decode or Resynchronize is called.
+  bool useDecoderPlanes{};
+  XboxPlanarPicture decoderPicture{};
+  XboxPlanarPicture Describe(const Picture& picture) const
+  {
+    const unsigned lumaBytes = width * height;
+    const unsigned chromaWidth = (width + 1) / 2;
+    const unsigned chromaBytes = chromaWidth * ((height + 1) / 2);
+    return {{picture.data, picture.data + lumaBytes, picture.data + lumaBytes + chromaBytes},
+            {int(width), int(chromaWidth), int(chromaWidth)}, int(width), int(height), false, picture.bt709};
+  }
+#endif
   std::mutex lock;
   Clock::time_point origin{};
   double base{};
   bool running{};
+  bool seekPictureNeeded{};
   double Now() const { return base + std::chrono::duration<double>(Clock::now()-origin).count(); }
   static void Load(plm_buffer_t* buffer, void* context)
   {
@@ -65,7 +92,11 @@ struct CXboxMpeg2::State
 #endif
     if (audio) plm_audio_destroy(audio);
     for (auto& picture : pictures)
+#ifdef XODK
+      delete[] picture.data;
+#else
       if (picture.data) MmFreeContiguousMemory(picture.data);
+#endif
   }
 };
 
@@ -85,9 +116,31 @@ bool CXboxMpeg2::Open(const char* path, CNXDKPlayer& p, double& fps, bool videoO
   if (!m->width || m->width > 1280 || (m->width & 1) || !m->height ||
       m->height > 720 || fps <= 0 || fps > 60) return false;
   m->pitch = (m->width * 2 + 63) & ~63u;
-  for (auto& picture : m->pictures) {
+#ifdef XODK
+  const auto bytes = m->width * m->height + 2 * ((m->width + 1) / 2) * ((m->height + 1) / 2);
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  // The decoder already owns its two reference frames. Leave room for a B
+  // picture, the three GL textures, and the audio device and fullscreen GUI.
+  const uint64_t reserve = 2 * bytes + 1024 * 1024;
+  const auto available = memory.availPhys > reserve ? memory.availPhys - reserve : 0;
+  m->pictureCount = static_cast<unsigned>(std::min<uint64_t>(m->pictures.size(), available / bytes));
+  m->useDecoderPlanes = m->pictureCount == 0 && memory.availPhys >= reserve;
+  if (m->useDecoderPlanes)
+    m->pictureCount = 1;
+  CLog::Log(LOGDEBUG, "MPEG2 picture pool: {} slots, {} KiB free after opening decoder{}",
+            m->pictureCount, memory.availPhys / 1024, m->useDecoderPlanes ? ", using decoder planes" : "");
+  if (!m->pictureCount) return false;
+#endif
+  for (unsigned i = 0; i < m->pictureCount; ++i) {
+    auto& picture = m->pictures[i];
+#ifdef XODK
+    if (m->useDecoderPlanes) break;
+    picture.data = new (std::nothrow) unsigned char[bytes];
+#else
     picture.data = static_cast<unsigned char*>(MmAllocateContiguousMemoryEx(
         m->pitch*m->height, 0, 0x03ffffff, 4096, PAGE_READWRITE | PAGE_WRITECOMBINE));
+#endif
     if (!picture.data) return false;
   }
   p.m_width = m->width;
@@ -115,10 +168,22 @@ float CXboxMpeg2::AspectRatio() const
 bool CXboxMpeg2::SelectPicture()
 {
   std::lock_guard<std::mutex> lock(m->lock);
-  if (!m->running || m->ready.empty()) return false;
+  if (m->ready.empty() || (!m->running && !m->seekPictureNeeded)) return false;
+  if (m->seekPictureNeeded)
+  {
+#ifndef XODK
+    if (m->shown >= 0) glFinish();
+#endif
+    m->shown = m->ready.front();
+    m->ready.pop_front();
+    m->seekPictureNeeded = false;
+    return true;
+  }
   const auto now = m->Now();
   if (m->pictures[m->ready.front()].pts > now) return false;
+#ifndef XODK
   if (m->shown >= 0) glFinish();
+#endif
   do {
     m->shown = m->ready.front();
     m->ready.pop_front();
@@ -131,6 +196,24 @@ void CXboxMpeg2::Bind() const
   XboxVideo::BindYuy2(m->pictures[m->shown].data, m->pitch, m->width, m->height);
 }
 
+#ifdef XODK
+bool CXboxMpeg2::HasTextures() const { return m->planar.Allocated(); }
+void CXboxMpeg2::ReleaseTextures() { m->planar.Release(); }
+
+bool CXboxMpeg2::Draw(bool upload, float x, float y, float width, float height, unsigned alpha)
+{
+  if (!upload)
+    return m->planar.Draw(nullptr, x, y, width, height, alpha);
+  // GL copies the submitted pixels into its own textures. Release the CPU
+  // slot after upload so a 64 MiB console can run with just one staging frame.
+  const auto picture = m->useDecoderPlanes ? m->decoderPicture : m->Describe(m->pictures[m->shown]);
+  const bool result = m->planar.Draw(&picture, x, y, width, height, alpha);
+  std::lock_guard<std::mutex> lock(m->lock);
+  m->shown = -1;
+  return result;
+}
+#endif
+
 bool CXboxMpeg2::Run(CNXDKPlayer& p)
 {
   bool videoEnd = false, audioEnd = !m->audio, started = false, paused = false;
@@ -138,6 +221,8 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
   bool emptyPreviously = false;
   double videoStart = m->stream.GetVideoStartTime();
   double audioLead = m->audio ? m->stream.GetAudioStartTime() - videoStart : 0.0;
+  CLog::Log(LOGDEBUG, "MPEG2 program stream starts: video {:.6f}s, sound offset {:+.6f}s",
+            videoStart, audioLead);
   double clockBase = std::min(0.0, audioLead);
   auto began = Clock::now(), report = began, lastAudioAdvance = began;
   uint64_t lastPlayed = 0;
@@ -150,6 +235,16 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
     auto seek = p.m_seek.exchange(-1);
     if (seek >= 0) {
       if (p.m_audioDevice) { XboxPauseAudio(p.m_audioDevice, 1); XboxClearAudio(p.m_audioDevice); }
+#ifdef XODK
+      if (m->useDecoderPlanes) {
+        // Finish any in-flight GL upload and remove pending decoder pointers
+        // before seeking. The last uploaded textures can still be displayed.
+        std::lock_guard<std::mutex> render(p.m_frameLock);
+        std::lock_guard<std::mutex> lock(m->lock);
+        m->ready.clear();
+        m->shown = -1;
+      }
+#endif
       double landed = 0;
       if (!m->stream.SeekToTime(seek/1000.0, &landed)) return false;
       m->decoder->Resynchronize(landed);
@@ -159,7 +254,12 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
       p.m_audioSamples = lastPlayed = 0;
       lastAudioAdvance = Clock::now();
       skippedPrevious = false;
-      { std::lock_guard<std::mutex> lock(m->lock); m->running = false; m->ready.clear(); }
+      {
+        std::lock_guard<std::mutex> lock(m->lock);
+        m->running = false;
+        m->seekPictureNeeded = true;
+        m->ready.clear();
+      }
       started = videoEnd = false; audioEnd = !m->audio;
       auto& cache = CDataCacheCore::GetInstance();
       const auto position = static_cast<int64_t>(landed * 1000);
@@ -176,7 +276,16 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
         m->running = false;
       }
       paused = true;
-      SDL_Delay(5); continue;
+      bool needsPicture;
+      {
+        std::lock_guard<std::mutex> lock(m->lock);
+        needsPicture = m->seekPictureNeeded && m->ready.empty() && !videoEnd;
+      }
+      if (!needsPicture)
+      {
+        SDL_Delay(5);
+        continue;
+      }
     }
     if (paused && started) {
       lastAudioAdvance = Clock::now();
@@ -209,12 +318,12 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
     {
       std::lock_guard<std::mutex> lock(m->lock);
       drained = m->ready.empty();
-      if (!started && (m->ready.size() >= 3 || videoEnd)) {
+      if (!started && (m->ready.size() >= std::min(3u, m->pictureCount) || videoEnd)) {
         m->base = clockBase; m->origin = Clock::now(); m->running = started = true;
         if (p.m_audioDevice) XboxPauseAudio(p.m_audioDevice, 0);
         began = lastAudioAdvance = Clock::now();
       }
-      for (int i = 0; i < static_cast<int>(m->pictures.size()); ++i)
+      for (int i = 0; i < static_cast<int>(m->pictureCount); ++i)
         if (i != m->shown && std::find(m->ready.begin(), m->ready.end(), i) == m->ready.end()) { freeSlot = i; break; }
       if (started && Clock::now() >= cacheUpdate) {
         CDataCacheCore::GetInstance().SetPlayTimes(0, m->Now()*1000, 0, p.m_duration*1000);
@@ -242,7 +351,30 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
     const uint8_t* planes[] = {frame.luma.data,frame.blueDifference.data,frame.redDifference.data};
     const int strides[] = {int(frame.luma.pitch),int(frame.blueDifference.pitch),int(frame.redDifference.pitch)};
     auto& picture = m->pictures[freeSlot];
+#ifdef XODK
+    // H.262 matrix_coefficients 1 selects BT.709. Untagged legacy video keeps the SD matrix.
+    picture.bt709 = m->decoder->GetMatrixCoefficients() == 1;
+    if (m->useDecoderPlanes)
+      m->decoderPicture = {{planes[0], planes[1], planes[2]}, {strides[0], strides[1], strides[2]},
+                           int(m->width), int(m->height), false, picture.bt709};
+    else
+    {
+      auto* target = picture.data;
+      for (int i = 0; i < 3; ++i)
+      {
+        const unsigned width = i ? (m->width + 1) / 2 : m->width;
+        const unsigned rows = i ? (m->height + 1) / 2 : m->height;
+        if (strides[i] == static_cast<int>(width))
+          std::memcpy(target, planes[i], width * rows);
+        else
+          for (unsigned row = 0; row < rows; ++row)
+            std::memcpy(target + row * width, planes[i] + row * strides[i], width);
+        target += width * rows;
+      }
+    }
+#else
     XboxVideo::PackYuy2(picture.data,m->pitch,m->width,m->height,planes,strides);
+#endif
     { std::lock_guard<std::mutex> lock(m->lock); picture.pts=frame.time; m->ready.push_back(freeSlot); }
   }
   CLog::Log(LOGINFO, "MPEG2 end wall={}ms decoded={} presented={} samples={} gaps={} skippedUploads={}",

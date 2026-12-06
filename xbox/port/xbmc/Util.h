@@ -26,10 +26,18 @@ class CFileItem;
 class CFileItemList;
 class CURL;
 
+struct ExternalStreamInfo
+{
+  std::string name;
+  std::string language;
+  unsigned int flag = 0;
+};
+
 class CUtil
 {
   CUtil() = delete;
 public:
+  static ExternalStreamInfo GetExternalStreamDetailsFromFilename(const std::string& videoPath, const std::string& associatedFile);
   static void CleanString(const std::string& strFileName,
                           std::string& strTitle,
                           std::string& strTitleAndYear,

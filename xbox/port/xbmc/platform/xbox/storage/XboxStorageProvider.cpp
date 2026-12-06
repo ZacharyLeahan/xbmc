@@ -19,6 +19,7 @@
 #include <windows.h>
 #ifdef XODK
 #include <xodk/console/storage.h>
+#include <xodk/console/storage.hpp>
 #else
 #include <nxdk/mount.h>
 #endif
@@ -50,11 +51,22 @@ std::unique_ptr<IStorageProvider> IStorageProvider::CreateInstance()
   return std::make_unique<CXboxStorageProvider>();
 }
 
+bool CXboxStorageProvider::HasReadableDisc()
+{
+#ifdef XODK
+  auto target = xodk::console::storage::GetDriveTarget('D');
+  StringUtils::TrimRight(target, "\\");
+  if (!StringUtils::EqualsNoCase(target, "\\Device\\CdRom0"))
+    return false;
+#endif
+  const auto attributes = GetFileAttributesA("D:\\");
+  return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
 void CXboxStorageProvider::Initialize()
 {
   // check for a DVD drive
-  DWORD fileAttrs = GetFileAttributesA("D:\\");
-  if (fileAttrs != INVALID_FILE_ATTRIBUTES && (fileAttrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
+  if (HasReadableDisc())
     CServiceBroker::GetMediaManager().SetHasOpticalDrive(true);
   else
     CLog::Log(LOGDEBUG, "{}: No optical drive found.", __FUNCTION__);
@@ -109,14 +121,21 @@ void CXboxStorageProvider::GetLocalDrives(VECSOURCES &localDrives)
 
 void CXboxStorageProvider::GetRemovableDrives(VECSOURCES &removableDrives)
 {
-  // TODO: Add support for memory sticks and USB drives
+  if (HasReadableDisc())
+  {
+    CMediaSource disc;
+    disc.strPath = "D:\\";
+    disc.strName = g_localizeStrings.Get(218);
+    disc.m_ignore = true;
+    disc.m_iDriveType = CMediaSource::SOURCE_TYPE_DVD;
+    removableDrives.push_back(disc);
+  }
 }
 
 std::string CXboxStorageProvider::GetFirstOpticalDeviceFileName()
 {
   std::string strdevice = "\\\\.\\";
-  DWORD fileAttrs = GetFileAttributesA("D:\\");
-  if (fileAttrs != INVALID_FILE_ATTRIBUTES && (fileAttrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
+  if (HasReadableDisc())
     return strdevice.append("D:\\");
   else
     return "";

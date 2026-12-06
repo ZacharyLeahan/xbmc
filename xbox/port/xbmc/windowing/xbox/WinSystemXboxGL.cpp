@@ -102,6 +102,10 @@ bool CWinSystemXboxGL::SetFullScreen(bool fullScreen, RESOLUTION_INFO& res, bool
   {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
       return false;
+    // XODK otherwise allocates three color buffers. At 720p the third buffer
+    // costs 3.5 MiB of the memory shared by the GPU, library and movie decoder.
+    if (m_nHeight == 720)
+      SDL_SetHint(SDL_HINT_VIDEO_DOUBLE_BUFFER, "1");
     m_window = SDL_CreateWindow("Kodi", m_nWidth, m_nHeight, SDL_WINDOW_OPENGL);
     if (!m_window)
       return false;
@@ -196,10 +200,12 @@ void CWinSystemXboxGL::UpdateResolutions()
   CDisplaySettings::GetInstance().ClearCustomResolutions();
 
 #ifdef XODK
+  const bool widescreen = (xodk_video_get_encoder_settings() & XODK_VIDEO_ENCODER_WIDESCREEN) != 0;
   xodk_video_mode xmode{}, desktop{};
   xodk_video_mode_list_position cursor{};
   while (xodk_video_next_mode(&cursor, 32, XODK_VIDEO_DEFAULT_REFRESH_HZ, &xmode))
 #else
+  const bool widescreen = (XVideoGetEncoderSettings() & VIDEO_WIDESCREEN) != 0;
   VIDEO_MODE xmode = {};
   VIDEO_MODE desktop = {};
   void *p = NULL;
@@ -213,21 +219,23 @@ void CWinSystemXboxGL::UpdateResolutions()
     RESOLUTION_INFO info;
     if (xmode.width == 1920 && xmode.height == 1080)
       info = GetResolutionInfo(RES_HDTV_1080i);
-    else if (xmode.width == 1280)
+    else if (xmode.width == 1280 && xmode.height == 720)
       info = GetResolutionInfo(RES_HDTV_720p);
     else if (xmode.width == 720 && xmode.height == 480)
-      info = GetResolutionInfo(RES_HDTV_480p_4x3);
+      info = GetResolutionInfo(widescreen ? RES_HDTV_480p_16x9 : RES_HDTV_480p_4x3);
     else if (xmode.width == 720 && xmode.height == 576)
-      info = GetResolutionInfo(RES_PAL_4x3);
+      info = GetResolutionInfo(widescreen ? RES_PAL_16x9 : RES_PAL_4x3);
     else
       continue;
 
     CDisplaySettings::GetInstance().AddResolutionInfo(info);
-#ifdef KODI_XBOX_TEST_720P
-    if (xmode.width == 1280 && xmode.height == 720) desktop = xmode;
-    if (desktop.height == 720) continue;
+#ifdef KODI_XBOX_PREFER_720P
+    if (xmode.width == 1280 && xmode.height == 720)
+      desktop = xmode;
+    if (desktop.height == 720)
+      continue;
 #endif
-    // SD is the hardware-validated default while HD rendering is investigated.
+    // With no preferred HD mode, retain the SD desktop.
     // Prefer 480-line output, then PAL SD, rather than the last enumerated mode.
     if (desktop.width == 0 ||
         (xmode.height <= 576 && desktop.height > 576) ||
@@ -248,7 +256,15 @@ void CWinSystemXboxGL::UpdateResolutions()
 #else
   const auto refresh = desktop.refresh;
 #endif
-  UpdateDesktopResolution(info, "RES_DESKTOP", desktop.width, desktop.height, refresh, 0);
+  const bool wideOutput = desktop.height >= 720 || widescreen;
+  UpdateDesktopResolution(info, "RES_DESKTOP", desktop.width, desktop.height, refresh,
+                          wideOutput ? D3DPRESENTFLAG_WIDESCREEN : 0);
+  // A 720x480 framebuffer is displayed across a 4:3 or 16:9 television.
+  // Give Kodi the output pixel shape before applying any user calibration.
+  const float displayAspect = wideOutput ? 16.0f / 9.0f : 4.0f / 3.0f;
+  info.fPixelRatio = displayAspect * desktop.height / desktop.width;
+  CLog::Log(LOGDEBUG, "Xbox desktop {}x{} at {} Hz, {} output, pixel aspect {}", desktop.width,
+            desktop.height, refresh, wideOutput ? "16:9" : "4:3", info.fPixelRatio);
 
   CDisplaySettings::GetInstance().ApplyCalibrations();
 }

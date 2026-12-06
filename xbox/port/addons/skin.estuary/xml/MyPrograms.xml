@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol always="true">52</defaultcontrol>
+	<backgroundcolor>background</backgroundcolor>
+	<views>50,52,55,500,560</views>
+	<menucontrol>9000</menucontrol>
+	<controls>
+		<include>DefaultBackground</include>
+		<control type="group">
+			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
+			<include>View_50_List</include>
+			<include>View_52_IconWall</include>
+			<include>View_55_WideList</include>
+			<include>View_500_Wall</include>
+			<control type="group">
+				<visible>Control.IsVisible(560)</visible>
+				<include content="ListContainer">
+					<param name="list_id" value="560" />
+					<param name="left" value="650" />
+					<param name="right" value="40" />
+					<param name="viewtype_label" value="$LOCALIZE[544]" />
+				</include>
+				<control type="scrollbar" id="560600">
+					<right>12</right>
+					<top>list_top_offset</top>
+					<bottom>list_bottom_offset</bottom>
+					<width>12</width>
+					<onleft>560</onleft>
+					<onright>560</onright>
+					<orientation>vertical</orientation>
+				</control>
+				<control type="group">
+					<left>38</left>
+					<width>570</width>
+					<visible>!ListItem.IsParentFolder</visible>
+					<control type="label">
+						<top>115</top><height>80</height>
+						<font>font36_title</font><scroll>true</scroll>
+						<label>$INFO[ListItem.Label]</label>
+					</control>
+					<control type="label">
+						<top>210</top><height>55</height>
+						<font>font27</font><scroll>true</scroll>
+						<label>$INFO[ListItem.Property(game.year)]$INFO[ListItem.Property(game.publisher),  ]</label>
+					</control>
+					<control type="textbox">
+						<top>277</top><bottom>110</bottom>
+						<label>$INFO[Window.Property(XboxGameOverview)]</label>
+						<autoscroll delay="10000" time="3000" repeat="10000">Skin.HasSetting(AutoScroll)</autoscroll>
+					</control>
+				</control>
+			</control>
+			<control type="group">
+				<include>OpenClose_Left</include>
+				<include>Visible_Left</include>
+				<visible>Control.IsVisible(55)</visible>
+				<include>ListThumbInfoPanel</include>
+			</control>
+			<control type="group">
+				<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+				<include content="TopBar">
+					<param name="breadcrumbs_label" value="$LOCALIZE[15016]" />
+				</include>
+			</control>
+			<control type="group">
+				<visible>!String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+				<include content="TopBar">
+					<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
+				</include>
+			</control>
+			<include content="BottomBar">
+				<param name="info_visible" value="true" />
+			</include>
+			<include>CommonScrollbars</include>
+			<include>MediaMenuMouseOverlay</include>
+			<control type="group">
+				<include>MediaMenuCommon</include>
+				<control type="grouplist" id="9000">
+					<top>50</top>
+					<include>MediaMenuListCommon</include>
+					<control type="label" id="203">
+						<description>Actions</description>
+						<include>MediaMenuLabelCommon</include>
+						<label>$LOCALIZE[31020]</label>
+						<visible>Control.IsVisible(621)</visible>
+					</control>
+                    <control type="button" id="629">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[653]</label>
+                        <visible>String.IsEqual(Container.FolderPath,xboxgames://installed/)</visible>
+                    </control>
+                    <control type="button" id="625">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[135]</label>
+                        <onclick>Container.Update(xboxgames://genres/)</onclick>
+                        <visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                    </control>
+                    <control type="button" id="631">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[568]</label>
+                        <onclick>Container.Update(xboxgames://preview/)</onclick>
+                        <visible>String.StartsWith(Container.FolderPath,xboxgames://) + !String.IsEqual(Container.FolderPath,xboxgames://preview/)</visible>
+                    </control>
+                    <control type="button" id="626">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[39321]</label>
+                        <onclick>Container.Update(xboxgames://publishers/)</onclick>
+                        <visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                    </control>
+                    <control type="button" id="627">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[652]</label>
+                        <onclick>Container.Update(xboxgames://years/)</onclick>
+                        <visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                    </control>
+                    <control type="button" id="630">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[39322]</label>
+                        <onclick>Container.Update(xboxgames://features/)</onclick>
+                        <visible>String.IsEqual(Container.Property(XboxGameFeatures),true)</visible>
+                    </control>
+                    <control type="button" id="632">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[39323]</label>
+                        <visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                    </control>
+                    <control type="button" id="628">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[593]</label>
+                        <onclick>Container.Update(xboxgames://installed/)</onclick>
+                        <visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                    </control>
+					<control type="button" id="624">
+						<include>MediaMenuItemsCommon</include>
+						<label>$LOCALIZE[10140]</label>
+						<onclick>Addon.OpenSettings($INFO[Container.PluginName])</onclick>
+						<visible>!String.IsEmpty(Container.PluginName)</visible>
+					</control>
+					<control type="button" id="633">
+						<include>MediaMenuItemsCommon</include>
+						<label>$LOCALIZE[14226]</label>
+						<onclick>Container.Update(sources://programs/)</onclick>
+						<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+					</control>
+					<control type="button" id="621">
+						<description>Get more</description>
+						<include>MediaMenuItemsCommon</include>
+						<label>$LOCALIZE[21452]</label>
+						<onclick>ActivateWindow(addonbrowser,addons://more/executable/,return)</onclick>
+						<visible>Container.Content(addons)</visible>
+					</control>
+				</control>
+				<include>MediaMenuNowPlaying</include>
+			</control>
+		</control>
+	</controls>
+</window>

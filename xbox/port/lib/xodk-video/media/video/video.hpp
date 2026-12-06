@@ -202,7 +202,7 @@ struct Plane {
 };
 
 // A decoded picture: Y (luma) at the picture's size, Cb and Cr (blue and red difference) at half its width and height,
-// in the ranges of ITU-R BT.601 (Y 16 to 235, Cb and Cr 16 to 240). The planes may be larger than the picture (whole
+// with nominal Y 16 to 235 and Cb and Cr 16 to 240. The planes may be larger than the picture (whole
 // macroblocks of 16 x 16 pixels).
 struct Frame {
     double time;      // seconds from the first picture

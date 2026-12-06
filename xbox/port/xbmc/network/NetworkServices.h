@@ -10,6 +10,11 @@
 
 #include "settings/lib/ISettingCallback.h"
 
+#ifdef KODI_XODK_APPLICATION
+#include <mutex>
+#include <thread>
+#endif
+
 class CSettings;
 
 class CNetworkServices : public ISettingCallback
@@ -20,6 +25,9 @@ public:
 
   bool OnSettingChanging(const std::shared_ptr<const CSetting>& setting) override;
   void OnSettingChanged(const std::shared_ptr<const CSetting>& setting) override;
+#ifdef KODI_XODK_APPLICATION
+  void OnSettingAction(const std::shared_ptr<const CSetting>& setting) override;
+#endif
   bool OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
                        const char* oldSettingId,
                        const TiXmlNode* oldSettingNode) override;
@@ -39,6 +47,11 @@ private:
   CNetworkServices const& operator=(CNetworkServices const&);
 
   bool ValidatePort(int port);
+
+#ifdef KODI_XODK_APPLICATION
+  std::mutex m_startStopMutex;
+  std::thread m_networkStartup;
+#endif
 
   // Construction parameters
   std::shared_ptr<CSettings> m_settings;

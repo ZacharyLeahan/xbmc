@@ -64,6 +64,11 @@ bool IsMediasourceOfFavItemUnlocked(const std::shared_ptr<CFileItem>& item)
 
   const CFavouritesURL::Action action = url.GetAction();
 
+#ifdef _XBOX
+  if (URIUtils::IsDOSPath(url.GetTarget()) && URIUtils::HasExtension(url.GetTarget(), ".xbe"))
+    return !profileManager->GetCurrentProfile().programsLocked() &&
+           g_passwordManager.IsMediaFileUnlocked("programs", url.GetTarget());
+#endif
   if (action != CFavouritesURL::Action::PLAY_MEDIA &&
       action != CFavouritesURL::Action::SHOW_PICTURE)
     return true;

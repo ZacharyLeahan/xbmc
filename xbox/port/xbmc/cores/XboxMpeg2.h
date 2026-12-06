@@ -10,6 +10,11 @@ public:
   bool Open(const char* path, CNXDKPlayer& player, double& fps, bool videoOnly);
   bool Run(CNXDKPlayer& player);
   bool SelectPicture();
+#ifdef XODK
+  bool Draw(bool upload, float x, float y, float width, float height, unsigned alpha);
+  bool HasTextures() const;
+  void ReleaseTextures();
+#endif
   void Bind() const;
   float AspectRatio() const;
 private:

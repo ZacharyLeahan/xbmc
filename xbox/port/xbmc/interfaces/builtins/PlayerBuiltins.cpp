@@ -32,6 +32,15 @@
 #include "utils/PlayerUtils.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
+#ifdef _XBOX
+#include "GUIPassword.h"
+#include "guilib/WindowIDs.h"
+#include "platform/xbox/XBOXUtil.h"
+#ifdef KODI_XODK_APPLICATION
+#include "filesystem/File.h"
+#include "platform/xbox/storage/XboxStorageProvider.h"
+#endif
+#endif
 #include "utils/log.h"
 #include "video/PlayerController.h"
 #include "video/VideoUtils.h"
@@ -379,12 +388,30 @@ static int PlayerControl(const std::vector<std::string>& params)
   return 0;
 }
 
+#ifdef _XBOX
+static int RunXBE(const std::vector<std::string>& params)
+{
+  const auto& path = params.front();
+  if (!URIUtils::IsDOSPath(path) || !URIUtils::HasExtension(path, ".xbe"))
+    return -1;
+  if (!g_passwordManager.CheckMenuLock(WINDOW_PROGRAMS) ||
+      !g_passwordManager.IsMediaFileUnlocked("programs", path))
+    return -1;
+  CXBOXUtil::LaunchExecutable(path);
+  return -1; // A successful launch transfers control to the selected game.
+}
+#endif
+
 /*! \brief Play currently inserted DVD.
  *  \param params The parameters.
  *  \details params[0] = "restart" to restart from resume point (optional).
  */
 static int PlayDVD(const std::vector<std::string>& params)
 {
+#ifdef KODI_XODK_APPLICATION
+  if (CXboxStorageProvider::HasReadableDisc() && XFILE::CFile::Exists("D:\\default.xbe"))
+    return RunXBE({"D:\\default.xbe"});
+#endif
 #ifdef HAS_OPTICAL_DRIVE
   bool restart = false;
   if (!params.empty() && StringUtils::EqualsNoCase(params[0], "restart"))
@@ -632,6 +659,10 @@ int PlayOrQueueMedia(const std::vector<std::string>& params, bool forcePlay)
  */
 int PlayMedia(const std::vector<std::string>& params)
 {
+#ifdef _XBOX
+  if (!params.empty() && URIUtils::IsDOSPath(params.front()) && URIUtils::HasExtension(params.front(), ".xbe"))
+    return RunXBE(params);
+#endif
   return PlayOrQueueMedia(params, true);
 }
 
@@ -834,6 +865,9 @@ static int SubtitleShiftDown(const std::vector<std::string>& params)
 CBuiltins::CommandMap CPlayerBuiltins::GetOperations() const
 {
   return {
+#ifdef _XBOX
+           {"runxbe",              {"Launch a local Xbox executable", 1, RunXBE}},
+#endif
            {"playdisc",            {"Plays the inserted disc, like CD, DVD or Blu-ray, in the disc drive.", 0, PlayDVD}},
            {"playdvd",             {"Plays the inserted disc, like CD, DVD or Blu-ray, in the disc drive.", 0, PlayDVD}},
            {"playlist.clear",      {"Clear the current playlist", 0, ClearPlaylist}},

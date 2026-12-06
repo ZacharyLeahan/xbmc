@@ -7,8 +7,9 @@
  */
 
 #include "DirectoryProvider.h"
-#ifdef NXDK
-#include <hal/xbox.h>
+#ifdef _XBOX
+#include "platform/xbox/XBOXUtil.h"
+#include "platform/xbox/filesystem/XboxGameLibrary.h"
 #endif
 
 #include "ContextMenuManager.h"
@@ -535,11 +536,11 @@ bool CDirectoryProvider::OnClick(const std::shared_ptr<CGUIListItem>& item)
   }
 
   const CExecString exec{targetItem, GetTarget(targetItem)};
-#ifdef NXDK
+#ifdef _XBOX
   if (StringUtils::EqualsNoCase(GetTarget(targetItem), "programs") &&
       URIUtils::IsDOSPath(targetItem.GetPath()) && URIUtils::HasExtension(targetItem.GetPath(), ".xbe"))
   {
-    XLaunchXBE(targetItem.GetPath().c_str());
+    CXBOXUtil::LaunchExecutable(targetItem.GetPath());
     return false;
   }
 #endif
@@ -610,7 +611,12 @@ bool CDirectoryProvider::OnInfo(const std::shared_ptr<CFileItem>& fileItem)
                             ? CServiceBroker::GetFavouritesService().ResolveFavourite(*fileItem)
                             : fileItem};
 
-  return UTILS::GUILIB::CGUIContentUtils::ShowInfoForItem(*targetItem);
+#ifdef _XBOX
+  if (targetItem && StringUtils::EqualsNoCase(GetTarget(*targetItem), "programs") &&
+      URIUtils::IsDOSPath(targetItem->GetPath()) && URIUtils::HasExtension(targetItem->GetPath(), ".xbe"))
+    return ShowXboxGameInfo(*targetItem);
+#endif
+  return targetItem && UTILS::GUILIB::CGUIContentUtils::ShowInfoForItem(*targetItem);
 }
 
 bool CDirectoryProvider::OnInfo(const std::shared_ptr<CGUIListItem>& item)

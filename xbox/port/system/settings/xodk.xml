@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings version="1">
+  <section id="services">
+    <category id="ftp" label="728">
+      <group id="1">
+        <setting id="services.ftpusername" type="string" label="1014">
+          <level>0</level>
+          <default>xbox</default>
+          <control type="edit" format="string" />
+        </setting>
+        <setting id="services.ftppassword" type="string" label="733">
+          <level>0</level>
+          <default></default>
+          <constraints><allowempty>true</allowempty></constraints>
+          <control type="edit" format="string"><hidden>true</hidden></control>
+        </setting>
+        <setting id="services.ftp" type="boolean" label="24022" help="39328">
+          <level>0</level>
+          <default>false</default>
+          <control type="toggle" />
+        </setting>
+        <setting id="services.ftpdetails" type="action" label="39327">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

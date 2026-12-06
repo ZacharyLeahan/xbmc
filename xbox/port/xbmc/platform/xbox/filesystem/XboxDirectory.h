@@ -16,6 +16,8 @@ namespace XFILE
   {
   public:
     bool GetDirectory(const CURL& url, CFileItemList& items) override;
+    static std::string CacheContext();
+    static void InvalidateCache();
   };
 
   class CXboxDirectory : public IDirectory

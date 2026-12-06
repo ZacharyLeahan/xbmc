@@ -18,18 +18,34 @@
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
 #include "view/ViewState.h"
+#include "utils/URIUtils.h"
 #include "view/ViewStateSettings.h"
 
 using namespace XFILE;
 
 CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& items) : CGUIViewState(items)
 {
+  if (items.GetPath() == "xboxgames://preview/")
+  {
+    // The directory has already selected the 25 most recently played titles.
+    // Preserve its order even when the full library is sorted by title.
+    AddSortMethod(SortByNone, 568, LABEL_MASKS("%K", "", "%L", ""));
+    SetViewAsControl(500);
+    LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
+    SetSortMethod(SortByNone);
+    return;
+  }
   AddSortMethod(SortByLabel, 551, LABEL_MASKS("%K", "%I", "%L", ""),  // Title, Size | Foldername, empty
     CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING) ? SortAttributeIgnoreArticle : SortAttributeNone);
 
   const CViewState *viewState = CViewStateSettings::GetInstance().Get("programs");
+  if (items.GetContent() == "games" && URIUtils::IsProtocol(items.GetPath(), "xboxgames"))
+    AddSortMethod(SortByProgramCount, 567, LABEL_MASKS("%K", "%C", "%L", ""));
   SetSortMethod(viewState->m_sortDescription);
-  SetViewAsControl(viewState->m_viewMode);
+  if (URIUtils::IsProtocol(items.GetPath(), "xboxgames"))
+    SetViewAsControl(items.GetContent() == "games" ? 500 : 50);
+  else
+    SetViewAsControl(viewState->m_viewMode);
   SetSortOrder(viewState->m_sortDescription.sortOrder);
 
   LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
@@ -37,7 +53,9 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
 
 void CGUIViewStateWindowPrograms::SaveViewState()
 {
-  SaveViewToDb(m_items.GetPath(), WINDOW_PROGRAMS, CViewStateSettings::GetInstance().Get("programs"));
+  auto* defaults = m_items.GetPath() == "xboxgames://preview/" ? nullptr :
+                   CViewStateSettings::GetInstance().Get("programs");
+  SaveViewToDb(m_items.GetPath(), WINDOW_PROGRAMS, defaults);
 }
 
 std::string CGUIViewStateWindowPrograms::GetLockType()
@@ -47,7 +65,7 @@ std::string CGUIViewStateWindowPrograms::GetLockType()
 
 std::string CGUIViewStateWindowPrograms::GetExtensions()
 {
-#ifdef NXDK
+#ifdef _XBOX
   return ".cut|.xbe";
 #else
   return ".cut";

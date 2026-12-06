@@ -7,6 +7,9 @@
  */
 
 #include "MediaManager.h"
+#ifdef _XBOX
+#include "platform/xbox/storage/XboxStorageProvider.h"
+#endif
 
 #include "FileItem.h"
 #include "ServiceBroker.h"
@@ -390,7 +393,9 @@ std::string CMediaManager::TranslateDevicePath(const std::string& devicePath, bo
 
 bool CMediaManager::IsDiscInDrive(const std::string& devicePath)
 {
-#ifdef HAS_OPTICAL_DRIVE
+#ifdef _XBOX
+  return CXboxStorageProvider::HasReadableDisc();
+#elif defined(HAS_OPTICAL_DRIVE)
 #ifdef TARGET_WINDOWS
   if(!m_bhasoptical)
     return false;

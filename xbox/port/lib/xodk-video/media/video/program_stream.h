@@ -136,7 +136,7 @@ private:
 
     // The packets after the file's start position of offset bytes from its end, to its end: the largest video time
     // stamp among them, or a negative number for none.
-    [[nodiscard]] double FindLastVideoTime(long offset);
+    [[nodiscard]] double FindLastVideoTime(long offset, bool& earlierGroup);
     // Moves the file to offset, its buffer emptied (the queues are left as they are); false when it cannot.
     [[nodiscard]] bool MoveFileTo(int64_t offset);
     // The first pack header from offset on and the time (seconds from the first picture) of the first video time stamp
@@ -180,6 +180,7 @@ private:
     double videoStartTime = 0.0;
     double audioStartTime = 0.0;
     double durationSeconds = 0.0;
+    double progressiveRate = 0.0;
 };
 
 }  // namespace xodk::media::video

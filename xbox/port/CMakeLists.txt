@@ -208,6 +208,8 @@ add_executable(xbmc
   xbmc/commons/Exception.cpp
   xbmc/commons/ilog.cpp
   xbmc/cores/NXDKPlayer.cpp
+  xbmc/cores/NXDKPlayerSubtitles.cpp
+  xbmc/cores/XboxSubRip.cpp
   xbmc/windows/GUIWindowNXDKVideo.cpp
   xbmc/cores/DataCacheCore.cpp
   xbmc/cores/VideoSettings.cpp
@@ -235,6 +237,7 @@ add_executable(xbmc
   xbmc/dialogs/GUIDialogNumeric.cpp
   xbmc/dialogs/GUIDialogOK.cpp
   # xbmc/dialogs/GUIDialogPlayEject.cpp
+  xbmc/dialogs/GUIDialogPlayerProcessInfo.cpp
   xbmc/dialogs/GUIDialogProgress.cpp
   xbmc/dialogs/GUIDialogSeekBar.cpp
   xbmc/dialogs/GUIDialogSelect.cpp
@@ -395,6 +398,8 @@ add_executable(xbmc
   xbmc/guilib/JpegIO.cpp
   xbmc/guilib/LocalizeStrings.cpp
   xbmc/guilib/PngIO.cpp
+  xbmc/guilib/XboxPackedImage.cpp
+  xbmc/platform/xbox/filesystem/XboxTitleImage.cpp
   xbmc/guilib/Texture.cpp
   xbmc/guilib/TextureGL.cpp
   xbmc/guilib/TextureManager.cpp
@@ -535,6 +540,7 @@ add_executable(xbmc
   xbmc/platform/xbox/MemUtils.cpp
   xbmc/platform/xbox/MessagePrinter.cpp
   xbmc/platform/xbox/XBOXUtil.cpp
+  xbmc/platform/xbox/filesystem/XboxGameLibrary.cpp
   xbmc/platform/xbox/filesystem/XboxDirectory.cpp
   xbmc/platform/xbox/filesystem/XboxFile.cpp
   xbmc/platform/xbox/network/XboxNetwork.cpp
@@ -740,6 +746,9 @@ add_executable(xbmc
 
 target_include_directories(xbmc PRIVATE xbmc xbmc/cores/VideoPlayer)
 if(KODI_XODK)
+  set(XBOX_FTP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/ftp")
+  target_sources(xbmc PRIVATE "${XBOX_FTP_DIR}/ftp_server.cpp" "${XBOX_FTP_DIR}/file_system.cpp" "${XBOX_FTP_DIR}/disk_transfers.cpp")
+  set_property(SOURCE xbmc/network/NetworkServices.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_FTP_DIR}")
   # Use the SDK's sys/types.h and sys/stat.h instead of the NXDK substitutes.
   target_include_directories(xbmc PRIVATE "${XODK_SOURCE}/src/network/lwip_port/include" "${XODK_SOURCE}/third_party/lwip/src/include")
   target_compile_options(xbmc PRIVATE "-iquote${CMAKE_CURRENT_SOURCE_DIR}/xbmc/platform/xbox")
@@ -780,14 +789,15 @@ endif()
 set(KODI_XBOX_DASHBOARD_PATH "" CACHE STRING "Dashboard XBE to launch on Exit; empty uses the system dashboard")
 set(KODI_XBOX_TEST_MOVIE "" CACHE STRING "Optional local movie for a bounded Xbox playback benchmark")
 option(KODI_XBOX_TEST_720P "Use 720p output for an Xbox playback benchmark when available" OFF)
-if(KODI_XBOX_TEST_MOVIE AND KODI_XBOX_TEST_720P)
-  set_property(SOURCE xbmc/windowing/xbox/WinSystemXboxGL.cpp APPEND PROPERTY COMPILE_DEFINITIONS KODI_XBOX_TEST_720P)
+option(KODI_XBOX_HD_MENUS "Prefer a native 720p desktop when the Xbox advertises it" OFF)
+if(KODI_XBOX_HD_MENUS OR (KODI_XBOX_TEST_MOVIE AND KODI_XBOX_TEST_720P))
+  set_property(SOURCE xbmc/windowing/xbox/WinSystemXboxGL.cpp APPEND PROPERTY COMPILE_DEFINITIONS KODI_XBOX_PREFER_720P)
 endif()
 if(KODI_XBOX_TEST_MOVIE)
   set_property(SOURCE xbmc/application/Application.cpp APPEND PROPERTY COMPILE_DEFINITIONS KODI_XBOX_TEST_MOVIE="${KODI_XBOX_TEST_MOVIE}")
 endif()
 configure_file(cmake/XboxDashboard.h.in generated/XboxDashboard.h @ONLY)
-set_property(SOURCE xbmc/platform/xbox/main.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+set_property(SOURCE "${KODI_XBOX_MAIN}" APPEND PROPERTY INCLUDE_DIRECTORIES
   "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 option(KODI_XBOX_STARTUP_DIAGNOSTICS "Isolated profile, startup telemetry and 120s dashboard return" OFF)
@@ -880,6 +890,11 @@ add_definitions(
   -DFMT_USE_WRITE_CONSOLE
 )
 FetchContent_MakeAvailable(fmt)
+if(KODI_XODK)
+  # With LLVM 21.1.8, fmt 12.1 at -O2 mishandles string arguments in xemu
+  # under OXOS. This affects even the first settings log during startup.
+  target_compile_options(fmt PRIVATE -O1)
+endif()
 target_link_libraries(xbmc PRIVATE fmt::fmt)
 
 # Bring in JSON library

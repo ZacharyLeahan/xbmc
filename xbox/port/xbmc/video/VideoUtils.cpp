@@ -715,11 +715,13 @@ ResumeInformation GetNonFolderItemResumeInformation(const CFileItem& item)
 
   ResumeInformation resumeInfo;
 
-  if (item.GetCurrentResumeTimeAndPartNumber(resumeInfo.startOffset, resumeInfo.partNumber))
+  if (item.IsResumePointSet())
   {
-    if (resumeInfo.startOffset > 0)
+    const auto& bookmark = item.GetVideoInfoTag()->GetResumePoint();
+    resumeInfo.partNumber = static_cast<int>(bookmark.partNumber);
+    if (bookmark.timeInSeconds > 0)
     {
-      resumeInfo.startOffset = CUtil::ConvertSecsToMilliSecs(resumeInfo.startOffset);
+      resumeInfo.startOffset = CUtil::ConvertSecsToMilliSecs(bookmark.timeInSeconds);
       resumeInfo.isResumable = true;
     }
   }

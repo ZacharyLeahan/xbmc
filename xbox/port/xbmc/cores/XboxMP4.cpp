@@ -13,10 +13,13 @@
 #endif
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cmath>
-#include <limits>
 #ifndef KODI_XODK_PLAYER_PROBE
 #include "XboxAudio.h"
+#ifdef XODK
+#include "utils/MemUtils.h"
+#endif
 #ifndef XODK
 #include <pbkit/pbkit.h>
 #include <pbgl.h>
@@ -82,7 +85,14 @@ CXboxMP4::~CXboxMP4()
 
 bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, bool videoOnly)
 {
-  if (!p.m_file.Open(path)) { CLog::Log(LOGERROR, "MP4 could not open {}", path); return false; }
+#ifdef KODI_XODK_PLAYER_PROBE
+  const bool opened = p.m_file.Open(path);
+#else
+  // FFmpeg's AVIO buffer handles read-ahead. Send its 64-bit AVI index offsets
+  // directly to the file backend, including offsets beyond 2 GiB.
+  const bool opened = p.m_file.Open(path, XFILE::READ_NO_BUFFER);
+#endif
+  if (!opened) { CLog::Log(LOGERROR, "MP4 could not open {}", path); return false; }
   m_format = avformat_alloc_context();
   m_packet = av_packet_alloc();
   m_frame = av_frame_alloc();
@@ -94,7 +104,15 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
   m_format->pb = m_io;
   m_format->flags |= AVFMT_FLAG_CUSTOM_IO;
   CLog::Log(LOGDEBUG, "FFmpeg probing {} ({} bytes)", path, p.m_file.GetLength());
-  const int openStatus = avformat_open_input(&m_format, nullptr, nullptr, nullptr);
+  AVDictionary* options = nullptr;
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  if (memory.totalPhys < 96 * 1024 * 1024)
+    av_dict_set(&options, "compact_mp3_index", "1", 0);
+#endif
+  const int openStatus = avformat_open_input(&m_format, nullptr, nullptr, &options);
+  av_dict_free(&options);
   if (openStatus < 0) { CLog::Log(LOGERROR, "MP4 demux open failed {}", openStatus); return false; }
   CLog::Log(LOGDEBUG, "FFmpeg opened {} streams", m_format->nb_streams);
   m_videoIndex = av_find_best_stream(m_format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
@@ -118,6 +136,9 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
   if (!(fps > 0) && video->duration > 0)
     fps = video->nb_frames / (video->duration * av_q2d(video->time_base));
   m_frameRate = fps;
+  const auto sampleAspect = av_guess_sample_aspect_ratio(m_format, video, nullptr);
+  if (sampleAspect.num > 0 && sampleAspect.den > 0)
+    m_pixelAspect = static_cast<float>(av_q2d(sampleAspect));
   p.m_width = m_video->width;
   p.m_height = m_video->height;
   p.m_duration = m_format->duration > 0 ? static_cast<double>(m_format->duration) / AV_TIME_BASE :
@@ -146,8 +167,9 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
     const auto audioCodec = stream->codecpar->codec_id;
     if ((audioCodec != AV_CODEC_ID_AAC && audioCodec != AV_CODEC_ID_MP3) ||
         !OpenDecoder(stream, audioCodec, m_audio) ||
-        m_audio->ch_layout.nb_channels != 2 || m_audio->sample_rate <= 0) {
-      CLog::Log(LOGERROR, "FFmpeg stereo audio decoder unavailable for {}", avcodec_get_name(audioCodec));
+        m_audio->ch_layout.nb_channels < 1 || m_audio->ch_layout.nb_channels > 2 ||
+        m_audio->sample_rate <= 0) {
+      CLog::Log(LOGERROR, "Unsupported FFmpeg audio format for {}", avcodec_get_name(audioCodec));
       return false;
     }
     p.m_rate = m_audio->sample_rate;
@@ -160,6 +182,27 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
 #endif
   return true;
 }
+
+#ifndef KODI_XODK_PLAYER_PROBE
+void CXboxMP4::GetStreamInfo(VideoStreamInfo& video, AudioStreamInfo& audio) const
+{
+  const auto describe = [](const AVStream* stream, StreamInfo& info) {
+    info.codecName = avcodec_get_name(stream->codecpar->codec_id);
+    info.bitrate = static_cast<int>(std::clamp<int64_t>(stream->codecpar->bit_rate, 0, INT_MAX));
+    if (const auto* entry = av_dict_get(stream->metadata, "language", nullptr, 0))
+      info.language = entry->value;
+    if (const auto* entry = av_dict_get(stream->metadata, "title", nullptr, 0))
+      info.name = entry->value;
+  };
+  if (m_videoIndex >= 0)
+    describe(m_format->streams[m_videoIndex], video);
+  if (m_audioIndex >= 0)
+  {
+    describe(m_format->streams[m_audioIndex], audio);
+    audio.channels = m_audio->ch_layout.nb_channels;
+  }
+}
+#endif
 
 int CXboxMP4::Decode(CXboxPlaybackHost& p, bool video, const AVPacket* packet, double minimumPts)
 {
@@ -185,18 +228,24 @@ int CXboxMP4::Decode(CXboxPlaybackHost& p, bool video, const AVPacket* packet, d
         if (!copy) return AVERROR(ENOMEM);
         m_pictures.push_back(copy);
         ++p.m_decodedFrames;
-        if (m_pictures.size() > 12) {
+        if (m_pictures.size() > m_pictureLimit) {
           av_frame_free(&m_pictures.front());
           m_pictures.pop_front();
+          ++m_overflowPictures;
         }
       } else {
-        if (m_frame->format != AV_SAMPLE_FMT_FLTP || m_frame->ch_layout.nb_channels != 2 ||
+        const int channels = m_frame->ch_layout.nb_channels;
+        if (m_frame->format != AV_SAMPLE_FMT_FLTP || channels < 1 || channels > 2 ||
             m_frame->nb_samples > PLM_AUDIO_SAMPLES_PER_FRAME) return AVERROR(EINVAL);
         plm_samples_t samples{};
         samples.count = m_frame->nb_samples;
+        const auto* left = reinterpret_cast<const float*>(m_frame->extended_data[0]);
+        const auto* right = channels == 2 ? reinterpret_cast<const float*>(m_frame->extended_data[1]) : left;
         for (unsigned i = 0; i < samples.count; ++i)
-          for (int ch = 0; ch < 2; ++ch)
-            samples.interleaved[2*i+ch] = reinterpret_cast<float*>(m_frame->extended_data[ch])[i];
+        {
+          samples.interleaved[2*i] = left[i];
+          samples.interleaved[2*i+1] = right[i];
+        }
         #ifdef KODI_XODK_PLAYER_PROBE
         if (!p.Queue(samples.interleaved, samples.count)) return AVERROR(EIO);
 #else
@@ -221,7 +270,9 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
   av_frame_free(&frame);
   return shown;
 #else
+#ifndef XODK
   if (UsesYuy2())
+#endif
   {
     std::lock_guard<std::mutex> lock(p.m_frameLock);
     // The audio device advances in blocks. Two pictures can become due in a
@@ -248,6 +299,7 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
     p.m_frameReady = p.m_frameDirty = true;
     return true;
   }
+#ifndef XODK
   AVFrame* latest = nullptr;
   while (!m_pictures.empty() && m_pictures.front()->best_effort_timestamp * unit <= seconds) {
     av_frame_free(&latest);
@@ -277,9 +329,35 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
   if (ok) p.m_frameReady = p.m_frameDirty = true;
   return ok;
 #endif
+#endif
 }
 
 #ifndef KODI_XODK_PLAYER_PROBE
+#ifdef XODK
+bool CXboxMP4::DrawPlanar(float x, float y, float width, float height, unsigned alpha)
+{
+  XboxPlanarPicture picture{};
+  if (m_pending)
+  {
+    std::copy_n(m_pending->data, 3, picture.data);
+    std::copy_n(m_pending->linesize, 3, picture.linesize);
+    picture.width = m_pending->width;
+    picture.height = m_pending->height;
+    picture.fullRange = m_pending->color_range == AVCOL_RANGE_JPEG;
+    picture.bt709 = m_pending->colorspace == AVCOL_SPC_BT709;
+  }
+  const bool ok = m_planar.Draw(m_pending ? &picture : nullptr, x, y, width, height, alpha);
+  if (ok && m_pending && m_firstFrameAfterSeek >= 0)
+  {
+    const auto pts = av_rescale_q(m_pending->best_effort_timestamp,
+                                  m_format->streams[m_videoIndex]->time_base, AVRational{1, 1000});
+    CLog::Log(LOGDEBUG, "Xbox movie seek requested {}ms, first drawn picture {}ms", m_firstFrameAfterSeek, pts);
+    m_firstFrameAfterSeek = -1;
+  }
+  av_frame_free(&m_pending);
+  return ok;
+}
+#endif
 void CXboxMP4::UploadYuy2()
 {
   if (!m_pending) return;
@@ -300,99 +378,62 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
   bool emptyBefore = false;
   std::chrono::steady_clock::duration videoTime{}, audioTime{}, presentTime{};
 
+  unsigned prebuffer = p.m_rate / 8;
+  unsigned highWater = p.m_rate / 4;
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+  if (m_audio)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    // Reserve half the currently available memory for Kodi, the codec and GPU.
+    // Budget for aligned YUV420 planes with an extra row of macroblocks.
+    const unsigned stride = (p.m_width + 127) & ~63u;
+    const unsigned height = (p.m_height + 63) & ~31u;
+    const unsigned frameBytes = stride * height * 3 / 2;
+    if (memory.totalPhys < 96 * 1024 * 1024 && memory.availPhys < 8 * 1024 * 1024)
+    {
+      // Keep space for the renderer, reference frames and audio while the
+      // library window is handing off the screen to the player.
+      const auto limit = std::clamp<uint64_t>(memory.availPhys / 2 / frameBytes, 3, m_pictureLimit);
+      m_pictureLimit = static_cast<unsigned>(limit);
+      const auto audioLimit = static_cast<unsigned>(p.m_rate * (m_pictureLimit - 1) / m_frameRate);
+      highWater = std::min(highWater, audioLimit);
+      prebuffer = std::min(prebuffer, highWater);
+    }
+    else if (p.m_width >= 960 && memory.totalPhys >= 96 * 1024 * 1024)
+    {
+      const auto limit = std::min<uint64_t>(32, memory.availPhys / 2 / frameBytes);
+      if (limit > m_pictureLimit)
+      {
+        m_pictureLimit = static_cast<unsigned>(limit);
+        // The audio device rejects queues over one second. Leave room for a packet.
+        const double seconds = std::min(0.9, (m_pictureLimit - 4) / m_frameRate);
+        highWater = std::max(highWater, static_cast<unsigned>(p.m_rate * seconds));
+        prebuffer = highWater * 9 / 10;
+      }
+    }
+    CLog::Log(LOGDEBUG, "MP4 buffer: {} pictures, {} startup samples, {} high water",
+              m_pictureLimit, prebuffer, highWater);
+  }
+#endif
   auto lastProgress = began;
   double lastMedia = -1;
+  // The audio device supplies the master clock while it has samples. A video
+  // stream can legally continue for seconds after the final audio packet.
+  const AVStream* audioStream = m_audio ? m_format->streams[m_audioIndex] : nullptr;
+  const double audioEnd = audioStream && audioStream->duration > 0
+      ? ((audioStream->start_time == AV_NOPTS_VALUE ? 0 : audioStream->start_time) +
+         audioStream->duration) * av_q2d(audioStream->time_base)
+      : -1;
+  bool videoTail = false;
+  double tailPosition = 0;
+  auto tailStart = began;
+#ifndef KODI_XODK_PLAYER_PROBE
+  auto finalHandoff = Clock::time_point{};
+#endif
   if (p.m_start > 0) p.m_seek = static_cast<int64_t>(p.m_start * 1000);
-  auto report = began;
-  while (!p.m_bStop && !p.m_failed) {
-#ifdef KODI_XODK_PLAYER_PROBE
-    p.Poll();
-#endif
-    const auto requested = p.m_seek.exchange(-1);
-    if (requested >= 0) {
-      if (av_seek_frame(m_format, -1, requested * 1000, AVSEEK_FLAG_BACKWARD) < 0) return false;
-      ClearPictures();
-      {
-        std::lock_guard<std::mutex> lock(p.m_frameLock);
-        av_frame_free(&m_pending);
-        p.m_frameDirty = false;
-      }
-      avcodec_flush_buffers(m_video);
-      if (m_audio) {
-        avcodec_flush_buffers(m_audio);
-        XboxPauseAudio(p.m_audioDevice, 1);
-        XboxClearAudio(p.m_audioDevice);
-      }
-      p.m_audioSamples = 0;
-      start = requested / 1000.0;
-      m_nextVideoTimestamp = std::llrint(start / av_q2d(m_format->streams[m_videoIndex]->time_base));
-      lastMedia = -1;
-      eof = running = false;
-      began = Clock::now();
-#ifdef KODI_XODK_PLAYER_PROBE
-      p.SetPosition(requested);
-#else
-      auto& cache = CDataCacheCore::GetInstance();
-      const auto offset = requested - cache.GetPlayTime();
-      cache.SetPlayTimes(0, requested, 0, p.m_duration * 1000);
-      cache.SeekFinished(offset);
-      p.m_callback.OnPlayBackSeek(requested, offset);
-#endif
-    }
-    if (p.m_paused) {
-      if (!paused && m_audio) XboxPauseAudio(p.m_audioDevice, 1);
-      paused = true;
-      const auto before = Clock::now();
-      SDL_Delay(5);
-      began += Clock::now() - before;
-      lastProgress = Clock::now();
-      continue;
-    }
-    if (paused && m_audio && running) XboxPauseAudio(p.m_audioDevice, 0);
-    paused = false;
-    const unsigned queued = m_audio ? XboxQueuedBytes(p.m_audioDevice)/8 : 0;
-    if (!running && (!m_audio || queued >= static_cast<unsigned>(p.m_rate/8) || eof)) {
-      if (m_audio) XboxPauseAudio(p.m_audioDevice, 0);
-      running = true;
-      began = Clock::now();
-    }
-    const bool empty = running && m_audio && queued == 0 && !eof;
-    if (empty && !emptyBefore) ++underruns;
-    emptyBefore = empty;
-    double now = start;
-    if (running) {
-      now += m_audio ? (p.m_audioSamples - queued) / static_cast<double>(p.m_rate)
-                     : std::chrono::duration<double>(Clock::now()-began).count();
-      if (now != lastMedia) lastProgress = Clock::now();
-      else if (Clock::now() - lastProgress > std::chrono::seconds(4)) {
-        CLog::Log(LOGERROR, "MP4 playback clock stalled at {}ms with {} queued samples",
-                  int64_t(now*1000), queued);
-        return false;
-      }
-      lastMedia = now;
-      const auto beforePresent = Clock::now();
-      if (!Present(p, eof && !queued ? std::numeric_limits<double>::infinity() : now)) return false;
-      presentTime += Clock::now() - beforePresent;
-#ifdef KODI_XODK_PLAYER_PROBE
-      p.SetPosition(static_cast<int64_t>(now*1000));
-#else
-      CDataCacheCore::GetInstance().SetPlayTimes(0, now*1000, 0, p.m_duration*1000);
-#endif
-    }
-    if (Clock::now()-report >= std::chrono::seconds(5) || (eof && !queued && m_pictures.empty())) {
-      CLog::Log(LOGINFO, "MP4 wall={}ms media={}ms decoded={} presented={} samples={} underruns={}",
-                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-began).count(),
-                int64_t(now*1000), p.m_decodedFrames, p.m_presentedFrames.load(), p.m_audioSamples, underruns);
-      CLog::Log(LOGDEBUG, "MP4 cumulative worker time: video {}ms audio {}ms presentation {}ms",
-                std::chrono::duration_cast<std::chrono::milliseconds>(videoTime).count(),
-                std::chrono::duration_cast<std::chrono::milliseconds>(audioTime).count(),
-                std::chrono::duration_cast<std::chrono::milliseconds>(presentTime).count());
-      CLog::Log(LOGDEBUG, "MP4 pending handoffs deferred={} late pictures={}", m_busyHandoffs, m_latePictures);
-      report = Clock::now();
-    }
-    if (eof && !queued && m_pictures.empty()) break;
-    if (eof || (m_audio ? queued > static_cast<unsigned>(p.m_rate/4) :
-                         !m_pictures.empty() && running)) { SDL_Delay(1); continue; }
+  bool seekPictureNeeded = false;
+  const auto readPacket = [&]() {
     int rc = av_read_frame(m_format, m_packet);
     if (rc == AVERROR_EOF) {
       rc = Decode(p, true, nullptr, start);
@@ -410,6 +451,170 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
       av_packet_unref(m_packet);
     }
     if (rc < 0) { CLog::Log(LOGERROR, "MP4 decoder error {}", rc); return false; }
+    return true;
+  };
+  auto report = began;
+  while (!p.m_bStop && !p.m_failed) {
+#ifdef KODI_XODK_PLAYER_PROBE
+    p.Poll();
+#endif
+    const auto requested = p.m_seek.exchange(-1);
+    if (requested >= 0) {
+      if (av_seek_frame(m_format, -1, requested * 1000, AVSEEK_FLAG_BACKWARD) < 0) return false;
+      ClearPictures();
+      seekPictureNeeded = true;
+      {
+        std::lock_guard<std::mutex> lock(p.m_frameLock);
+        av_frame_free(&m_pending);
+        p.m_frameDirty = false;
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+        m_firstFrameAfterSeek = requested;
+#endif
+      }
+      avcodec_flush_buffers(m_video);
+      if (m_audio) {
+        avcodec_flush_buffers(m_audio);
+        XboxPauseAudio(p.m_audioDevice, 1);
+        XboxClearAudio(p.m_audioDevice);
+      }
+      p.m_audioSamples = 0;
+      start = requested / 1000.0;
+      m_nextVideoTimestamp = std::llrint(start / av_q2d(m_format->streams[m_videoIndex]->time_base));
+      lastMedia = -1;
+      videoTail = false;
+#ifndef KODI_XODK_PLAYER_PROBE
+      finalHandoff = {};
+#endif
+      eof = running = false;
+      began = Clock::now();
+#ifdef KODI_XODK_PLAYER_PROBE
+      p.SetPosition(requested);
+#else
+      auto& cache = CDataCacheCore::GetInstance();
+      const auto offset = requested - cache.GetPlayTime();
+      cache.SetPlayTimes(0, requested, 0, p.m_duration * 1000);
+      cache.SeekFinished(offset);
+      p.m_callback.OnPlayBackSeek(requested, offset);
+#endif
+    }
+    if (p.m_paused) {
+      if (!paused && m_audio) XboxPauseAudio(p.m_audioDevice, 1);
+      paused = true;
+      // A seek while paused still needs one new picture. Keep the audio
+      // device paused and retain decoded samples for a seamless restart.
+      if (seekPictureNeeded && m_pictures.empty() && !eof)
+      {
+        if (!readPacket()) return false;
+        continue;
+      }
+      if (seekPictureNeeded && !m_pictures.empty())
+      {
+        const double pts = m_pictures.front()->best_effort_timestamp *
+                           av_q2d(m_format->streams[m_videoIndex]->time_base);
+        if (!Present(p, pts)) return false;
+      }
+      seekPictureNeeded = false;
+      const auto before = Clock::now();
+      SDL_Delay(5);
+      const auto delay = Clock::now() - before;
+      began += delay;
+      tailStart += delay;
+#ifndef KODI_XODK_PLAYER_PROBE
+      if (finalHandoff != Clock::time_point{})
+        finalHandoff += delay;
+#endif
+      lastProgress = Clock::now();
+      continue;
+    }
+    if (paused && m_audio && running) XboxPauseAudio(p.m_audioDevice, 0);
+    paused = false;
+    const unsigned queued = m_audio ? XboxQueuedBytes(p.m_audioDevice)/8 : 0;
+    if (!running && (!m_audio || queued >= prebuffer || eof)) {
+      if (m_audio) XboxPauseAudio(p.m_audioDevice, 0);
+      running = true;
+      began = Clock::now();
+    }
+    const double submittedEnd = m_audio ? start + p.m_audioSamples / static_cast<double>(p.m_rate) : start;
+    const bool allAudioSubmitted = audioEnd >= 0 && submittedEnd + 0.001 >= audioEnd;
+    const bool empty = running && m_audio && queued == 0 && !eof && !allAudioSubmitted;
+    if (empty && !emptyBefore) ++underruns;
+    emptyBefore = empty;
+    double now = start;
+    if (running) {
+      now += m_audio ? (p.m_audioSamples - queued) / static_cast<double>(p.m_rate)
+                     : std::chrono::duration<double>(Clock::now()-began).count();
+      if (m_audio && !queued && !videoTail &&
+          (allAudioSubmitted || eof || m_pictures.size() >= m_pictureLimit))
+      {
+        tailPosition = now;
+        tailStart = Clock::now();
+        videoTail = true;
+      }
+      if (queued)
+        videoTail = false;
+      if (videoTail)
+        now = tailPosition + std::chrono::duration<double>(Clock::now() - tailStart).count();
+      // A sparse interleave can deliver another audio packet after the
+      // bounded video queue filled. Let the device catch up without rewinding.
+      now = std::max(lastMedia, now);
+      if (now != lastMedia) lastProgress = Clock::now();
+      else if (Clock::now() - lastProgress > std::chrono::seconds(4)) {
+        CLog::Log(LOGERROR, "MP4 playback clock stalled at {}ms with {} queued samples",
+                  int64_t(now*1000), queued);
+        return false;
+      }
+      lastMedia = now;
+      const auto beforePresent = Clock::now();
+      const auto queuedPictures = m_pictures.size();
+      if (!Present(p, now)) return false;
+      if (m_pictures.size() < queuedPictures)
+        seekPictureNeeded = false;
+      presentTime += Clock::now() - beforePresent;
+#ifdef KODI_XODK_PLAYER_PROBE
+      p.SetPosition(static_cast<int64_t>(now*1000));
+#else
+      CDataCacheCore::GetInstance().SetPlayTimes(0, now*1000, 0, p.m_duration*1000);
+#endif
+    }
+    bool finished = eof && !queued && m_pictures.empty();
+#ifndef KODI_XODK_PLAYER_PROBE
+    if (finished)
+    {
+      std::lock_guard<std::mutex> lock(p.m_frameLock);
+      finished = !m_pending;
+      if (!finished)
+      {
+        if (finalHandoff == Clock::time_point{})
+          finalHandoff = Clock::now();
+        else if (Clock::now() - finalHandoff > std::chrono::seconds(4))
+        {
+          CLog::Log(LOGERROR, "MP4 renderer did not consume the final picture");
+          return false;
+        }
+      }
+    }
+#endif
+    if (Clock::now()-report >= std::chrono::seconds(5) || finished) {
+      CLog::Log(LOGINFO, "MP4 wall={}ms media={}ms decoded={} presented={} samples={} underruns={}",
+                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-began).count(),
+                int64_t(now*1000), p.m_decodedFrames, p.m_presentedFrames.load(), p.m_audioSamples, underruns);
+      CLog::Log(LOGDEBUG, "MP4 cumulative worker time: video {}ms audio {}ms presentation {}ms",
+                std::chrono::duration_cast<std::chrono::milliseconds>(videoTime).count(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(audioTime).count(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(presentTime).count());
+      CLog::Log(LOGDEBUG, "MP4 pending handoffs deferred={} late pictures={} buffer drops={} queued={}",
+                m_busyHandoffs, m_latePictures, m_overflowPictures, m_pictures.size());
+      report = Clock::now();
+    }
+    if (finished) break;
+    if (running && (allAudioSubmitted || videoTail) && m_pictures.size() >= m_pictureLimit)
+    {
+      SDL_Delay(1);
+      continue;
+    }
+    if (eof || (m_audio ? queued > highWater :
+                         !m_pictures.empty() && running)) { SDL_Delay(1); continue; }
+    if (!readPacket()) return false;
   }
   return !p.m_failed;
 }

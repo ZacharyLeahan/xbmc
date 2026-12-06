@@ -93,6 +93,7 @@ public:
     uint32_t GetHeight() const override;
     double GetFramesPerSecond() const override;
     double GetPixelAspectRatio() const override;
+    uint8_t GetMatrixCoefficients() const override { return displayedMatrixCoefficients; }
     VideoCodec GetCodec() const override;
     bool IsInterlaced() const override;
 
@@ -106,6 +107,7 @@ private:
         uint32_t fields = 2;
         double stamp = -1.0;
         int temporalReference = 0;
+        uint8_t matrixCoefficients = 2;
     };
 
     // Input (the stream's bytes).
@@ -175,6 +177,8 @@ private:
     int frameRateDenominator = 1;  // and frame_rate_extension_d + 1
     uint32_t displayWidth = 0;     // MPEG-2's sequence display extension (0 without one)
     uint32_t displayHeight = 0;
+    uint8_t matrixCoefficients = 2;
+    uint8_t displayedMatrixCoefficients = 2;
     double framesPerSecond = 0.0;
     double pixelAspectRatio = 1.0;
     int macroblockColumns = 0;

@@ -118,6 +118,8 @@ public:
     // MPEG-1 or MPEG-2, and whether its frames may be interlaced (MPEG-2's progressive_sequence 0).
     [[nodiscard]] virtual VideoCodec GetCodec() const = 0;
     [[nodiscard]] virtual bool IsInterlaced() const = 0;
+    // H.262 matrix_coefficients for the most recently returned picture, or 2 when unspecified.
+    [[nodiscard]] virtual uint8_t GetMatrixCoefficients() const = 0;
 };
 
 // The MPEG video decoder on stream's video bytes, its sequence header read; null when the stream has no sequence header
