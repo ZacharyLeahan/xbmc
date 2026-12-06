@@ -18,9 +18,16 @@
 
 #include <utility>
 
+#ifdef KODI_XODK_APPLICATION
+#include "ftp_server.hpp"
+#endif
+
 CNetworkServices::CNetworkServices()
 {
   std::set<std::string> settingSet{};
+#ifdef KODI_XODK_APPLICATION
+  settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword"};
+#endif
   m_settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   m_settings->GetSettingsManager()->RegisterCallback(this, settingSet);
 }
@@ -28,15 +35,26 @@ CNetworkServices::CNetworkServices()
 CNetworkServices::~CNetworkServices()
 {
   m_settings->GetSettingsManager()->UnregisterCallback(this);
+  Stop(true);
 }
 
 bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& setting)
 {
+#ifdef KODI_XODK_APPLICATION
+  if (setting && setting->GetId() == "services.ftp" &&
+      std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
+    return !m_settings->GetString("services.ftpusername").empty() &&
+           !m_settings->GetString("services.ftppassword").empty();
+#endif
   return true;
 }
 
 void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& setting)
 {
+#ifdef KODI_XODK_APPLICATION
+  Stop(true);
+  Start();
+#endif
 }
 
 bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
@@ -48,10 +66,18 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 
 void CNetworkServices::Start()
 {
+#ifdef KODI_XODK_APPLICATION
+  if (m_settings->GetBool("services.ftp"))
+    kodi::ftp::Start(m_settings->GetString("services.ftpusername"),
+                     m_settings->GetString("services.ftppassword"));
+#endif
 }
 
 void CNetworkServices::Stop(bool bWait)
 {
+#ifdef KODI_XODK_APPLICATION
+  kodi::ftp::Stop(bWait);
+#endif
 }
 
 bool CNetworkServices::StartServer(enum ESERVERS server, bool start)

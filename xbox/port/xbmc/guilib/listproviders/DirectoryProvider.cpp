@@ -7,8 +7,8 @@
  */
 
 #include "DirectoryProvider.h"
-#ifdef NXDK
-#include <hal/xbox.h>
+#ifdef _XBOX
+#include "platform/xbox/XBOXUtil.h"
 #endif
 
 #include "ContextMenuManager.h"
@@ -535,11 +535,11 @@ bool CDirectoryProvider::OnClick(const std::shared_ptr<CGUIListItem>& item)
   }
 
   const CExecString exec{targetItem, GetTarget(targetItem)};
-#ifdef NXDK
+#ifdef _XBOX
   if (StringUtils::EqualsNoCase(GetTarget(targetItem), "programs") &&
       URIUtils::IsDOSPath(targetItem.GetPath()) && URIUtils::HasExtension(targetItem.GetPath(), ".xbe"))
   {
-    XLaunchXBE(targetItem.GetPath().c_str());
+    CXBOXUtil::LaunchExecutable(targetItem.GetPath());
     return false;
   }
 #endif

@@ -7,6 +7,9 @@
  */
 
 #include "XboxDirectory.h"
+#include "XboxGameLibrary.h"
+
+#include <algorithm>
 
 #include "FileItem.h"
 #include "filesystem/File.h"
@@ -34,6 +37,7 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
   if (!preview && url.GetHostName() != "installed")
     return false;
 
+  items.SetContent("games");
   std::vector<std::string> roots;
   bool configured = false;
   if (const auto* sources = CMediaSourceSettings::GetInstance().GetSources("programs"))
@@ -58,27 +62,58 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
       disk.GetDirectory(CURL(root), folders);
   }
   folders.Sort(SortByLabel, SortOrderAscending);
+  const auto library = ReadXboxGameLibrary();
+  struct InstalledGame
+  {
+    CFileItemPtr folder;
+    std::string launcher;
+    const XboxGameDetails* details;
+  };
+  std::vector<InstalledGame> candidates;
   for (const auto& folder : folders.GetList())
   {
     if (!folder->m_bIsFolder)
       continue;
     const auto launcher = URIUtils::AddFileToFolder(folder->GetPath(), "default.xbe");
+    const auto found = library.find(StringUtils::ToLower(launcher));
+    candidates.push_back({folder, launcher, found == library.end() ? nullptr : &found->second});
+  }
+  if (preview)
+  {
+    std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
+      const std::string_view left = a.details ? std::string_view(a.details->lastPlayed) : std::string_view{};
+      const std::string_view right = b.details ? std::string_view(b.details->lastPlayed) : std::string_view{};
+      return left > right;
+    });
+  }
+  for (const auto& candidate : candidates)
+  {
+    const auto& folder = candidate.folder;
+    const auto& launcher = candidate.launcher;
     if (!CFile::Exists(launcher))
       continue;
     auto game = std::make_shared<CFileItem>(launcher, false);
     game->SetLabel(folder->GetLabel());
+    if (candidate.details)
+      ApplyXboxGameDetails(*game, *candidate.details);
     game->SetLabelPreformatted(true);
     game->SetArt("icon", "DefaultProgram.png");
     auto cover = URIUtils::AddFileToFolder(folder->GetPath(), "_resources", "artwork", "poster_small.jpg");
     if (!CFile::Exists(cover))
-      cover = URIUtils::AddFileToFolder(folder->GetPath(), "default.tbn");
+    {
+      if (candidate.details && !candidate.details->poster.empty() && CFile::Exists(candidate.details->poster))
+        cover = candidate.details->poster;
+      else
+        cover = URIUtils::AddFileToFolder(folder->GetPath(), "default.tbn");
+    }
     if (CFile::Exists(cover))
     {
+      game->SetArt("icon", cover);
       game->SetArt("thumb", cover);
       game->SetArt("poster", cover);
     }
     items.Add(game);
-    if (preview && items.Size() >= 15)
+    if (preview && items.Size() >= 25)
       break;
   }
   CLog::Log(LOGDEBUG, "Xbox games: {} launchers in {}", items.Size(), url.Get());

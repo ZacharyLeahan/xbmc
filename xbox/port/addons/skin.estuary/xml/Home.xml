@@ -802,15 +802,40 @@
 				</control>
 				<control type="group" id="17000">
 					<visible>String.IsEqual(Container(9000).ListItem.Property(id),games)</visible>
-					<control type="grouplist" id="17001">
-						<include>WidgetGroupListCommon</include>
-						<include content="WidgetListPoster">
-							<param name="content_path" value="xboxgames://preview/"/>
-							<param name="widget_header" value="$LOCALIZE[15016]"/>
-							<param name="widget_target" value="programs"/>
-							<param name="list_id" value="17100"/>
-						</include>
-					</control>
+					<include content="CategoryLabel">
+                        <param name="label" value="$LOCALIZE[15016]"/>
+                        <param name="list_id" value="17100"/>
+                    </include>
+                    <control type="panel" id="17100">
+                        <left>0</left>
+                        <right>0</right>
+                        <top>115</top>
+                        <bottom>20</bottom>
+                        <orientation>vertical</orientation>
+                        <onleft>9000</onleft>
+                        <onback>9000</onback>
+                        <scrolltime>200</scrolltime>
+                        <preloaditems>2</preloaditems>
+                        <itemlayout width="310" height="486">
+                            <control type="image">
+                                <left>83</left><width>250</width><height>360</height>
+                                <texture background="true" fallback="DefaultProgram.png">$INFO[ListItem.Art(poster)]</texture>
+                                <aspectratio>keep</aspectratio>
+                            </control>
+                        </itemlayout>
+                        <focusedlayout width="310" height="486">
+                            <control type="image">
+                                <left>78</left><top>-5</top><width>260</width><height>370</height>
+                                <texture colordiffuse="button_focus">colors/white.png</texture>
+                            </control>
+                            <control type="image">
+                                <left>83</left><width>250</width><height>360</height>
+                                <texture background="true" fallback="DefaultProgram.png">$INFO[ListItem.Art(poster)]</texture>
+                                <aspectratio>keep</aspectratio>
+                            </control>
+                        </focusedlayout>
+                        <content target="programs" limit="25" browse="never">xboxgames://preview/</content>
+                    </control>
 				</control>
 				<control type="group" id="22000">
 					<visible>String.IsEqual(Container(9000).ListItem.Property(id),emulators)</visible>

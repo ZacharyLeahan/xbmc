@@ -535,6 +535,7 @@ add_executable(xbmc
   xbmc/platform/xbox/MemUtils.cpp
   xbmc/platform/xbox/MessagePrinter.cpp
   xbmc/platform/xbox/XBOXUtil.cpp
+  xbmc/platform/xbox/filesystem/XboxGameLibrary.cpp
   xbmc/platform/xbox/filesystem/XboxDirectory.cpp
   xbmc/platform/xbox/filesystem/XboxFile.cpp
   xbmc/platform/xbox/network/XboxNetwork.cpp
@@ -740,6 +741,9 @@ add_executable(xbmc
 
 target_include_directories(xbmc PRIVATE xbmc xbmc/cores/VideoPlayer)
 if(KODI_XODK)
+  set(XBOX_FTP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/ftp")
+  target_sources(xbmc PRIVATE "${XBOX_FTP_DIR}/ftp_server.cpp" "${XBOX_FTP_DIR}/file_system.cpp" "${XBOX_FTP_DIR}/disk_transfers.cpp")
+  set_property(SOURCE xbmc/network/NetworkServices.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_FTP_DIR}")
   # Use the SDK's sys/types.h and sys/stat.h instead of the NXDK substitutes.
   target_include_directories(xbmc PRIVATE "${XODK_SOURCE}/src/network/lwip_port/include" "${XODK_SOURCE}/third_party/lwip/src/include")
   target_compile_options(xbmc PRIVATE "-iquote${CMAKE_CURRENT_SOURCE_DIR}/xbmc/platform/xbox")

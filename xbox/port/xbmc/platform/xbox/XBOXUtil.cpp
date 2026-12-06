@@ -12,6 +12,38 @@
 #include "utils/URIUtils.h"
 #include "utils/RegExp.h"
 
+#ifdef KODI_XODK_APPLICATION
+#include "platform/xbox/filesystem/XboxGameLibrary.h"
+#include "filesystem/File.h"
+#include "ServiceBroker.h"
+#include "network/Network.h"
+#include "network/NetworkServices.h"
+#include "utils/log.h"
+#include <xodk/network/network.h>
+#include <xodk/title/title.h>
+#else
+#include <hal/xbox.h>
+#endif
+
+void CXBOXUtil::LaunchExecutable(const std::string& path)
+{
+#ifdef KODI_XODK_APPLICATION
+  if (!XFILE::CFile::Exists(path))
+    return;
+  RememberXboxGameLaunch(path);
+  auto& services = CServiceBroker::GetNetwork().GetServices();
+  services.Stop(true);
+  if (xodk_network_is_started())
+    xodk_network_shutdown();
+  // A successful title launch transfers control to the new executable.
+  (void)xodk_title_launch(path.c_str(), nullptr);
+  CLog::Log(LOGERROR, "Xbox could not launch {}", path);
+  services.Start();
+#else
+  XLaunchXBE(path.c_str());
+#endif
+}
+
 CXBOXUtil::CXBOXUtil(void)
 {
 }

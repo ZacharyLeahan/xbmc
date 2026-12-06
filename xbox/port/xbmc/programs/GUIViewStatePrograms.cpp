@@ -18,6 +18,7 @@
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
 #include "view/ViewState.h"
+#include "utils/URIUtils.h"
 #include "view/ViewStateSettings.h"
 
 using namespace XFILE;
@@ -29,7 +30,7 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
 
   const CViewState *viewState = CViewStateSettings::GetInstance().Get("programs");
   SetSortMethod(viewState->m_sortDescription);
-  SetViewAsControl(viewState->m_viewMode);
+  SetViewAsControl(URIUtils::IsProtocol(items.GetPath(), "xboxgames") ? 500 : viewState->m_viewMode);
   SetSortOrder(viewState->m_sortDescription.sortOrder);
 
   LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
@@ -47,7 +48,7 @@ std::string CGUIViewStateWindowPrograms::GetLockType()
 
 std::string CGUIViewStateWindowPrograms::GetExtensions()
 {
-#ifdef NXDK
+#ifdef _XBOX
   return ".cut|.xbe";
 #else
   return ".cut";

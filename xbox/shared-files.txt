@@ -1536,7 +1536,6 @@ addons/skin.estuary/xml/Variables.xml
 addons/skin.estuary/xml/VideoFullScreen.xml
 addons/skin.estuary/xml/VideoOSD.xml
 addons/skin.estuary/xml/VideoOSDBookmarks.xml
-addons/skin.estuary/xml/View_500_Wall.xml
 addons/skin.estuary/xml/View_501_Banner.xml
 addons/skin.estuary/xml/View_502_FanArt.xml
 addons/skin.estuary/xml/View_503_NowPlaying.xml

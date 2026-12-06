@@ -21,9 +21,9 @@
 #include "media/MediaLockState.h"
 #include "settings/MediaSourceSettings.h"
 #include "utils/StringUtils.h"
-#ifdef NXDK
+#ifdef _XBOX
 #include "utils/URIUtils.h"
-#include <hal/xbox.h>
+#include "platform/xbox/XBOXUtil.h"
 #endif
 
 #define CONTROL_BTNVIEWASICONS 2
@@ -129,7 +129,7 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   if (!CGUIMediaWindow::Update(strDirectory, updateFilterPath))
     return false;
 
-#ifdef NXDK
+#ifdef _XBOX
   // The native game list supplies its own covers. Let the view load visible
   // artwork instead of caching every installed game's image on entry.
   if (!URIUtils::IsProtocol(strDirectory, "xboxgames"))
@@ -150,11 +150,11 @@ bool CGUIWindowPrograms::OnPlayMedia(int iItem, const std::string&)
 
   if (pItem->m_bIsFolder) return false;
 
-#ifdef NXDK
+#ifdef _XBOX
   const auto& path = pItem->GetPath();
   if (URIUtils::IsDOSPath(path) && URIUtils::HasExtension(path, ".xbe"))
   {
-    XLaunchXBE(path.c_str());
+    CXBOXUtil::LaunchExecutable(path);
     return false; // A successful launch transfers control to the selected title.
   }
 #endif
@@ -165,7 +165,7 @@ bool CGUIWindowPrograms::OnPlayMedia(int iItem, const std::string&)
 std::string CGUIWindowPrograms::GetStartFolder(const std::string &dir)
 {
   std::string lower(dir); StringUtils::ToLower(lower);
-#ifdef NXDK
+#ifdef _XBOX
   if (lower == "games")
     return "xboxgames://installed/";
 #endif
@@ -191,7 +191,7 @@ std::string CGUIWindowPrograms::GetStartFolder(const std::string &dir)
       return shares[iIndex].strPath;
     return dir;
   }
-#ifdef NXDK
+#ifdef _XBOX
   if (lower == "emulators")
     return "E:\\Emulators\\";
 #endif

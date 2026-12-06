@@ -5,6 +5,7 @@
 
 #include <xodk/console/storage.hpp>
 #include <xodk/title/title.hpp>
+#include <xodk/network/network.h>
 
 int main()
 {
@@ -20,5 +21,7 @@ int main()
   CAppEnvironment::SetUp(parser.GetAppParams());
   XBMC_Run(true);
   CAppEnvironment::TearDown();
+  if (xodk_network_is_started())
+    xodk_network_shutdown();
   xodk::title::LaunchDashboard(xodk::title::DashboardPage::MAIN);
 }

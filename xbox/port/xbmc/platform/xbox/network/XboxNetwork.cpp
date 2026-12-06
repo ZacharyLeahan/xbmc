@@ -16,7 +16,7 @@
 bool CNetworkInterfaceXbox::IsEnabled() const
 {
   struct netif* netif = netif_default;
-  return netif == NULL;
+  return netif != nullptr;
 }
 
 bool CNetworkInterfaceXbox::IsConnected() const
@@ -62,7 +62,7 @@ std::string CNetworkInterfaceXbox::GetMacAddress() const
 void CNetworkInterfaceXbox::GetMacAddressRaw(char rawMac[6]) const
 {
   ULONG type;
-  ExQueryNonVolatileSetting(XC_FACTORY_ETHERNET_ADDR, &type, &rawMac, sizeof(rawMac), NULL);
+  ExQueryNonVolatileSetting(XC_FACTORY_ETHERNET_ADDR, &type, rawMac, 6, NULL);
 }
 
 std::string CNetworkInterfaceXbox::GetCurrentDefaultGateway() const
