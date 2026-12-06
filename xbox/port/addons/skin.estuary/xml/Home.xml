@@ -822,6 +822,13 @@
                                 <texture background="true" fallback="DefaultProgram.png">$INFO[ListItem.Art(poster)]</texture>
                                 <aspectratio>keep</aspectratio>
                             </control>
+                            <control type="label">
+                                <left>73</left><top>365</top><width>270</width><height>60</height>
+                                <align>center</align>
+                                <font>font12</font>
+                                <label>$INFO[ListItem.Label]</label>
+                                <visible>String.IsEmpty(ListItem.Art(poster))</visible>
+                            </control>
                         </itemlayout>
                         <focusedlayout width="310" height="486">
                             <control type="image">
@@ -832,6 +839,13 @@
                                 <left>83</left><width>250</width><height>360</height>
                                 <texture background="true" fallback="DefaultProgram.png">$INFO[ListItem.Art(poster)]</texture>
                                 <aspectratio>keep</aspectratio>
+                            </control>
+                            <control type="label">
+                                <left>73</left><top>365</top><width>270</width><height>60</height>
+                                <align>center</align>
+                                <font>font12</font>
+                                <label>$INFO[ListItem.Label]</label>
+                                <scroll>true</scroll>
                             </control>
                         </focusedlayout>
                         <content target="programs" limit="25" browse="never">xboxgames://preview/</content>

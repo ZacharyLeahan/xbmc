@@ -791,7 +791,7 @@ if(KODI_XBOX_TEST_MOVIE)
   set_property(SOURCE xbmc/application/Application.cpp APPEND PROPERTY COMPILE_DEFINITIONS KODI_XBOX_TEST_MOVIE="${KODI_XBOX_TEST_MOVIE}")
 endif()
 configure_file(cmake/XboxDashboard.h.in generated/XboxDashboard.h @ONLY)
-set_property(SOURCE xbmc/platform/xbox/main.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+set_property(SOURCE "${KODI_XBOX_MAIN}" APPEND PROPERTY INCLUDE_DIRECTORIES
   "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 option(KODI_XBOX_STARTUP_DIAGNOSTICS "Isolated profile, startup telemetry and 120s dashboard return" OFF)
@@ -884,6 +884,11 @@ add_definitions(
   -DFMT_USE_WRITE_CONSOLE
 )
 FetchContent_MakeAvailable(fmt)
+if(KODI_XODK)
+  # With LLVM 21.1.8, fmt 12.1 at -O2 mishandles string arguments in xemu
+  # under OXOS. This affects even the first settings log during startup.
+  target_compile_options(fmt PRIVATE -O1)
+endif()
 target_link_libraries(xbmc PRIVATE fmt::fmt)
 
 # Bring in JSON library

@@ -68,6 +68,15 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
 
   case GUI_MSG_CLICKED:
     {
+#ifdef _XBOX
+      if (message.GetSenderId() == 629 && m_dlgProgress &&
+          m_vecItems->GetPath() == "xboxgames://installed/")
+      {
+        if (ScanXboxGameMetadata(*m_vecItems, *m_dlgProgress))
+          Update("xboxgames://installed/");
+        return true;
+      }
+#endif
       if (m_viewControl.HasControl(message.GetSenderId()))  // list/thumb control
       {
         int iAction = message.GetParam1();

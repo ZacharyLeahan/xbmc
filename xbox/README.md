@@ -73,3 +73,12 @@ For Redux titles, publisher, release year and existing play history, copy the Re
 the dashboards are idle. Omega reads this catalog and records new launches in its own
 `XboxGameHistory.db`. Covers are loaded from installed game folders. Select a game and
 open Information to read its overview. The home panel orders recently played titles first.
+
+From the Games wall, open the left menu to browse by genre, publisher, or year.
+**Update library** scans each installed game's `default.nfo`, `program.nfo`, or
+`_resources/default.xml` and saves local metadata in `XboxGameMetadata.db`.
+After scanning, these filters also work on a fresh Omega profile with local game metadata.
+
+For a custom dashboard, pass `'-DKODI_XBOX_DASHBOARD_PATH=E:\Dashboard\default.xbe'`
+to the XODK build script, substituting the installed dashboard path. Exit uses
+the system dashboard on builds that leave this option empty.

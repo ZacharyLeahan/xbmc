@@ -18,9 +18,18 @@
 				<visible>Control.IsVisible(55)</visible>
 				<include>ListThumbInfoPanel</include>
 			</control>
-			<include content="TopBar">
-				<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
-			</include>
+			<control type="group">
+				<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+				<include content="TopBar">
+					<param name="breadcrumbs_label" value="$LOCALIZE[15016]" />
+				</include>
+			</control>
+			<control type="group">
+				<visible>!String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+				<include content="TopBar">
+					<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
+				</include>
+			</control>
 			<include content="BottomBar">
 				<param name="info_visible" value="true" />
 			</include>
@@ -37,6 +46,11 @@
 						<label>$LOCALIZE[31020]</label>
 						<visible>Control.IsVisible(621)</visible>
 					</control>
+                    <control type="button" id="629">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[653]</label>
+                        <visible>String.IsEqual(Container.FolderPath,xboxgames://installed/)</visible>
+                    </control>
                     <control type="button" id="625">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[135]</label>

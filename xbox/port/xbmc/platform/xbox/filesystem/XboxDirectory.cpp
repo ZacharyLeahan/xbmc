@@ -32,6 +32,65 @@
 
 using namespace XFILE;
 
+namespace
+{
+bool IsLocalFile(const std::string& path)
+{
+  const DWORD attributes = GetFileAttributesA(path.c_str());
+  return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+struct GameFiles
+{
+  bool launcher{};
+  bool resources{};
+  bool thumbnail{};
+};
+
+GameFiles InspectGameFolder(const std::string& folder)
+{
+  GameFiles files;
+  WIN32_FIND_DATA entry{};
+  const auto search = FindFirstFileA(URIUtils::AddFileToFolder(folder, "*").c_str(), &entry);
+  if (search == INVALID_HANDLE_VALUE)
+    return files;
+
+  // Most installed titles have a small root directory. A single directory
+  // stream avoids repeatedly walking the (possibly very large) Games folder.
+  unsigned int inspected = 0;
+  do
+  {
+    const bool directory = (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    if (StringUtils::EqualsNoCase(entry.cFileName, "default.xbe"))
+      files.launcher = !directory;
+    else if (StringUtils::EqualsNoCase(entry.cFileName, "_resources"))
+      files.resources = directory;
+    else if (StringUtils::EqualsNoCase(entry.cFileName, "default.tbn"))
+      files.thumbnail = !directory;
+    if (++inspected == 16)
+      break;
+  } while (FindNextFileA(search, &entry));
+  FindClose(search);
+
+  // Large game directories can contain thousands of data files. Use exact
+  // names after the bounded scan instead of walking the remainder.
+  if (inspected == 16)
+  {
+    if (!files.launcher)
+      files.launcher = IsLocalFile(URIUtils::AddFileToFolder(folder, "default.xbe"));
+    if (!files.resources)
+    {
+      const auto attributes = GetFileAttributesA(URIUtils::AddFileToFolder(folder, "_resources").c_str());
+      files.resources = attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
+    }
+    if (!files.thumbnail)
+      files.thumbnail = IsLocalFile(URIUtils::AddFileToFolder(folder, "default.tbn"));
+  }
+  return files;
+}
+
+}
+
 bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
 {
   const auto& section = url.GetHostName();
@@ -133,7 +192,7 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
           continue;
         if (listGroups)
         {
-          if (groups.find(value) == groups.end() && CFile::Exists(launcher))
+          if (groups.find(value) == groups.end() && IsLocalFile(launcher))
             groups.insert(value);
         }
         else if (StringUtils::EqualsNoCase(value, selection))
@@ -142,7 +201,8 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
       if (!matched)
         continue;
     }
-    if (!CFile::Exists(launcher))
+    const auto files = InspectGameFolder(candidate.folder);
+    if (!files.launcher)
       continue;
     auto game = std::make_shared<CFileItem>(launcher, false);
     game->SetLabel(candidate.name);
@@ -151,16 +211,21 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
     game->SetLabelPreformatted(true);
     game->SetArt("icon", "DefaultProgram.png");
     auto cover = URIUtils::AddFileToFolder(candidate.folder, "_resources", "artwork", "poster_small.jpg");
-    bool foundCover = CFile::Exists(cover);
+    bool foundCover = files.resources && IsLocalFile(cover);
     if (!foundCover && candidate.details && !candidate.details->poster.empty())
     {
       cover = candidate.details->poster;
       foundCover = CFile::Exists(cover);
     }
-    if (!foundCover)
+    if (!foundCover && files.resources)
+    {
+      cover = URIUtils::AddFileToFolder(candidate.folder, "_resources", "artwork", "poster.jpg");
+      foundCover = IsLocalFile(cover);
+    }
+    if (!foundCover && files.thumbnail)
     {
       cover = URIUtils::AddFileToFolder(candidate.folder, "default.tbn");
-      foundCover = CFile::Exists(cover);
+      foundCover = true;
     }
     if (foundCover)
     {

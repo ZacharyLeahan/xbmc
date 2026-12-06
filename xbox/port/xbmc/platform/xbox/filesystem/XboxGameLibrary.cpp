@@ -3,13 +3,18 @@
 
 #include "FileItem.h"
 #include "ServiceBroker.h"
+#include "dialogs/GUIDialogProgress.h"
 #include "dialogs/GUIDialogTextViewer.h"
+#include "filesystem/File.h"
 #include "filesystem/SpecialProtocol.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
 #include "utils/StringUtils.h"
 #include "utils/log.h"
 #include "utils/Variant.h"
+#include "utils/URIUtils.h"
+#include "utils/XBMCTinyXML.h"
+#include "utils/XMLUtils.h"
 
 #include <algorithm>
 
@@ -44,6 +49,44 @@ std::string Text(sqlite3_stmt* row, int column)
   const auto* text = sqlite3_column_text(row, column);
   return text ? reinterpret_cast<const char*>(text) : "";
 }
+
+std::string ReadOverview(const char* database, const char* sql, const std::string& path)
+{
+  auto db = Open(database, SQLITE_OPEN_READONLY);
+  if (!db)
+    return {};
+  auto query = Prepare(db.get(), sql);
+  if (!query)
+    return {};
+  sqlite3_bind_text(query.get(), 1, path.c_str(), -1, SQLITE_TRANSIENT);
+  return sqlite3_step(query.get()) == SQLITE_ROW ? Text(query.get(), 0) : std::string{};
+}
+
+// Redux checks these names in the same order when scanning an executable.
+bool LoadGameDescription(const std::string& launcher, CXBMCTinyXML& document)
+{
+  const auto folder = URIUtils::GetDirectory(launcher);
+  for (const auto& path : {URIUtils::ReplaceExtension(launcher, ".nfo"),
+                           URIUtils::AddFileToFolder(folder, "program.nfo"),
+                           URIUtils::AddFileToFolder(folder, "_resources", "default.xml")})
+  {
+    if (XFILE::CFile::Exists(path) && document.LoadFile(path) && document.RootElement())
+      return true;
+  }
+  return false;
+}
+
+std::string ReadValues(const TiXmlElement* root, const char* name)
+{
+  std::vector<std::string> values;
+  for (const auto* node = root->FirstChildElement(name); node; node = node->NextSiblingElement(name))
+  {
+    if (const char* value = node->GetText())
+      values.emplace_back(value);
+  }
+  return StringUtils::Join(values, ", ");
+}
+
 }
 
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
@@ -60,6 +103,22 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
       games.emplace(StringUtils::ToLower(Text(row, 0)),
                     XboxGameDetails{Text(row, 1), Text(row, 2), Text(row, 3), Text(row, 4),
                                     Text(row, 5), Text(row, 6)});
+    }
+  }
+  if (auto db = Open("XboxGameMetadata.db", SQLITE_OPEN_READONLY))
+  {
+    auto query = Prepare(db.get(), "SELECT path,title,publisher,genre,released FROM games");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+    {
+      auto& game = games[StringUtils::ToLower(Text(query.get(), 0))];
+      auto* row = query.get();
+      for (const auto& field : {std::make_pair(1, &game.title), {2, &game.publisher},
+                                {3, &game.genre}, {4, &game.released}})
+      {
+        const auto value = Text(row, field.first);
+        if (!value.empty())
+          *field.second = value;
+      }
     }
   }
   if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
@@ -84,6 +143,63 @@ void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& game)
   item.SetProperty("game.lastplayed", game.lastPlayed);
 }
 
+bool ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress)
+{
+  auto db = Open("XboxGameMetadata.db", SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE);
+  if (!db || sqlite3_exec(db.get(),
+      "CREATE TABLE IF NOT EXISTS games (path TEXT PRIMARY KEY COLLATE NOCASE, title TEXT, "
+      "publisher TEXT, genre TEXT, released TEXT, overview TEXT)", nullptr, nullptr, nullptr) != SQLITE_OK)
+    return false;
+  auto update = Prepare(db.get(), "INSERT OR REPLACE INTO games VALUES (?,?,?,?,?,?)");
+  if (!update || sqlite3_exec(db.get(), "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
+    return false;
+
+  progress.SetHeading(653);
+  progress.SetCanCancel(true);
+  progress.ShowProgressBar(true);
+  progress.SetPercentage(0);
+  progress.Open();
+  bool success = true;
+  for (int i = 0; i < items.Size(); ++i)
+  {
+    const auto& item = items[i];
+    if (item->m_bIsFolder || !URIUtils::HasExtension(item->GetPath(), ".xbe"))
+      continue;
+    progress.SetText(item->GetLabel());
+    progress.SetPercentage(100 * (i + 1) / items.Size());
+    progress.Progress();
+    if (progress.IsCanceled())
+    {
+      success = false;
+      break;
+    }
+    CXBMCTinyXML document;
+    if (!LoadGameDescription(item->GetPath(), document))
+      continue;
+    const auto* root = document.RootElement();
+    auto release = XMLUtils::GetString(root, "releasedate");
+    if (release.empty())
+      release = XMLUtils::GetString(root, "year");
+    int column = 1;
+    for (const auto& field : {item->GetPath(), XMLUtils::GetString(root, "title"),
+                              ReadValues(root, "publisher"), ReadValues(root, "genre"),
+                              release, XMLUtils::GetString(root, "overview")})
+      sqlite3_bind_text(update.get(), column++, field.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(update.get()) != SQLITE_DONE)
+    {
+      success = false;
+      break;
+    }
+    sqlite3_reset(update.get());
+  }
+  if (success)
+    success = sqlite3_exec(db.get(), "COMMIT", nullptr, nullptr, nullptr) == SQLITE_OK;
+  if (!success)
+    sqlite3_exec(db.get(), "ROLLBACK", nullptr, nullptr, nullptr);
+  progress.Close();
+  return success;
+}
+
 bool ShowXboxGameInfo(const CFileItem& item)
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogTextViewer>(
@@ -101,21 +217,12 @@ bool ShowXboxGameInfo(const CFileItem& item)
   std::string text = StringUtils::Join(byline, "  |  ");
   // The overview can run to several paragraphs. Read only the selected game's
   // text, even when the full library is open on a 64 MiB console.
-  if (auto db = Open("MyPrograms1.db", SQLITE_OPEN_READONLY))
-  {
-    auto query = Prepare(db.get(), "SELECT c04 FROM program WHERE c00=? COLLATE NOCASE AND c02='game'");
-    if (query)
-    {
-      sqlite3_bind_text(query.get(), 1, item.GetPath().c_str(), -1, SQLITE_TRANSIENT);
-      if (sqlite3_step(query.get()) == SQLITE_ROW)
-      {
-        const auto overview = Text(query.get(), 0);
-        if (!text.empty() && !overview.empty())
-          text += "\n\n";
-        text += overview;
-      }
-    }
-  }
+  auto overview = ReadOverview("XboxGameMetadata.db", "SELECT overview FROM games WHERE path=?", item.GetPath());
+  if (overview.empty())
+    overview = ReadOverview("MyPrograms1.db", "SELECT c04 FROM program WHERE c00=? COLLATE NOCASE AND c02='game'", item.GetPath());
+  if (!text.empty() && !overview.empty())
+    text += "\n\n";
+  text += overview;
   dialog->SetHeading(item.GetLabel());
   dialog->SetText(text.empty() ? item.GetPath() : text);
   dialog->UseMonoFont(false);
