@@ -198,6 +198,7 @@ int CXboxMP4::Decode(CXboxPlaybackHost& p, bool video, const AVPacket* packet, d
         if (m_pictures.size() > m_pictureLimit) {
           av_frame_free(&m_pictures.front());
           m_pictures.pop_front();
+          ++m_overflowPictures;
         }
       } else {
         if (m_frame->format != AV_SAMPLE_FMT_FLTP || m_frame->ch_layout.nb_channels != 2 ||
@@ -298,6 +299,13 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
 bool CXboxMP4::DrawPlanar(float x, float y, float width, float height, unsigned alpha)
 {
   const bool ok = m_planar.Draw(m_pending, x, y, width, height, alpha);
+  if (ok && m_pending && m_firstFrameAfterSeek >= 0)
+  {
+    const auto pts = av_rescale_q(m_pending->best_effort_timestamp,
+                                  m_format->streams[m_videoIndex]->time_base, AVRational{1, 1000});
+    CLog::Log(LOGDEBUG, "Xbox movie seek requested {}ms, first drawn picture {}ms", m_firstFrameAfterSeek, pts);
+    m_firstFrameAfterSeek = -1;
+  }
   av_frame_free(&m_pending);
   return ok;
 }
@@ -325,7 +333,7 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
   unsigned prebuffer = p.m_rate / 8;
   unsigned highWater = p.m_rate / 4;
 #if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
-  if (m_audio && p.m_width >= 960)
+  if (m_audio)
   {
     KODI::MEMORY::MemoryStatus memory{};
     KODI::MEMORY::GetMemoryStatus(&memory);
@@ -334,7 +342,17 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
     const unsigned stride = (p.m_width + 127) & ~63u;
     const unsigned height = (p.m_height + 63) & ~31u;
     const unsigned frameBytes = stride * height * 3 / 2;
-    if (memory.totalPhys >= 96 * 1024 * 1024)
+    if (memory.totalPhys < 96 * 1024 * 1024 && memory.availPhys < 8 * 1024 * 1024)
+    {
+      // Keep space for the renderer, reference frames and audio while the
+      // library window is handing off the screen to the player.
+      const auto limit = std::clamp<uint64_t>(memory.availPhys / 2 / frameBytes, 3, m_pictureLimit);
+      m_pictureLimit = static_cast<unsigned>(limit);
+      const auto audioLimit = static_cast<unsigned>(p.m_rate * (m_pictureLimit - 1) / m_frameRate);
+      highWater = std::min(highWater, audioLimit);
+      prebuffer = std::min(prebuffer, highWater);
+    }
+    else if (p.m_width >= 960 && memory.totalPhys >= 96 * 1024 * 1024)
     {
       const auto limit = std::min<uint64_t>(32, memory.availPhys / 2 / frameBytes);
       if (limit > m_pictureLimit)
@@ -366,6 +384,9 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
         std::lock_guard<std::mutex> lock(p.m_frameLock);
         av_frame_free(&m_pending);
         p.m_frameDirty = false;
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+        m_firstFrameAfterSeek = requested;
+#endif
       }
       avcodec_flush_buffers(m_video);
       if (m_audio) {
@@ -437,7 +458,8 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
                 std::chrono::duration_cast<std::chrono::milliseconds>(videoTime).count(),
                 std::chrono::duration_cast<std::chrono::milliseconds>(audioTime).count(),
                 std::chrono::duration_cast<std::chrono::milliseconds>(presentTime).count());
-      CLog::Log(LOGDEBUG, "MP4 pending handoffs deferred={} late pictures={}", m_busyHandoffs, m_latePictures);
+      CLog::Log(LOGDEBUG, "MP4 pending handoffs deferred={} late pictures={} buffer drops={} queued={}",
+                m_busyHandoffs, m_latePictures, m_overflowPictures, m_pictures.size());
       report = Clock::now();
     }
     if (eof && !queued && m_pictures.empty()) break;

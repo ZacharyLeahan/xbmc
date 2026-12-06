@@ -14,6 +14,9 @@
 #include "cores/DataCacheCore.h"
 #include "filesystem/SpecialProtocol.h"
 #include "utils/GLUtils.h"
+#ifdef XODK
+#include "utils/MemUtils.h"
+#endif
 #include "utils/StringUtils.h"
 #include "utils/log.h"
 #include "video/Bookmark.h"
@@ -29,6 +32,11 @@ CNXDKPlayer::~CNXDKPlayer() { CloseFile(); }
 bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
 {
   CloseFile(true);
+#ifdef XODK
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  CLog::Log(LOGDEBUG, "Xbox movie open: {} KiB available", memory.availPhys / 1024);
+#endif
   auto path = CSpecialProtocol::TranslatePath(file.GetDynPath());
   StringUtils::Replace(path, '/', '\\');
   if (path.size() < 3 || path[1] != ':' || path[2] != '\\')
@@ -280,6 +288,14 @@ bool CNXDKPlayer::CloseFile(bool reopen)
   m_duration = 0;
   m_pixels.clear();
   m_frameReady = m_frameDirty = false;
+#ifdef XODK
+  if (wasPlaying)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    CLog::Log(LOGDEBUG, "Xbox movie close: {} KiB available", memory.availPhys / 1024);
+  }
+#endif
   if (wasPlaying && !reopen) m_callback.OnPlayBackStopped();
   return true;
 }

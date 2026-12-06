@@ -38,6 +38,7 @@ public:
 private:
 #if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
   CXboxPlanarVideo m_planar;
+  int64_t m_firstFrameAfterSeek{-1};
 #endif
   int Decode(CXboxPlaybackHost& player, bool video, const AVPacket* packet, double minimumPts);
   bool Present(CXboxPlaybackHost& player, double seconds);
@@ -53,7 +54,7 @@ private:
   int m_previousSwapInterval{-1};
   unsigned m_pitch{}, m_width{}, m_height{};
   AVFrame* m_pending{};
-  unsigned m_busyHandoffs{}, m_latePictures{};
+  unsigned m_busyHandoffs{}, m_latePictures{}, m_overflowPictures{};
   unsigned m_pictureLimit{12};
   double m_frameRate{};
   int64_t m_nextVideoTimestamp{};

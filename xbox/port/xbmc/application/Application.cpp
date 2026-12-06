@@ -56,6 +56,9 @@
 #include "interfaces/python/XBPython.h"
 #endif
 #include "GUILargeTextureManager.h"
+#ifdef KODI_XODK_APPLICATION
+#include "utils/MemUtils.h"
+#endif
 #include "GUIPassword.h"
 #include "GUIUserMessages.h"
 #include "SeekHandler.h"
@@ -1292,11 +1295,30 @@ bool CApplication::PlayStack(CFileItem& item, bool bRestart)
   return PlayFile(selectedStackPart, "", true);
 }
 
+#ifdef KODI_XODK_APPLICATION
+static void ReleaseUnusedMovieArtwork()
+{
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  if (memory.availPhys < 12 * 1024 * 1024 && CServiceBroker::GetAppMessenger()->IsProcessThread())
+  {
+    // The menu can retain unreferenced artwork for several seconds. On a
+    // quick stop and resume the decoder needs that memory immediately.
+    auto* gui = CServiceBroker::GetGUI();
+    gui->GetLargeTextureManager().CleanupUnusedImages(true);
+    gui->GetTextureManager().FreeUnusedTextures();
+  }
+}
+#endif
+
 bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRestart)
 {
   const auto appPlayer = GetComponent<CApplicationPlayer>();
   // Close any prior session before replacing its callbacks and cached state.
   appPlayer->ClosePlayer();
+#ifdef KODI_XODK_APPLICATION
+  ReleaseUnusedMovieArtwork();
+#endif
   CPlayerOptions options;
   options.fullscreen = true;
   if (item.GetStartOffset() == STARTOFFSET_RESUME)
@@ -1328,6 +1350,10 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   *m_itemCurrentFile = item;
   CServiceBroker::GetGUI()->GetInfoManager().UpdateCurrentItem(item);
   CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_FULLSCREEN_VIDEO);
+#ifdef KODI_XODK_APPLICATION
+  // Leaving the library releases its visible posters after OpenFile returns.
+  ReleaseUnusedMovieArtwork();
+#endif
   return true;
 }
 
