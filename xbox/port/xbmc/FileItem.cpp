@@ -37,6 +37,7 @@
 #include "settings/lib/Setting.h"
 #include "utils/Archive.h"
 #include "utils/Crc32.h"
+#include "platform/xbox/filesystem/XboxDirectory.h"
 #include "utils/FileExtensionProvider.h"
 #include "utils/Mime.h"
 #include "utils/Random.h"
@@ -449,7 +450,6 @@ void CFileItem::Archive(CArchive& ar)
     ar >> iType;
     if (iType == 1)
       ar >> *GetPictureInfoTag();
-    ar >> iType;
 
     SetInvalid();
   }
@@ -2823,8 +2823,15 @@ bool CFileItemList::Load(int windowID)
   {
     if (file.Open(path))
     {
+      const bool gameListing = URIUtils::IsProtocol(GetPath(), "xboxgames");
       CArchive ar(&file, CArchive::load);
       ar >> *this;
+      if (gameListing && GetProperty("XboxGameCacheContext").asString() !=
+                             XFILE::CXboxGamesDirectory::CacheContext())
+      {
+        Clear();
+        return false;
+      }
       CLog::Log(LOGDEBUG, "Loading items: {}, directory: {} sort method: {}, ascending: {}", Size(),
                 CURL::GetRedacted(GetPath()), m_sortDescription.sortBy,
                 m_sortDescription.sortOrder == SortOrderAscending ? "true" : "false");

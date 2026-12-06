@@ -12,6 +12,7 @@ struct XboxGameDetails
 {
   std::string title, publisher, genre, released, poster, lastPlayed;
   int playCount{};
+  std::string features;
 };
 
 // Reads a profile-local Redux catalog, if present, and overlays this profile's launch history.
@@ -21,4 +22,6 @@ void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& details);
 enum class XboxGameScanResult { Completed, Canceled, Failed };
 XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress);
 bool ShowXboxGameInfo(const CFileItem& item);
+void ShowXboxGameSaves(const CFileItem& item);
+std::string GetXboxGameOverview(const std::string& path);
 void RememberXboxGameLaunch(const std::string& path);

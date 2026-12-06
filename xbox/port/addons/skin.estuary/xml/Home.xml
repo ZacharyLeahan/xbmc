@@ -803,7 +803,7 @@
 				<control type="group" id="17000">
 					<visible>String.IsEqual(Container(9000).ListItem.Property(id),games)</visible>
 					<include content="CategoryLabel">
-                        <param name="label" value="$LOCALIZE[15016]"/>
+                        <param name="label" value="$LOCALIZE[39320]"/>
                         <param name="list_id" value="17100"/>
                     </include>
                     <control type="panel" id="17100">

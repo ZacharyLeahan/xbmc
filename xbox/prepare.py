@@ -24,13 +24,22 @@ inventory = hashlib.sha256("\n".join(sorted(inputs)).encode()).hexdigest()[:16]
 stage = xbox / "build" / f"src-{inventory}"
 for name, source in inputs.items():
     target = stage / name
-    if target.is_file() and filecmp.cmp(source, target, shallow=False):
+    localized = None
+    if name.startswith("addons/resource.language.") and name.endswith("/resources/strings.po"):
+        extra = xbox / "language" / (name.split("/")[1] + ".po")
+        if extra.is_file():
+            localized = source.read_bytes().rstrip() + b"\n\n" + extra.read_bytes()
+    if target.is_file() and (target.read_bytes() == localized if localized is not None else
+                             filecmp.cmp(source, target, shallow=False)):
         continue
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
         pending = Path(temp.name)
     try:
-        shutil.copy2(source, pending)
+        if localized is None:
+            shutil.copy2(source, pending)
+        else:
+            pending.write_bytes(localized)
         pending.replace(target)
     finally:
         pending.unlink(missing_ok=True)

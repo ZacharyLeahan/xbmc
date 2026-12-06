@@ -25,6 +25,16 @@ using namespace XFILE;
 
 CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& items) : CGUIViewState(items)
 {
+  if (items.GetPath() == "xboxgames://preview/")
+  {
+    // The directory has already selected the 25 most recently played titles.
+    // Preserve its order even when the full library is sorted by title.
+    AddSortMethod(SortByNone, 568, LABEL_MASKS("%K", "", "%L", ""));
+    SetViewAsControl(500);
+    LoadViewState(items.GetPath(), WINDOW_PROGRAMS);
+    SetSortMethod(SortByNone);
+    return;
+  }
   AddSortMethod(SortByLabel, 551, LABEL_MASKS("%K", "%I", "%L", ""),  // Title, Size | Foldername, empty
     CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_FILELISTS_IGNORETHEWHENSORTING) ? SortAttributeIgnoreArticle : SortAttributeNone);
 
@@ -43,7 +53,9 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
 
 void CGUIViewStateWindowPrograms::SaveViewState()
 {
-  SaveViewToDb(m_items.GetPath(), WINDOW_PROGRAMS, CViewStateSettings::GetInstance().Get("programs"));
+  auto* defaults = m_items.GetPath() == "xboxgames://preview/" ? nullptr :
+                   CViewStateSettings::GetInstance().Get("programs");
+  SaveViewToDb(m_items.GetPath(), WINDOW_PROGRAMS, defaults);
 }
 
 std::string CGUIViewStateWindowPrograms::GetLockType()

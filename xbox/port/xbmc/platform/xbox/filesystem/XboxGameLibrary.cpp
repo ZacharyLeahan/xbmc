@@ -4,11 +4,15 @@
 #include "FileItem.h"
 #include "ServiceBroker.h"
 #include "dialogs/GUIDialogProgress.h"
+#include "dialogs/GUIDialogSelect.h"
 #include "dialogs/GUIDialogTextViewer.h"
+#include "filesystem/Directory.h"
 #include "filesystem/File.h"
 #include "filesystem/SpecialProtocol.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
+#include "guilib/LocalizeStrings.h"
+#include "messaging/helpers/DialogOKHelper.h"
 #include "utils/CharsetConverter.h"
 #include "utils/StringUtils.h"
 #include "utils/log.h"
@@ -23,6 +27,7 @@
 
 #include <sqlite3.h>
 #include <memory>
+#include <optional>
 
 namespace
 {
@@ -67,7 +72,13 @@ std::string ReadOverview(const char* database, const char* sql, const std::strin
 
 // Read only the XBE header fields and certificate name. A scan of hundreds of
 // games should never pull each executable or its executable sections into RAM.
-std::string ReadXbeTitle(const std::string& path)
+struct GameCertificate
+{
+  uint32_t titleId{};
+  std::string name;
+};
+
+GameCertificate ReadGameCertificate(const std::string& path)
 {
   constexpr size_t headerEnd = 0x11c;
   constexpr size_t nameOffset = 0x0c;
@@ -88,17 +99,52 @@ std::string ReadXbeTitle(const std::string& path)
   const uint32_t certificate = word(0x118);
   if (certificate < base || headersSize > file.GetLength())
     return {};
-  const uint64_t offset = static_cast<uint64_t>(certificate - base) + nameOffset;
+  const uint64_t offset = static_cast<uint64_t>(certificate - base);
+  constexpr size_t idOffset = 8;
   std::array<char16_t, nameCharacters> name{};
-  if (offset + sizeof(name) > headersSize || file.Seek(offset) != static_cast<int64_t>(offset) ||
+  GameCertificate result;
+  if (offset + nameOffset + sizeof(name) > headersSize ||
+      file.Seek(offset + idOffset) != static_cast<int64_t>(offset + idOffset) ||
+      file.Read(&result.titleId, sizeof(result.titleId)) != sizeof(result.titleId) ||
       file.Read(name.data(), sizeof(name)) != sizeof(name))
     return {};
 
   const auto end = std::find(name.begin(), name.end(), u'\0');
-  std::string title;
-  CCharsetConverter::utf16LEtoUTF8(std::u16string(name.begin(), end), title);
-  StringUtils::Trim(title);
-  return title;
+  CCharsetConverter::utf16LEtoUTF8(std::u16string(name.begin(), end), result.name);
+  StringUtils::Trim(result.name);
+  return result;
+}
+
+// Xbox save metadata is a UTF-16LE, line-oriented Name=value file.
+// A slot with unreadable text still has a useful folder name.
+std::optional<std::string> ReadSaveName(const std::string& folder)
+{
+  XFILE::CFile file;
+  if (!file.Open(URIUtils::AddFileToFolder(folder, "SaveMeta.xbx")))
+    return std::nullopt;
+  const int64_t length = file.GetLength();
+  if (length <= 0 || length > 65536 || (length & 1))
+    return std::string{};
+  std::u16string contents(length / 2, u'\0');
+  if (file.Read(contents.data(), length) != length)
+    return std::string{};
+  if (contents.front() == u'\ufeff')
+    contents.erase(0, 1);
+  contents.resize(std::find(contents.begin(), contents.end(), u'\0') - contents.begin());
+  std::string utf8;
+  CCharsetConverter::utf16LEtoUTF8(contents, utf8);
+  for (auto line : StringUtils::Split(utf8, "\n"))
+  {
+    StringUtils::Trim(line);
+    if (StringUtils::StartsWithNoCase(line, "Name="))
+    {
+      auto name = line.substr(5);
+      StringUtils::Trim(name);
+      if (!name.empty())
+        return name;
+    }
+  }
+  return std::string{};
 }
 
 // Redux checks these names in the same order when scanning an executable.
@@ -115,7 +161,7 @@ bool LoadGameDescription(const std::string& launcher, CXBMCTinyXML& document)
   return false;
 }
 
-std::string ReadValues(const TiXmlElement* root, const char* name)
+std::string ReadValues(const TiXmlElement* root, const char* name, const char* separator = ", ")
 {
   std::vector<std::string> values;
   for (const auto* node = root->FirstChildElement(name); node; node = node->NextSiblingElement(name))
@@ -123,9 +169,17 @@ std::string ReadValues(const TiXmlElement* root, const char* name)
     if (const char* value = node->GetText())
       values.emplace_back(value);
   }
-  return StringUtils::Join(values, ", ");
+  return StringUtils::Join(values, separator);
 }
 
+std::string CombineFeatures(std::string general, const std::string& online)
+{
+  if (general.empty())
+    return online;
+  if (!online.empty())
+    general += " / " + online;
+  return general;
+}
 }
 
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
@@ -145,6 +199,12 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
                     XboxGameDetails{Text(row, 1), Text(row, 2), Text(row, 3), Text(row, 4),
                                     Text(row, 5), Text(row, 6), sqlite3_column_int(row, 7)});
     }
+    // Only allocate feature strings for titles with supplied Redux metadata.
+    auto features = Prepare(db.get(), "SELECT c00,c14,c15 FROM program WHERE c02='game' "
+                                      "AND (c14<>'' OR c15<>'')");
+    while (features && sqlite3_step(features.get()) == SQLITE_ROW)
+      games[StringUtils::ToLower(Text(features.get(), 0))].features =
+          CombineFeatures(Text(features.get(), 1), Text(features.get(), 2));
   }
   if (auto db = Open("XboxGameMetadata.db", SQLITE_OPEN_READONLY))
   {
@@ -168,6 +228,9 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
       if (game.title.empty())
         game.title = Text(fallback.get(), 1);
     }
+    auto features = Prepare(db.get(), "SELECT path,labels FROM game_features");
+    while (features && sqlite3_step(features.get()) == SQLITE_ROW)
+      games[StringUtils::ToLower(Text(features.get(), 0))].features = Text(features.get(), 1);
   }
   if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
   {
@@ -194,6 +257,8 @@ void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& game)
   item.SetProperty("game.year", game.released.substr(0, 4));
   item.SetProperty("game.lastplayed", game.lastPlayed);
   item.m_iprogramCount = game.playCount;
+  if (!game.features.empty())
+    item.SetProperty("game.features", game.features);
 }
 
 XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress)
@@ -202,12 +267,16 @@ XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogPr
   if (!db || sqlite3_exec(db.get(),
       "CREATE TABLE IF NOT EXISTS games (path TEXT PRIMARY KEY COLLATE NOCASE, title TEXT, "
       "publisher TEXT, genre TEXT, released TEXT, overview TEXT);"
-      "CREATE TABLE IF NOT EXISTS xbe_titles (path TEXT PRIMARY KEY COLLATE NOCASE,title TEXT)", nullptr, nullptr, nullptr) != SQLITE_OK)
+      "CREATE TABLE IF NOT EXISTS xbe_titles (path TEXT PRIMARY KEY COLLATE NOCASE,title TEXT);"
+      "CREATE TABLE IF NOT EXISTS game_features (path TEXT PRIMARY KEY COLLATE NOCASE,labels TEXT NOT NULL)", nullptr, nullptr, nullptr) != SQLITE_OK)
     return XboxGameScanResult::Failed;
   auto update = Prepare(db.get(), "INSERT OR REPLACE INTO games VALUES (?,?,?,?,?,?)");
   auto remove = Prepare(db.get(), "DELETE FROM games WHERE path=?");
   auto fallback = Prepare(db.get(), "INSERT OR REPLACE INTO xbe_titles VALUES (?,?)");
-  if (!update || !remove || !fallback || sqlite3_exec(db.get(), "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
+  auto writeFeatures = Prepare(db.get(), "INSERT OR REPLACE INTO game_features VALUES (?,?)");
+  auto clearFeatures = Prepare(db.get(), "DELETE FROM game_features WHERE path=?");
+  if (!update || !remove || !fallback || !writeFeatures || !clearFeatures ||
+      sqlite3_exec(db.get(), "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
     return XboxGameScanResult::Failed;
 
   progress.SetHeading(653);
@@ -231,10 +300,24 @@ XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogPr
     }
     CXBMCTinyXML document;
     const bool hasDescription = LoadGameDescription(item->GetPath(), document);
+    const auto features = hasDescription
+        ? CombineFeatures(ReadValues(document.RootElement(), "generalfeature", " / "),
+                          ReadValues(document.RootElement(), "onlinefeature", " / "))
+        : std::string{};
+    auto* featureQuery = features.empty() ? clearFeatures.get() : writeFeatures.get();
+    sqlite3_bind_text(featureQuery, 1, item->GetPath().c_str(), -1, SQLITE_TRANSIENT);
+    if (!features.empty())
+      sqlite3_bind_text(featureQuery, 2, features.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(featureQuery) != SQLITE_DONE)
+    {
+      result = XboxGameScanResult::Failed;
+      break;
+    }
+    sqlite3_reset(featureQuery);
     const auto title = hasDescription ? XMLUtils::GetString(document.RootElement(), "title") : std::string{};
     if (title.empty())
     {
-      const auto xbeTitle = ReadXbeTitle(item->GetPath());
+      const auto xbeTitle = ReadGameCertificate(item->GetPath()).name;
       sqlite3_bind_text(fallback.get(), 1, item->GetPath().c_str(), -1, SQLITE_TRANSIENT);
       sqlite3_bind_text(fallback.get(), 2, xbeTitle.c_str(), -1, SQLITE_TRANSIENT);
       if (sqlite3_step(fallback.get()) != SQLITE_DONE)
@@ -261,7 +344,7 @@ XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogPr
       release = XMLUtils::GetString(root, "year");
     int column = 1;
     for (const auto& field : {item->GetPath(), title,
-                              ReadValues(root, "publisher"), ReadValues(root, "genre"),
+                              ReadValues(root, "publisher", " / "), ReadValues(root, "genre"),
                               release, XMLUtils::GetString(root, "overview")})
       sqlite3_bind_text(update.get(), column++, field.c_str(), -1, SQLITE_TRANSIENT);
     if (sqlite3_step(update.get()) != SQLITE_DONE)
@@ -280,6 +363,14 @@ XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogPr
   return result;
 }
 
+std::string GetXboxGameOverview(const std::string& path)
+{
+  auto overview = ReadOverview("XboxGameMetadata.db", "SELECT overview FROM games WHERE path=?", path);
+  if (overview.empty())
+    overview = ReadOverview("MyPrograms1.db", "SELECT c04 FROM program WHERE c00=? COLLATE NOCASE AND c02='game'", path);
+  return overview;
+}
+
 bool ShowXboxGameInfo(const CFileItem& item)
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogTextViewer>(
@@ -295,11 +386,12 @@ bool ShowXboxGameInfo(const CFileItem& item)
       byline.push_back(value);
   }
   std::string text = StringUtils::Join(byline, "  |  ");
+  const auto features = item.GetProperty("game.features").asString();
+  if (!features.empty())
+    text += (text.empty() ? "" : "\n") + features;
   // The overview can run to several paragraphs. Read only the selected game's
   // text, even when the full library is open on a 64 MiB console.
-  auto overview = ReadOverview("XboxGameMetadata.db", "SELECT overview FROM games WHERE path=?", item.GetPath());
-  if (overview.empty())
-    overview = ReadOverview("MyPrograms1.db", "SELECT c04 FROM program WHERE c00=? COLLATE NOCASE AND c02='game'", item.GetPath());
+  const auto overview = GetXboxGameOverview(item.GetPath());
   if (!text.empty() && !overview.empty())
     text += "\n\n";
   text += overview;
@@ -316,6 +408,58 @@ bool ShowXboxGameInfo(const CFileItem& item)
   dialog->SetProperty("XboxGameCover", {});
   dialog->SetProperty("XboxGameDescription", {});
   return true;
+}
+
+void ShowXboxGameSaves(const CFileItem& item)
+{
+  const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), item.GetLabel());
+  const auto game = ReadGameCertificate(item.GetPath());
+  if (!game.titleId)
+  {
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(heading, 39325);
+    return;
+  }
+  const auto folder = StringUtils::Format("E:\\UDATA\\{:08x}\\", game.titleId);
+  CFileItemList slots, saves;
+  if (XFILE::CDirectory::GetDirectory(folder, slots, "", XFILE::DIR_FLAG_BYPASS_CACHE))
+  {
+    for (const auto& slot : slots)
+    {
+      if (!slot->m_bIsFolder || slot->IsParentFolder())
+        continue;
+      const auto name = ReadSaveName(slot->GetPath());
+      if (!name)
+        continue;
+      if (!name->empty())
+        slot->SetLabel(*name);
+      slot->SetLabel2(slot->m_dateTime.GetAsLocalizedDateTime(false, false));
+      saves.Add(slot);
+    }
+  }
+  if (saves.IsEmpty())
+  {
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(heading, 39326);
+    return;
+  }
+  auto* list = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+  if (!list)
+    return;
+  saves.Sort(SortByLabel, SortOrderAscending);
+  int selected = 0;
+  for (;;)
+  {
+    list->Reset();
+    list->SetHeading(heading);
+    list->SetItems(saves);
+    list->SetSelected(selected);
+    list->SetUseDetails(true);
+    list->Open();
+    selected = list->GetSelectedItem();
+    if (!list->IsConfirmed() || selected < 0 || selected >= saves.Size())
+      break;
+    const auto& save = saves[selected];
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(save->GetLabel(), save->GetLabel2() + "\n" + save->GetPath());
+  }
 }
 
 void RememberXboxGameLaunch(const std::string& path)

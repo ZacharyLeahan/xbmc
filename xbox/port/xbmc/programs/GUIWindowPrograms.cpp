@@ -17,17 +17,22 @@
 #include "dialogs/GUIDialogMediaSource.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
+#include "guilib/LocalizeStrings.h"
 #include "input/actions/ActionIDs.h"
 #include "media/MediaLockState.h"
 #include "settings/MediaSourceSettings.h"
 #include "utils/StringUtils.h"
+#include <atomic>
 #ifdef _XBOX
 #include "filesystem/Directory.h"
 #include "filesystem/MultiPathDirectory.h"
 #include "messaging/helpers/DialogOKHelper.h"
 #include "utils/URIUtils.h"
+#include "utils/JobManager.h"
+#include <windows.h>
 #include "utils/log.h"
 #include "platform/xbox/XBOXUtil.h"
+#include "platform/xbox/filesystem/XboxDirectory.h"
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
 #endif
 
@@ -47,12 +52,66 @@ CGUIWindowPrograms::CGUIWindowPrograms(void)
 
 CGUIWindowPrograms::~CGUIWindowPrograms(void) = default;
 
+struct CGUIWindowPrograms::GameOverview
+{
+  std::string text;
+  std::atomic<bool> ready{false};
+};
+
+void CGUIWindowPrograms::FrameMove()
+{
+  CGUIMediaWindow::FrameMove();
+  const int selection = m_viewControl.GetCurrentControl() == 560 ? m_viewControl.GetSelectedItem() : -1;
+  const bool show = m_vecItems->GetContent() == "games" && selection >= 0 &&
+                    selection < m_vecItems->Size() && !(*m_vecItems)[selection]->m_bIsFolder;
+  if (!show)
+  {
+    if (!m_overviewPath.empty())
+    {
+      m_overviewPath.clear();
+      m_gameOverview.reset();
+      SetProperty("XboxGameOverview", {});
+    }
+    return;
+  }
+  const auto& path = (*m_vecItems)[selection]->GetPath();
+  if (path != m_overviewPath)
+  {
+    m_overviewPath = path;
+    m_selectionChanged = std::chrono::steady_clock::now();
+    m_overviewRequested = false;
+    m_gameOverview.reset();
+    SetProperty("XboxGameOverview", {});
+  }
+  if (!m_overviewRequested && std::chrono::steady_clock::now() - m_selectionChanged >=
+                                  std::chrono::milliseconds(180))
+  {
+    m_overviewRequested = true;
+    m_gameOverview = std::make_shared<GameOverview>();
+    // Only the result object is shared with the worker. A newer selection
+    // can discard its reference without racing the window or its controls.
+    CServiceBroker::GetJobManager()->Submit([path, result = m_gameOverview] {
+      result->text = GetXboxGameOverview(path);
+      result->ready.store(true, std::memory_order_release);
+    });
+  }
+  if (m_gameOverview && m_gameOverview->ready.load(std::memory_order_acquire))
+  {
+    SetProperty("XboxGameOverview", m_gameOverview->text.empty() ? g_localizeStrings.Get(19055) :
+                                                                  m_gameOverview->text);
+    m_gameOverview.reset();
+  }
+}
+
 bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
 {
   switch ( message.GetMessage() )
   {
   case GUI_MSG_WINDOW_DEINIT:
     {
+      m_overviewPath.clear();
+      m_gameOverview.reset();
+      SetProperty("XboxGameOverview", {});
       if (m_thumbLoader.IsLoading())
         m_thumbLoader.StopThread();
     }
@@ -76,10 +135,14 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
       if (message.GetSenderId() == 629 && m_dlgProgress &&
           m_vecItems->GetPath() == "xboxgames://installed/")
       {
+        // Discover titles copied since the last visit before reading sidecars.
+        XFILE::CXboxGamesDirectory::InvalidateCache();
+        if (!Update("xboxgames://installed/"))
+          return true;
         const auto scan = ScanXboxGameMetadata(*m_unfilteredItems, *m_dlgProgress);
         if (scan == XboxGameScanResult::Completed)
         {
-          m_vecItems->RemoveDiscCache(GetID());
+          XFILE::CXboxGamesDirectory::InvalidateCache();
           Update("xboxgames://installed/");
         }
         else if (scan == XboxGameScanResult::Failed)
@@ -121,7 +184,10 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
   {
 #ifdef _XBOX
     if (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") && !item->m_bIsFolder)
+    {
       buttons.Add(CONTEXT_BUTTON_INFO, 14116);
+      buttons.Add(CONTEXT_BUTTON_NAVIGATE, 39323);
+    }
 #endif
     if ( m_vecItems->IsVirtualDirectoryRoot() || m_vecItems->GetPath() == "sources://programs/" )
     {
@@ -136,6 +202,12 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
   CFileItemPtr item = (itemNumber >= 0 && itemNumber < m_vecItems->Size()) ? m_vecItems->Get(itemNumber) : CFileItemPtr();
 
 #ifdef _XBOX
+  if (button == CONTEXT_BUTTON_NAVIGATE && item && !item->m_bIsFolder &&
+      URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
+  {
+    ShowXboxGameSaves(*item);
+    return true;
+  }
   if (button == CONTEXT_BUTTON_INFO && item && URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
   {
     OnItemInfo(itemNumber);
@@ -163,6 +235,21 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   if (!CGUIMediaWindow::Update(strDirectory, updateFilterPath))
     return false;
 
+  if (CLog::IsLogLevelLogged(LOGDEBUG) && URIUtils::IsProtocol(strDirectory, "xboxgames"))
+  {
+    MM_STATISTICS memory{};
+    memory.Length = sizeof(memory);
+    if (MmQueryStatistics(&memory) == STATUS_SUCCESS)
+    {
+      const auto pageKiB = PAGE_SIZE / 1024;
+      CLog::Log(LOGDEBUG, "Xbox Games view ready: {} entries, {} KiB available",
+                m_vecItems->Size(), memory.AvailablePages * pageKiB);
+    }
+  }
+
+  m_overviewPath.clear();
+  m_gameOverview.reset();
+  SetProperty("XboxGameOverview", {});
 #ifdef _XBOX
   // The native game list supplies its own covers. Let the view load visible
   // artwork instead of caching every installed game's image on entry.

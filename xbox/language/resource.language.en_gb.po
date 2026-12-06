@@ -1,0 +1,28 @@
+# Additional original Xbox labels for Kodi Omega.
+msgctxt "#39320"
+msgid "Recently played games"
+msgstr ""
+
+msgctxt "#39321"
+msgid "Publishers"
+msgstr ""
+
+msgctxt "#39322"
+msgid "Game features"
+msgstr ""
+
+msgctxt "#39323"
+msgid "Saved games"
+msgstr ""
+
+msgctxt "#39324"
+msgid "{} – Saved games"
+msgstr ""
+
+msgctxt "#39325"
+msgid "This executable has no readable title ID."
+msgstr ""
+
+msgctxt "#39326"
+msgid "No saved games found on the Xbox hard drive."
+msgstr ""

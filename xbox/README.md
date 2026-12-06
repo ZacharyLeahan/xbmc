@@ -79,6 +79,21 @@ From the Games wall, open the left menu to browse by genre, publisher, or year.
 After scanning, these filters also work on a fresh Omega profile with local game metadata.
 For installations without a title in their metadata, the scan reads the embedded XBE title.
 Information shows the cover, year, publisher, genres and overview when those are available.
+Omega can use JPEG or PNG `poster_small`, `poster`, and `fanart` files in
+`_resources/artwork`. A small poster takes priority on the cover wall.
+Choose **Media info** under Viewtype to read the selected game's overview as you browse.
+Choose the play-count sort to order titles by their imported and subsequent Omega launches.
+**Last played** in the left menu opens the same 25-title selection shown on Home.
+When a title supplies features, **Game features** groups games by their metadata labels,
+such as Local multiplayer or System Link. Omega reads both Redux feature columns and
+repeated `generalfeature` and `onlinefeature` elements in local game metadata.
+
+Use the context menu on an installed game to add it to **Favourites**. Omega can launch
+these shortcuts, Redux `RunXBE` shortcuts and `PlayDisc()` entries for a mounted game disc.
+Choose **Saved games** in the same menu to browse the selected game's hard-disk save
+slots. Select a slot to see its timestamp and folder under `E:\UDATA`.
+An existing Omega profile keeps its chosen debug-overlay setting. A fresh profile
+starts with the overlay hidden.
 
 For a custom dashboard, pass `'-DKODI_XBOX_DASHBOARD_PATH=E:\Dashboard\default.xbe'`
 to the XODK build script, substituting the installed dashboard path. Exit uses

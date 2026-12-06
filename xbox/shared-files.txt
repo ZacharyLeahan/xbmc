@@ -2894,7 +2894,6 @@ xbmc/profiles/dialogs/GUIDialogProfileSettings.h
 xbmc/profiles/windows/GUIWindowSettingsProfile.cpp
 xbmc/profiles/windows/GUIWindowSettingsProfile.h
 xbmc/programs/GUIViewStatePrograms.h
-xbmc/programs/GUIWindowPrograms.h
 xbmc/settings/ISubSettings.h
 xbmc/settings/LibExportSettings.cpp
 xbmc/settings/LibExportSettings.h
