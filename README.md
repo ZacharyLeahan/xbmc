@@ -9,6 +9,7 @@ This fork brings Team Kodi’s 21.3 Omega movie library and Estuary interface to
 | Read this | What it covers |
 | --- | --- |
 | [Xbox build and setup](xbox/README.md) | Build with XODK or NXDK, install beside an existing dashboard, configure Games and FTP. |
+| [Kodi4Xbox NXDK roadmap comparison](xbox/KODI4XBOX-PARITY.md) | Original milestones, open issues, corresponding Omega code and verification gaps. |
 | [Redux feature progress](xbox/REDUX-PARITY.md) | Game discovery, covers, launch, saves, memory cards and dashboard services. |
 | [Upstream Omega feature progress](xbox/OMEGA-PARITY.md) | The same movie on Windows and Xbox, with physical and emulator results identified. |
 | [Blu-ray encoding for Xbox](xbox/BLURAY-ENCODING.md) | A reproducible FFmpeg recipe, hardware-tested alternatives and the player fixes behind them. |
