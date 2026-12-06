@@ -37,7 +37,9 @@ for name, source in inputs.items():
         pending = Path(temp.name)
     try:
         if localized is None:
-            shutil.copy2(source, pending)
+            # A changed input can come from a checkout with older timestamps.
+            # Mark the staged replacement as new so incremental builds see it.
+            shutil.copy(source, pending)
         else:
             pending.write_bytes(localized)
         pending.replace(target)
