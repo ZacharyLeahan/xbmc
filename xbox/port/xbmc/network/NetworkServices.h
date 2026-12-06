@@ -25,6 +25,9 @@ public:
 
   bool OnSettingChanging(const std::shared_ptr<const CSetting>& setting) override;
   void OnSettingChanged(const std::shared_ptr<const CSetting>& setting) override;
+#ifdef KODI_XODK_APPLICATION
+  void OnSettingAction(const std::shared_ptr<const CSetting>& setting) override;
+#endif
   bool OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
                        const char* oldSettingId,
                        const TiXmlNode* oldSettingNode) override;

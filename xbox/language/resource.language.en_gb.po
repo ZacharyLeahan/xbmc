@@ -26,3 +26,19 @@ msgstr ""
 msgctxt "#39326"
 msgid "No saved games found on the Xbox hard drive."
 msgstr ""
+
+msgctxt "#39327"
+msgid "Connection details"
+msgstr ""
+
+msgctxt "#39328"
+msgid "Enter a username and password, then enable the FTP server to transfer files to this Xbox."
+msgstr ""
+
+msgctxt "#39329"
+msgid "FTP is enabled. Check the Xbox network connection and try again when it has an address."
+msgstr ""
+
+msgctxt "#39330"
+msgid "Address: {}[CR]Port: 21[CR]Username: {}"
+msgstr ""

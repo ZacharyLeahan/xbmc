@@ -46,6 +46,7 @@ constexpr int MAX_SESSIONS = 3;
 std::mutex lifecycle;
 std::thread listenerThread;
 std::string username, password;
+std::atomic<bool> listening{false};
 
 std::string ToUpper(std::string text)
 {
@@ -748,10 +749,8 @@ void RunServer()
         CLog::Log(LOGERROR, "Xbox FTP cannot listen on port 21");
         return;
     }
-    xodk_network_interface_addresses addresses{};
-    xodk_network_get_addresses(&addresses);
-    char address[XODK_IPV4_ADDRESS_TEXT_BYTES];
-    CLog::Log(LOGINFO, "Xbox FTP listening on {}:21", xodk_network_format_address(addresses.address, address));
+    listening.store(true);
+    CLog::Log(LOGINFO, "Xbox FTP listening on {}:{}", GetListeningAddress(), CONTROL_PORT);
     while (!stopping.load()) {
         if (!WaitReady(listener, false, 1))
             continue;
@@ -777,6 +776,7 @@ void RunServer()
         sessionCount.fetch_add(1);
         std::thread(RunSession, control, std::string(peerText)).detach();
     }
+    listening.store(false);
     CloseSocket(listener);
 }
 
@@ -790,6 +790,18 @@ void WaitForStop()
 }
 
 }  // namespace
+
+std::string GetListeningAddress()
+{
+    if (!listening.load() || stopping.load())
+        return {};
+    xodk_network_interface_addresses addresses{};
+    xodk_network_get_addresses(&addresses);
+    if (!addresses.link_up)
+        return {};
+    char address[XODK_IPV4_ADDRESS_TEXT_BYTES];
+    return xodk_network_format_address(addresses.address, address);
+}
 
 void Start(const std::string& user, const std::string& pass)
 {

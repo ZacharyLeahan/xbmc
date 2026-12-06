@@ -20,6 +20,9 @@
 
 #ifdef KODI_XODK_APPLICATION
 #include "ftp_server.hpp"
+#include "guilib/LocalizeStrings.h"
+#include "messaging/helpers/DialogOKHelper.h"
+#include "utils/StringUtils.h"
 #include "utils/log.h"
 #include <xodk/network/network.h>
 #endif
@@ -28,7 +31,7 @@ CNetworkServices::CNetworkServices()
 {
   std::set<std::string> settingSet{};
 #ifdef KODI_XODK_APPLICATION
-  settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword"};
+  settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails"};
 #endif
   m_settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   m_settings->GetSettingsManager()->RegisterCallback(this, settingSet);
@@ -75,6 +78,24 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 {
   return true;
 }
+
+#ifdef KODI_XODK_APPLICATION
+void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
+{
+  if (!setting || setting->GetId() != "services.ftpdetails")
+    return;
+  const auto address = kodi::ftp::GetListeningAddress();
+  if (address.empty())
+  {
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(CVariant{728},
+        CVariant{m_settings->GetBool("services.ftp") ? 39329 : 39328});
+    return;
+  }
+  KODI::MESSAGING::HELPERS::ShowOKDialogText(CVariant{728},
+      CVariant{StringUtils::Format(g_localizeStrings.Get(39330), address,
+                                   m_settings->GetString("services.ftpusername"))});
+}
+#endif
 
 void CNetworkServices::Start()
 {

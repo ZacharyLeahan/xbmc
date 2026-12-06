@@ -5,4 +5,5 @@
 namespace kodi::ftp {
 void Start(const std::string& user, const std::string& pass);
 void Stop(bool wait);
+std::string GetListeningAddress();
 }

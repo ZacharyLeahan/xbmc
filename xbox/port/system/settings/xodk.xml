@@ -14,10 +14,14 @@
           <constraints><allowempty>true</allowempty></constraints>
           <control type="edit" format="string"><hidden>true</hidden></control>
         </setting>
-        <setting id="services.ftp" type="boolean" label="24022">
+        <setting id="services.ftp" type="boolean" label="24022" help="39328">
           <level>0</level>
           <default>false</default>
           <control type="toggle" />
+        </setting>
+        <setting id="services.ftpdetails" type="action" label="39327">
+          <level>0</level>
+          <control type="button" format="action" />
         </setting>
       </group>
     </category>
