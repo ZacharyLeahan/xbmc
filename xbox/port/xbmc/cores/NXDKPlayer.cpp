@@ -582,6 +582,14 @@ float CNXDKPlayer::GetRenderAspectRatio() const {
 
 void CNXDKPlayer::FlushRenderer()
 {
+#ifdef XODK
+  if (m_mpeg2 && m_mpeg2->HasTextures())
+  {
+    std::unique_lock<CCriticalSection> lock(CServiceBroker::GetWinSystem()->GetGfxContext());
+    glFinish();
+    m_mpeg2->ReleaseTextures();
+  }
+#endif
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
   if (m_mp4 && m_mp4->HasPlanarTextures())
   {
@@ -616,6 +624,20 @@ void CNXDKPlayer::Render(bool clear, uint32_t alpha, bool gui)
   if (height > rect.Height()) { height = rect.Height(); width = height * ratio; }
   const float x = rect.x1 + (rect.Width() - width) / 2;
   const float y = rect.y1 + (rect.Height() - height) / 2;
+#ifdef XODK
+  if (m_mpeg2)
+  {
+    while (glGetError() != GL_NO_ERROR) {}
+    if (!m_mpeg2->Draw(m_frameDirty, x, y, width, height, alpha))
+    {
+      CLog::Log(LOGERROR, "XODK MPEG-2 video draw failed");
+      m_failed = true;
+    }
+    else if (m_frameDirty) ++m_presentedFrames;
+    m_frameDirty = false;
+    return;
+  }
+#endif
 #if defined(XODK) && defined(KODI_XBOX_FFMPEG)
   if (m_mp4)
   {

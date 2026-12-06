@@ -328,7 +328,17 @@ bool CXboxMP4::Present(CXboxPlaybackHost& p, double seconds)
 #ifdef XODK
 bool CXboxMP4::DrawPlanar(float x, float y, float width, float height, unsigned alpha)
 {
-  const bool ok = m_planar.Draw(m_pending, x, y, width, height, alpha);
+  XboxPlanarPicture picture{};
+  if (m_pending)
+  {
+    std::copy_n(m_pending->data, 3, picture.data);
+    std::copy_n(m_pending->linesize, 3, picture.linesize);
+    picture.width = m_pending->width;
+    picture.height = m_pending->height;
+    picture.fullRange = m_pending->color_range == AVCOL_RANGE_JPEG;
+    picture.bt709 = m_pending->colorspace == AVCOL_SPC_BT709;
+  }
+  const bool ok = m_planar.Draw(m_pending ? &picture : nullptr, x, y, width, height, alpha);
   if (ok && m_pending && m_firstFrameAfterSeek >= 0)
   {
     const auto pts = av_rescale_q(m_pending->best_effort_timestamp,

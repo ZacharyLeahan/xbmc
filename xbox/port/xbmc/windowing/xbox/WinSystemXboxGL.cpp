@@ -196,10 +196,12 @@ void CWinSystemXboxGL::UpdateResolutions()
   CDisplaySettings::GetInstance().ClearCustomResolutions();
 
 #ifdef XODK
+  const bool widescreen = (xodk_video_get_encoder_settings() & XODK_VIDEO_ENCODER_WIDESCREEN) != 0;
   xodk_video_mode xmode{}, desktop{};
   xodk_video_mode_list_position cursor{};
   while (xodk_video_next_mode(&cursor, 32, XODK_VIDEO_DEFAULT_REFRESH_HZ, &xmode))
 #else
+  const bool widescreen = (XVideoGetEncoderSettings() & VIDEO_WIDESCREEN) != 0;
   VIDEO_MODE xmode = {};
   VIDEO_MODE desktop = {};
   void *p = NULL;
@@ -216,9 +218,9 @@ void CWinSystemXboxGL::UpdateResolutions()
     else if (xmode.width == 1280)
       info = GetResolutionInfo(RES_HDTV_720p);
     else if (xmode.width == 720 && xmode.height == 480)
-      info = GetResolutionInfo(RES_HDTV_480p_4x3);
+      info = GetResolutionInfo(widescreen ? RES_HDTV_480p_16x9 : RES_HDTV_480p_4x3);
     else if (xmode.width == 720 && xmode.height == 576)
-      info = GetResolutionInfo(RES_PAL_4x3);
+      info = GetResolutionInfo(widescreen ? RES_PAL_16x9 : RES_PAL_4x3);
     else
       continue;
 
@@ -248,7 +250,15 @@ void CWinSystemXboxGL::UpdateResolutions()
 #else
   const auto refresh = desktop.refresh;
 #endif
-  UpdateDesktopResolution(info, "RES_DESKTOP", desktop.width, desktop.height, refresh, 0);
+  const bool wideOutput = desktop.height >= 720 || widescreen;
+  UpdateDesktopResolution(info, "RES_DESKTOP", desktop.width, desktop.height, refresh,
+                          wideOutput ? D3DPRESENTFLAG_WIDESCREEN : 0);
+  // A 720x480 framebuffer is displayed across a 4:3 or 16:9 television.
+  // Give Kodi the output pixel shape before applying any user calibration.
+  const float displayAspect = wideOutput ? 16.0f / 9.0f : 4.0f / 3.0f;
+  info.fPixelRatio = displayAspect * desktop.height / desktop.width;
+  CLog::Log(LOGDEBUG, "Xbox desktop {}x{} at {} Hz, {} output, pixel aspect {}", desktop.width,
+            desktop.height, refresh, wideOutput ? "16:9" : "4:3", info.fPixelRatio);
 
   CDisplaySettings::GetInstance().ApplyCalibrations();
 }

@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include <GL/gl.h>
-extern "C" {
-#include <libavutil/frame.h>
-}
+#include <cstdint>
+
+struct XboxPlanarPicture
+{
+  const uint8_t* data[3];
+  int linesize[3];
+  int width, height;
+  bool fullRange, bt709;
+};
 
 // Three single-channel textures retain the decoder's 4:2:0 samples. NV2A's
 // register combiners apply the YUV matrix after filtering those textures.
@@ -18,7 +24,7 @@ public:
     for (auto& plane : m_planes) plane = 0;
   }
 
-  bool Draw(const AVFrame* frame, float x, float y, float w, float h, unsigned alpha)
+  bool Draw(const XboxPlanarPicture* frame, float x, float y, float w, float h, unsigned alpha)
   {
     const bool allocate = !Allocated();
     if (allocate && !frame) return false;
@@ -29,8 +35,8 @@ public:
       glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
       glGetIntegerv(GL_UNPACK_ROW_LENGTH, &rowLength);
       glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-      m_full = frame->color_range == AVCOL_RANGE_JPEG;
-      m_hd = frame->colorspace == AVCOL_SPC_BT709;
+      m_full = frame->fullRange;
+      m_hd = frame->bt709;
     }
     for (int i = 0; i < 3; ++i)
     {
