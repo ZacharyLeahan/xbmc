@@ -31,7 +31,12 @@ struct CXboxMpeg2::State
   video::ProgramStream stream;
   std::unique_ptr<video::VideoDecoder> decoder;
   plm_audio_t* audio{};
-  struct Picture { unsigned char* data{}; double pts{}; };
+  struct Picture
+  {
+    unsigned char* data{};
+    double pts{};
+    bool bt709{};
+  };
   std::array<Picture, 4> pictures{};
   unsigned pictureCount{4};
   std::deque<int> ready;
@@ -39,13 +44,13 @@ struct CXboxMpeg2::State
   unsigned width{}, height{}, pitch{};
 #ifdef XODK
   CXboxPlanarVideo planar;
-  XboxPlanarPicture Describe(uint8_t* data) const
+  XboxPlanarPicture Describe(const Picture& picture) const
   {
     const unsigned lumaBytes = width * height;
     const unsigned chromaWidth = (width + 1) / 2;
     const unsigned chromaBytes = chromaWidth * ((height + 1) / 2);
-    return {{data, data + lumaBytes, data + lumaBytes + chromaBytes},
-            {int(width), int(chromaWidth), int(chromaWidth)}, int(width), int(height), false, false};
+    return {{picture.data, picture.data + lumaBytes, picture.data + lumaBytes + chromaBytes},
+            {int(width), int(chromaWidth), int(chromaWidth)}, int(width), int(height), false, picture.bt709};
   }
 #endif
   std::mutex lock;
@@ -193,7 +198,7 @@ bool CXboxMpeg2::Draw(bool upload, float x, float y, float width, float height, 
     return m->planar.Draw(nullptr, x, y, width, height, alpha);
   // GL copies the submitted pixels into its own textures. Release the CPU
   // slot after upload so a 64 MiB console can run with just one staging frame.
-  const auto picture = m->Describe(m->pictures[m->shown].data);
+  const auto picture = m->Describe(m->pictures[m->shown]);
   const bool result = m->planar.Draw(&picture, x, y, width, height, alpha);
   std::lock_guard<std::mutex> lock(m->lock);
   m->shown = -1;
@@ -327,6 +332,8 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
     const int strides[] = {int(frame.luma.pitch),int(frame.blueDifference.pitch),int(frame.redDifference.pitch)};
     auto& picture = m->pictures[freeSlot];
 #ifdef XODK
+    // H.262 matrix_coefficients 1 selects BT.709. Untagged legacy video keeps the SD matrix.
+    picture.bt709 = m->decoder->GetMatrixCoefficients() == 1;
     auto* target = picture.data;
     for (int i = 0; i < 3; ++i)
     {

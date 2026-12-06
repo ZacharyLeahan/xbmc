@@ -228,6 +228,7 @@ bool MPEGVideoDecoder::ReadSequenceHeader(bool first)
         nonIntraMatrix = DEFAULT_NON_INTRA_MATRIX;
     }
     scaledFor = {-1, -1};
+    matrixCoefficients = 2;
     if (!first)
         return true;
     width = headerWidth;
@@ -265,11 +266,15 @@ void MPEGVideoDecoder::ReadSequenceLevelExtension(bool first)
         frameRateDenominator = denominator;
         return;
     }
-    if (identifier == SEQUENCE_DISPLAY_EXTENSION && first) {
+    if (identifier == SEQUENCE_DISPLAY_EXTENSION) {
         // video_format, then the colour description when its flag says it is there.
         reader.Skip(3);
-        if (reader.ReadBit())
-            reader.Skip(24);
+        if (reader.ReadBit()) {
+            reader.Skip(16); // colour_primaries and transfer_characteristics
+            matrixCoefficients = static_cast<uint8_t>(reader.Read(8));
+        }
+        if (!first)
+            return;
         displayWidth = reader.Read(14);
         reader.Skip(1);
         displayHeight = reader.Read(14);
@@ -409,6 +414,7 @@ void MPEGVideoDecoder::FillFrame(const Output &output, Frame *frame)
     frame->luma = planes[0];
     frame->blueDifference = planes[1];
     frame->redDifference = planes[2];
+    displayedMatrixCoefficients = output.matrixCoefficients;
     fieldsGiven += output.fields;
 }
 
@@ -606,6 +612,7 @@ bool MPEGVideoDecoder::DecodePicture(Output *output)
     decoded.storage = storage;
     decoded.stamp = frameStamp;
     decoded.temporalReference = frameTemporalReference;
+    decoded.matrixCoefficients = matrixCoefficients;
     if (mpeg2 && !fieldPicture && repeatFirstField)
         decoded.fields = progressiveSequence ? (topFieldFirst ? 6 : 4) : 3;
     if (frameTarget < 0) {
