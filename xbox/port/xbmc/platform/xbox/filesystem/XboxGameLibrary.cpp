@@ -118,10 +118,10 @@ GameCertificate ReadGameCertificate(const std::string& path)
 
 // Xbox save metadata is a UTF-16LE, line-oriented Name=value file.
 // A slot with unreadable text still has a useful folder name.
-std::optional<std::string> ReadSaveName(const std::string& folder)
+std::optional<std::string> ReadSaveName(const std::string& folder, const char* metadata)
 {
   XFILE::CFile file;
-  if (!file.Open(URIUtils::AddFileToFolder(folder, "SaveMeta.xbx")))
+  if (!file.Open(URIUtils::AddFileToFolder(folder, metadata)))
     return std::nullopt;
   const int64_t length = file.GetLength();
   if (length <= 0 || length > 65536 || (length & 1))
@@ -443,16 +443,26 @@ bool ShowXboxGameInfo(const CFileItem& item)
   return true;
 }
 
-void ShowXboxGameSaves(const CFileItem& item)
+namespace
 {
-  const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), item.GetLabel());
-  const auto game = ReadGameCertificate(item.GetPath());
-  if (!game.titleId)
-  {
-    KODI::MESSAGING::HELPERS::ShowOKDialogText(heading, 39325);
-    return;
-  }
-  const auto folder = StringUtils::Format("E:\\UDATA\\{:08x}\\", game.titleId);
+int SelectSaveItem(CFileItemList& items, const std::string& heading, int selected)
+{
+  auto* list = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+  if (!list)
+    return -1;
+  list->Reset();
+  list->SetHeading(heading);
+  list->SetItems(items);
+  list->SetSelected(selected);
+  list->SetUseDetails(true);
+  list->Open();
+  const int index = list->GetSelectedItem();
+  return list->IsConfirmed() && index >= 0 && index < items.Size() ? index : -1;
+}
+
+void ShowSaveSlots(const std::string& title, const std::string& folder)
+{
+  const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), title);
   CFileItemList slots, saves;
   if (XFILE::CDirectory::GetDirectory(folder, slots, "", XFILE::DIR_FLAG_BYPASS_CACHE))
   {
@@ -460,7 +470,7 @@ void ShowXboxGameSaves(const CFileItem& item)
     {
       if (!slot->m_bIsFolder || slot->IsParentFolder())
         continue;
-      const auto name = ReadSaveName(slot->GetPath());
+      const auto name = ReadSaveName(slot->GetPath(), "SaveMeta.xbx");
       if (!name)
         continue;
       if (!name->empty())
@@ -486,25 +496,77 @@ void ShowXboxGameSaves(const CFileItem& item)
     KODI::MESSAGING::HELPERS::ShowOKDialogText(heading, 39326);
     return;
   }
-  auto* list = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
-  if (!list)
-    return;
   saves.Sort(SortByLabel, SortOrderAscending);
   int selected = 0;
-  for (;;)
+  while ((selected = SelectSaveItem(saves, heading, selected)) >= 0)
   {
-    list->Reset();
-    list->SetHeading(heading);
-    list->SetItems(saves);
-    list->SetSelected(selected);
-    list->SetUseDetails(true);
-    list->Open();
-    selected = list->GetSelectedItem();
-    if (!list->IsConfirmed() || selected < 0 || selected >= saves.Size())
-      break;
     const auto& save = saves[selected];
     KODI::MESSAGING::HELPERS::ShowOKDialogText(save->GetLabel(), save->GetLabel2() + "\n" + save->GetPath());
   }
+}
+
+} // namespace
+
+void ShowXboxGameSaves(const CFileItem& item)
+{
+  const auto game = ReadGameCertificate(item.GetPath());
+  if (!game.titleId)
+  {
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(item.GetLabel(), 39325);
+    return;
+  }
+  ShowSaveSlots(item.GetLabel(), StringUtils::Format("E:\\UDATA\\{:08x}\\", game.titleId));
+}
+
+void BrowseXboxGameSaves()
+{
+  CFileItemList folders, titles;
+  XFILE::CDirectory::GetDirectory("E:\\UDATA\\", folders, "", XFILE::DIR_FLAG_BYPASS_CACHE);
+  for (const auto& title : folders)
+  {
+    if (!title->m_bIsFolder || title->IsParentFolder())
+      continue;
+    const auto id = title->GetLabel();
+    if (id.size() != 8 || id.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
+      continue;
+    const auto name = ReadSaveName(title->GetPath(), "TitleMeta.xbx");
+    if (!name)
+    {
+      // Homebrew can create slots without a title metadata file. Show those
+      // saves by title ID while skipping unrelated application data folders.
+      CFileItemList slots;
+      XFILE::CDirectory::GetDirectory(title->GetPath(), slots, "", XFILE::DIR_FLAG_BYPASS_CACHE);
+      bool hasSave = false;
+      for (const auto& slot : slots)
+        if (slot->m_bIsFolder && !slot->IsParentFolder() &&
+            XFILE::CFile::Exists(URIUtils::AddFileToFolder(slot->GetPath(), "SaveMeta.xbx")))
+        {
+          hasSave = true;
+          break;
+        }
+      if (!hasSave)
+        continue;
+    }
+    if (name && !name->empty())
+    {
+      title->SetLabel(*name);
+      title->SetLabel2(id);
+    }
+    const auto icon = URIUtils::AddFileToFolder(title->GetPath(), "TitleImage.xbx");
+    if (XFILE::CFile::Exists(icon))
+      title->SetArt("thumb", icon);
+    titles.Add(title);
+  }
+  if (titles.IsEmpty())
+  {
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(39323, 39326);
+    return;
+  }
+  titles.Sort(SortByLabel, SortOrderAscending);
+  int selected = 0;
+  const auto heading = g_localizeStrings.Get(39323);
+  while ((selected = SelectSaveItem(titles, heading, selected)) >= 0)
+    ShowSaveSlots(titles[selected]->GetLabel(), titles[selected]->GetPath());
 }
 
 void RememberXboxGameLaunch(const std::string& path)

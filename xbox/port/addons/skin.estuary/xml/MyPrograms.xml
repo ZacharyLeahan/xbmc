@@ -119,6 +119,11 @@
                         <onclick>Container.Update(xboxgames://features/)</onclick>
                         <visible>String.IsEqual(Container.Property(XboxGameFeatures),true)</visible>
                     </control>
+                    <control type="button" id="632">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[39323]</label>
+                        <visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                    </control>
                     <control type="button" id="628">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[593]</label>

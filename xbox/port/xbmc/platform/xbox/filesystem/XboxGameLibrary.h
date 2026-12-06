@@ -24,5 +24,6 @@ enum class XboxGameScanResult { Completed, Canceled, Failed };
 XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress);
 bool ShowXboxGameInfo(const CFileItem& item);
 void ShowXboxGameSaves(const CFileItem& item);
+void BrowseXboxGameSaves();
 std::string GetXboxGameOverview(const std::string& path);
 void RememberXboxGameLaunch(const std::string& path);

@@ -132,6 +132,11 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
 #ifdef _XBOX
+      if (message.GetSenderId() == 632 && URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
+      {
+        BrowseXboxGameSaves();
+        return true;
+      }
       if (message.GetSenderId() == 629 && m_dlgProgress &&
           m_vecItems->GetPath() == "xboxgames://installed/")
       {
