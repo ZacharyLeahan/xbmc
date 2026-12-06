@@ -17,6 +17,9 @@
 #include <limits>
 #ifndef KODI_XODK_PLAYER_PROBE
 #include "XboxAudio.h"
+#ifdef XODK
+#include "utils/MemUtils.h"
+#endif
 #ifndef XODK
 #include <pbkit/pbkit.h>
 #include <pbgl.h>
@@ -192,7 +195,7 @@ int CXboxMP4::Decode(CXboxPlaybackHost& p, bool video, const AVPacket* packet, d
         if (!copy) return AVERROR(ENOMEM);
         m_pictures.push_back(copy);
         ++p.m_decodedFrames;
-        if (m_pictures.size() > 12) {
+        if (m_pictures.size() > m_pictureLimit) {
           av_frame_free(&m_pictures.front());
           m_pictures.pop_front();
         }
@@ -319,6 +322,34 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
   bool emptyBefore = false;
   std::chrono::steady_clock::duration videoTime{}, audioTime{}, presentTime{};
 
+  unsigned prebuffer = p.m_rate / 8;
+  unsigned highWater = p.m_rate / 4;
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+  if (m_audio && p.m_width >= 960)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    // Reserve half the currently available memory for Kodi, the codec and GPU.
+    // Budget for aligned YUV420 planes with an extra row of macroblocks.
+    const unsigned stride = (p.m_width + 127) & ~63u;
+    const unsigned height = (p.m_height + 63) & ~31u;
+    const unsigned frameBytes = stride * height * 3 / 2;
+    if (memory.totalPhys >= 96 * 1024 * 1024)
+    {
+      const auto limit = std::min<uint64_t>(32, memory.availPhys / 2 / frameBytes);
+      if (limit > m_pictureLimit)
+      {
+        m_pictureLimit = static_cast<unsigned>(limit);
+        // The audio device rejects queues over one second. Leave room for a packet.
+        const double seconds = std::min(0.9, (m_pictureLimit - 4) / m_frameRate);
+        highWater = std::max(highWater, static_cast<unsigned>(p.m_rate * seconds));
+        prebuffer = highWater * 9 / 10;
+      }
+    }
+    CLog::Log(LOGDEBUG, "MP4 buffer: {} pictures, {} startup samples, {} high water",
+              m_pictureLimit, prebuffer, highWater);
+  }
+#endif
   auto lastProgress = began;
   double lastMedia = -1;
   if (p.m_start > 0) p.m_seek = static_cast<int64_t>(p.m_start * 1000);
@@ -370,7 +401,7 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
     if (paused && m_audio && running) XboxPauseAudio(p.m_audioDevice, 0);
     paused = false;
     const unsigned queued = m_audio ? XboxQueuedBytes(p.m_audioDevice)/8 : 0;
-    if (!running && (!m_audio || queued >= static_cast<unsigned>(p.m_rate/8) || eof)) {
+    if (!running && (!m_audio || queued >= prebuffer || eof)) {
       if (m_audio) XboxPauseAudio(p.m_audioDevice, 0);
       running = true;
       began = Clock::now();
@@ -410,7 +441,7 @@ bool CXboxMP4::Run(CXboxPlaybackHost& p)
       report = Clock::now();
     }
     if (eof && !queued && m_pictures.empty()) break;
-    if (eof || (m_audio ? queued > static_cast<unsigned>(p.m_rate/4) :
+    if (eof || (m_audio ? queued > highWater :
                          !m_pictures.empty() && running)) { SDL_Delay(1); continue; }
     int rc = av_read_frame(m_format, m_packet);
     if (rc == AVERROR_EOF) {

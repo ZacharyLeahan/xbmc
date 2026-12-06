@@ -54,6 +54,7 @@ private:
   unsigned m_pitch{}, m_width{}, m_height{};
   AVFrame* m_pending{};
   unsigned m_busyHandoffs{}, m_latePictures{};
+  unsigned m_pictureLimit{12};
   double m_frameRate{};
   int64_t m_nextVideoTimestamp{};
   int m_videoIndex{-1}, m_audioIndex{-1};
