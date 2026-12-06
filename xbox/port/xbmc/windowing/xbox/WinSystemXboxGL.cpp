@@ -102,6 +102,10 @@ bool CWinSystemXboxGL::SetFullScreen(bool fullScreen, RESOLUTION_INFO& res, bool
   {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
       return false;
+    // XODK otherwise allocates three color buffers. At 720p the third buffer
+    // costs 3.5 MiB of the memory shared by the GPU, library and movie decoder.
+    if (m_nHeight == 720)
+      SDL_SetHint(SDL_HINT_VIDEO_DOUBLE_BUFFER, "1");
     m_window = SDL_CreateWindow("Kodi", m_nWidth, m_nHeight, SDL_WINDOW_OPENGL);
     if (!m_window)
       return false;
@@ -215,7 +219,7 @@ void CWinSystemXboxGL::UpdateResolutions()
     RESOLUTION_INFO info;
     if (xmode.width == 1920 && xmode.height == 1080)
       info = GetResolutionInfo(RES_HDTV_1080i);
-    else if (xmode.width == 1280)
+    else if (xmode.width == 1280 && xmode.height == 720)
       info = GetResolutionInfo(RES_HDTV_720p);
     else if (xmode.width == 720 && xmode.height == 480)
       info = GetResolutionInfo(widescreen ? RES_HDTV_480p_16x9 : RES_HDTV_480p_4x3);
@@ -225,11 +229,13 @@ void CWinSystemXboxGL::UpdateResolutions()
       continue;
 
     CDisplaySettings::GetInstance().AddResolutionInfo(info);
-#ifdef KODI_XBOX_TEST_720P
-    if (xmode.width == 1280 && xmode.height == 720) desktop = xmode;
-    if (desktop.height == 720) continue;
+#ifdef KODI_XBOX_PREFER_720P
+    if (xmode.width == 1280 && xmode.height == 720)
+      desktop = xmode;
+    if (desktop.height == 720)
+      continue;
 #endif
-    // SD is the hardware-validated default while HD rendering is investigated.
+    // With no preferred HD mode, retain the SD desktop.
     // Prefer 480-line output, then PAL SD, rather than the last enumerated mode.
     if (desktop.width == 0 ||
         (xmode.height <= 576 && desktop.height > 576) ||

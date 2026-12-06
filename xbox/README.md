@@ -106,6 +106,10 @@ The Games wall's left menu also has **Saved games**. It lists titles from
 An existing Omega profile keeps its chosen debug-overlay setting. A fresh profile
 starts with the overlay hidden.
 
+For native widescreen Estuary menus, configure the Xbox build with `-DKODI_XBOX_HD_MENUS=ON`.
+Kodi prefers 1280×720 when the console advertises that mode and otherwise uses its usual SD selection.
+The option defaults to off while the return from movie playback is under test on retail hardware.
+
 For a custom dashboard, pass `'-DKODI_XBOX_DASHBOARD_PATH=E:\Dashboard\default.xbe'`
 to the XODK build script, substituting the installed dashboard path. Exit uses
 the system dashboard on builds that leave this option empty.
