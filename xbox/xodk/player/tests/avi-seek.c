@@ -55,8 +55,17 @@ int main(int argc, char **argv)
     }
     AVFormatContext *dense = open_movie(argv[1], 0);
     AVFormatContext *small = open_movie(argv[1], 1);
-    if (dense->nb_streams != 2 || small->nb_streams != 2 || dense->duration <= AV_TIME_BASE)
+    if (dense->nb_streams != 2 || small->nb_streams != 2) {
+        fprintf(stderr, "Expected two AVI streams\n");
         return 1;
+    }
+    int64_t duration = dense->duration;
+    if (duration <= 0)
+        duration = av_rescale_q(dense->streams[0]->duration, dense->streams[0]->time_base, AV_TIME_BASE_Q);
+    if (duration <= AV_TIME_BASE) {
+        fprintf(stderr, "Expected a clip longer than one second\n");
+        return 1;
+    }
     int entries = avformat_index_get_entries_count(dense->streams[1]);
     int compact = avformat_index_get_entries_count(small->streams[1]);
     if (!compact || compact >= entries / 2) {
@@ -65,10 +74,12 @@ int main(int argc, char **argv)
     }
     const int percentages[] = {0, 79, 23, 51, 91, 5, 79};
     for (unsigned n = 0; n < sizeof(percentages)/sizeof(percentages[0]); ++n) {
-        int64_t target = (dense->duration - AV_TIME_BASE) / 100 * percentages[n];
+        int64_t target = (duration - AV_TIME_BASE) / 100 * percentages[n];
         Sample a[2][PACKETS], b[2][PACKETS];
-        if (!sample(dense, target, a) || !sample(small, target, b))
+        if (!sample(dense, target, a) || !sample(small, target, b)) {
+            fprintf(stderr, "Missing packets at %" PRId64 " us\n", target);
             return 1;
+        }
         for (int i = 0; i < 2; ++i)
             for (int j = 0; j < PACKETS; ++j)
                 if (a[i][j].pos != b[i][j].pos || a[i][j].dts != b[i][j].dts ||
