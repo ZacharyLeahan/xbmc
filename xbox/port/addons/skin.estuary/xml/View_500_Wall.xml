@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<include file="XboxGamePlatform.xml" />
 	<include name="View_500_Wall">
 		<control type="group">
 			<include>OpenClose_Right</include>
@@ -27,6 +28,7 @@
 						<top>120</top>
 						<include>InfoWallMovieLayout</include>
 					</control>
+					<include>XboxGamePlatformTile</include>
 				</itemlayout>
 				<focusedlayout height="445" width="300" condition="Container.Content(games) | Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | [Container.Content(musicvideos) + Skin.HasSetting(show_musicvideoposter)]">
 					<control type="group">
@@ -38,6 +40,7 @@
 							<param name="focused" value="true" />
 						</include>
 					</control>
+					<include>XboxGamePlatformTile</include>
 				</focusedlayout>
 				<itemlayout height="301" width="300" condition="Container.Content(episodes) | Container.Content(videos) | [Container.Content(musicvideos) + !Skin.HasSetting(show_musicvideoposter)]">
 					<control type="group">

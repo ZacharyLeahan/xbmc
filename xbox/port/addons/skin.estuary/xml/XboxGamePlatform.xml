@@ -1,0 +1,100 @@
+<?xml version='1.0' encoding='utf-8'?>
+<includes>
+  <variable name="XboxGamePlatformLogo">
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))">special://skin/extras/platforms/nintendo_nes.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Super Nintendo)">special://skin/extras/platforms/nintendo_snes.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy)">special://skin/extras/platforms/nintendo_gameboy.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Color)">special://skin/extras/platforms/nintendo_gameboy_color.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Advance)">special://skin/extras/platforms/nintendo_gameboy_advance.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo 64)">special://skin/extras/platforms/nintendo_64.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Sega Genesis)">special://skin/extras/platforms/sega_genesis.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Mega Drive)">special://skin/extras/platforms/sega_megadrive.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Master System)">special://skin/extras/platforms/sega_master_system.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Sega 32X)">special://skin/extras/platforms/sega_32x.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Xbox)">special://skin/extras/platforms/xbox_original.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PlayStation)">special://skin/extras/platforms/playstation_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Arcade)">special://skin/extras/platforms/arcade_bold.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Amiga)">special://skin/extras/platforms/commodore_amiga.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Amstrad)">special://skin/extras/platforms/amstrad_cpc.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari 2600)">special://skin/extras/platforms/atari_2600.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari ST)">special://skin/extras/platforms/atari_st.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),ColecoVision)">special://skin/extras/platforms/coleco_vision_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Commodore 64)">special://skin/extras/platforms/commodore_64.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),DOS)">special://skin/extras/platforms/ms-dos.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),MSX)">special://skin/extras/platforms/msx.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),NeoGeo Pocket)">special://skin/extras/platforms/snk_neogeo_pocket.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PC Engine)">special://skin/extras/platforms/nec_pcengine.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PC Engine CD)">special://skin/extras/platforms/nec_pcengine_cdrom_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Spectrum)">special://skin/extras/platforms/sinclair_zxspectrum.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),X68000)">special://skin/extras/platforms/sharp_x68000.png</value>
+    <value condition="String.IsEmpty(ListItem.Property(game.platform)) + String.StartsWith(Container.FolderPath,xboxgames://) + !ListItem.IsFolder">special://skin/extras/platforms/xbox_original.png</value>
+  </variable>
+  <include name="XboxGamePlatformHeader">
+    <control type="group">
+      <visible>!ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+      <centerleft>50%</centerleft>
+      <top>8</top>
+      <width>222</width>
+      <height>74</height>
+      <control type="image">
+        <left>0</left>
+        <top>0</top>
+        <width>222</width>
+        <height>74</height>
+        <texture colordiffuse="F21B2530">colors/white.png</texture>
+      </control>
+      <control type="label">
+        <left>4</left>
+        <top>4</top>
+        <width>214</width>
+        <height>66</height>
+        <font>font27</font>
+        <align>center</align>
+        <aligny>center</aligny>
+        <label>$INFO[ListItem.Property(game.platform)]</label>
+      </control>
+      <control type="image">
+        <left>0</left>
+        <top>0</top>
+        <width>222</width>
+        <height>74</height>
+        <aspectratio>keep</aspectratio>
+        <texture>$VAR[XboxGamePlatformLogo]</texture>
+      </control>
+    </control>
+  </include>
+  <include name="XboxGamePlatformTile">
+    <control type="group">
+      <visible>!ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+      <left>18</left>
+      <top>103</top>
+      <width>126</width>
+      <height>42</height>
+      <control type="image">
+        <left>0</left>
+        <top>0</top>
+        <width>126</width>
+        <height>42</height>
+        <texture colordiffuse="F21B2530">colors/white.png</texture>
+      </control>
+      <control type="label">
+        <left>4</left>
+        <top>4</top>
+        <width>118</width>
+        <height>34</height>
+        <font>font12</font>
+        <align>center</align>
+        <aligny>center</aligny>
+        <label>$INFO[ListItem.Property(game.platform)]</label>
+      </control>
+      <control type="image">
+        <left>0</left>
+        <top>0</top>
+        <width>126</width>
+        <height>42</height>
+        <aspectratio>keep</aspectratio>
+        <texture>$VAR[XboxGamePlatformLogo]</texture>
+      </control>
+    </control>
+  </include>
+</includes>

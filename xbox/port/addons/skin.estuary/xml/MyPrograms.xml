@@ -74,6 +74,7 @@
 					<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
 				</include>
 			</control>
+			<include>XboxGamePlatformHeader</include>
 			<include content="BottomBar">
 				<param name="info_visible" value="true" />
 			</include>

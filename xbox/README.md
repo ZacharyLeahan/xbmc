@@ -135,3 +135,5 @@ selected track and subtitle settings for the library file.
 
 The XODK MPEG-2 player accepts progressive 4:2:0 MPEG-2 video with stereo MP2 audio in an
 MPEG program stream. It sizes its picture queue for the memory available when playback starts.
+
+The Games browser uses [platform logos credited to HVR88](GAME-LOGO-CREDITS.md).
