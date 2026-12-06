@@ -24,6 +24,7 @@
 #ifdef _XBOX
 #include "utils/URIUtils.h"
 #include "platform/xbox/XBOXUtil.h"
+#include "platform/xbox/filesystem/XboxGameLibrary.h"
 #endif
 
 #define CONTROL_BTNVIEWASICONS 2
@@ -96,6 +97,10 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
   CFileItemPtr item = m_vecItems->Get(itemNumber);
   if (item)
   {
+#ifdef _XBOX
+    if (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") && !item->m_bIsFolder)
+      buttons.Add(CONTEXT_BUTTON_INFO, 14116);
+#endif
     if ( m_vecItems->IsVirtualDirectoryRoot() || m_vecItems->GetPath() == "sources://programs/" )
     {
       CGUIDialogContextMenu::GetContextButtons("programs", item, buttons);
@@ -108,6 +113,13 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
 {
   CFileItemPtr item = (itemNumber >= 0 && itemNumber < m_vecItems->Size()) ? m_vecItems->Get(itemNumber) : CFileItemPtr();
 
+#ifdef _XBOX
+  if (button == CONTEXT_BUTTON_INFO && item && URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
+  {
+    OnItemInfo(itemNumber);
+    return true;
+  }
+#endif
   if (CGUIDialogContextMenu::OnContextButton("programs", item, button))
   {
     Update("");
@@ -204,6 +216,13 @@ void CGUIWindowPrograms::OnItemInfo(int iItem)
     return;
 
   CFileItemPtr item = m_vecItems->Get(iItem);
+#ifdef _XBOX
+  if (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") && !item->m_bIsFolder)
+  {
+    ShowXboxGameInfo(*item);
+    return;
+  }
+#endif
   if (!m_vecItems->IsPlugin() && (item->IsPlugin() || item->IsScript()))
   {
     CGUIDialogAddonInfo::ShowForItem(item);

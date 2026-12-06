@@ -42,6 +42,7 @@ constexpr int DATA_STALL_SECONDS = 60;
 constexpr int PASSIVE_WAIT_SECONDS = 20;
 constexpr uint16_t CONTROL_PORT = 21;
 constexpr int MAX_SESSIONS = 3;
+std::mutex lifecycle;
 std::thread listenerThread;
 std::string username, password;
 
@@ -117,11 +118,6 @@ public:
             Command(line);
         }
         ClosePassive();
-    }
-
-    const std::string &Peer() const
-    {
-        return peer;
     }
 
 private:
@@ -767,12 +763,23 @@ void RunServer()
     CloseSocket(listener);
 }
 
+void WaitForStop()
+{
+    if (listenerThread.joinable())
+        listenerThread.join();
+    while (sessionCount.load() != 0)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    password.clear();
+}
+
 }  // namespace
 
 void Start(const std::string& user, const std::string& pass)
 {
-    if (listenerThread.joinable() || user.empty() || pass.empty())
+    std::lock_guard guard(lifecycle);
+    if (user.empty() || pass.empty() || !stopping.load())
         return;
+    WaitForStop();
     username = user;
     password = pass;
     stopping = false;
@@ -781,14 +788,10 @@ void Start(const std::string& user, const std::string& pass)
 
 void Stop(bool wait)
 {
+    std::lock_guard guard(lifecycle);
     stopping.store(true);
-    if (!wait)
-        return;
-    if (listenerThread.joinable())
-        listenerThread.join();
-    while (sessionCount.load() != 0)
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    password.clear();
+    if (wait)
+        WaitForStop();
 }
 
 } // namespace kodi::ftp

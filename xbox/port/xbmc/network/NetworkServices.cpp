@@ -41,7 +41,14 @@ CNetworkServices::~CNetworkServices()
 bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& setting)
 {
 #ifdef KODI_XODK_APPLICATION
-  if (setting && setting->GetId() == "services.ftp" &&
+  if (!setting)
+    return true;
+  const auto& id = setting->GetId();
+  if ((id == "services.ftpusername" || id == "services.ftppassword") &&
+      m_settings->GetBool("services.ftp"))
+    return !std::static_pointer_cast<const CSettingString>(setting)->GetValue().empty();
+
+  if (id == "services.ftp" &&
       std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
     return !m_settings->GetString("services.ftpusername").empty() &&
            !m_settings->GetString("services.ftppassword").empty();

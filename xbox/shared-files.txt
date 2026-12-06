@@ -1516,7 +1516,6 @@ addons/skin.estuary/xml/MyPVRSearch.xml
 addons/skin.estuary/xml/MyPVRTimers.xml
 addons/skin.estuary/xml/MyPics.xml
 addons/skin.estuary/xml/MyPlaylist.xml
-addons/skin.estuary/xml/MyPrograms.xml
 addons/skin.estuary/xml/MyVideoNav.xml
 addons/skin.estuary/xml/MyWeather.xml
 addons/skin.estuary/xml/PlayerControls.xml

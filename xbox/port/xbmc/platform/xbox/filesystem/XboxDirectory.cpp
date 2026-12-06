@@ -10,6 +10,7 @@
 #include "XboxGameLibrary.h"
 
 #include <algorithm>
+#include <set>
 
 #include "FileItem.h"
 #include "filesystem/File.h"
@@ -33,11 +34,20 @@ using namespace XFILE;
 
 bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
 {
-  const bool preview = url.GetHostName() == "preview";
-  if (!preview && url.GetHostName() != "installed")
+  const auto& section = url.GetHostName();
+  const bool preview = section == "preview";
+  const bool grouped = section == "genres" || section == "publishers" || section == "years";
+  if (!preview && section != "installed" && !grouped)
     return false;
 
-  items.SetContent("games");
+  std::string selection = url.GetFileName();
+  StringUtils::TrimRight(selection, "/");
+  selection = CURL::Decode(selection);
+  const bool listGroups = grouped && selection.empty();
+  items.SetContent(listGroups ? "files" : "games");
+  if (!selection.empty())
+    items.SetLabel(selection);
+  std::set<std::string, sortstringbyname> groups;
   std::vector<std::string> roots;
   bool configured = false;
   if (const auto* sources = CMediaSourceSettings::GetInstance().GetSources("programs"))
@@ -54,59 +64,105 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
   if (!configured)
     roots = {"E:\\Games\\", "F:\\Games\\", "G:\\Games\\"};
 
-  CFileItemList folders;
-  CXboxDirectory disk;
-  for (const auto& root : roots)
-  {
-    if (URIUtils::IsDOSPath(root))
-      disk.GetDirectory(CURL(root), folders);
-  }
-  folders.Sort(SortByLabel, SortOrderAscending);
-  const auto library = ReadXboxGameLibrary();
   struct InstalledGame
   {
-    CFileItemPtr folder;
+    std::string name;
+    std::string folder;
     std::string launcher;
     const XboxGameDetails* details;
   };
+  const auto library = ReadXboxGameLibrary();
   std::vector<InstalledGame> candidates;
-  for (const auto& folder : folders.GetList())
+  // Keep short folder records while ordering the home widget. The full Kodi
+  // list item, its art and its properties are needed only for selected covers.
+  for (const auto& root : roots)
   {
-    if (!folder->m_bIsFolder)
+    if (!URIUtils::IsDOSPath(root))
       continue;
-    const auto launcher = URIUtils::AddFileToFolder(folder->GetPath(), "default.xbe");
-    const auto found = library.find(StringUtils::ToLower(launcher));
-    candidates.push_back({folder, launcher, found == library.end() ? nullptr : &found->second});
+    auto base = CXBOXUtil::GetFatXQualifiedPath(root);
+    URIUtils::AddSlashAtEnd(base);
+    WIN32_FIND_DATA entry{};
+    const auto search = FindFirstFileA((base + "*").c_str(), &entry);
+    if (search == INVALID_HANDLE_VALUE)
+      continue;
+    do
+    {
+      const std::string name(entry.cFileName);
+      if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || name == "." || name == "..")
+        continue;
+      const auto folder = URIUtils::AddFileToFolder(base, name);
+      const auto launcher = URIUtils::AddFileToFolder(folder, "default.xbe");
+      const auto found = library.find(StringUtils::ToLower(launcher));
+      candidates.push_back({name, folder, launcher, found == library.end() ? nullptr : &found->second});
+    } while (FindNextFileA(search, &entry));
+    FindClose(search);
   }
   if (preview)
   {
-    std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
-      const std::string_view left = a.details ? std::string_view(a.details->lastPlayed) : std::string_view{};
-      const std::string_view right = b.details ? std::string_view(b.details->lastPlayed) : std::string_view{};
-      return left > right;
+    std::sort(candidates.begin(), candidates.end(), [](const auto& left, const auto& right) {
+      const std::string_view a = left.details ? std::string_view(left.details->lastPlayed) : std::string_view{};
+      const std::string_view b = right.details ? std::string_view(right.details->lastPlayed) : std::string_view{};
+      if (a != b)
+        return a > b;
+      const auto& leftTitle = left.details && !left.details->title.empty() ? left.details->title : left.name;
+      const auto& rightTitle = right.details && !right.details->title.empty() ? right.details->title : right.name;
+      return StringUtils::CompareNoCase(leftTitle, rightTitle) < 0;
     });
   }
   for (const auto& candidate : candidates)
   {
-    const auto& folder = candidate.folder;
     const auto& launcher = candidate.launcher;
+    if (grouped)
+    {
+      if (!candidate.details)
+        continue;
+      const auto& details = *candidate.details;
+      std::vector<std::string> values;
+      if (section == "genres")
+        values = StringUtils::Split(details.genre, ",");
+      else if (section == "publishers")
+        values.emplace_back(details.publisher);
+      else
+        values.emplace_back(details.released.substr(0, 4));
+
+      bool matched = false;
+      for (auto& value : values)
+      {
+        StringUtils::Trim(value);
+        if (value.empty())
+          continue;
+        if (listGroups)
+        {
+          if (groups.find(value) == groups.end() && CFile::Exists(launcher))
+            groups.insert(value);
+        }
+        else if (StringUtils::EqualsNoCase(value, selection))
+          matched = true;
+      }
+      if (!matched)
+        continue;
+    }
     if (!CFile::Exists(launcher))
       continue;
     auto game = std::make_shared<CFileItem>(launcher, false);
-    game->SetLabel(folder->GetLabel());
+    game->SetLabel(candidate.name);
     if (candidate.details)
       ApplyXboxGameDetails(*game, *candidate.details);
     game->SetLabelPreformatted(true);
     game->SetArt("icon", "DefaultProgram.png");
-    auto cover = URIUtils::AddFileToFolder(folder->GetPath(), "_resources", "artwork", "poster_small.jpg");
-    if (!CFile::Exists(cover))
+    auto cover = URIUtils::AddFileToFolder(candidate.folder, "_resources", "artwork", "poster_small.jpg");
+    bool foundCover = CFile::Exists(cover);
+    if (!foundCover && candidate.details && !candidate.details->poster.empty())
     {
-      if (candidate.details && !candidate.details->poster.empty() && CFile::Exists(candidate.details->poster))
-        cover = candidate.details->poster;
-      else
-        cover = URIUtils::AddFileToFolder(folder->GetPath(), "default.tbn");
+      cover = candidate.details->poster;
+      foundCover = CFile::Exists(cover);
     }
-    if (CFile::Exists(cover))
+    if (!foundCover)
+    {
+      cover = URIUtils::AddFileToFolder(candidate.folder, "default.tbn");
+      foundCover = CFile::Exists(cover);
+    }
+    if (foundCover)
     {
       game->SetArt("icon", cover);
       game->SetArt("thumb", cover);
@@ -115,6 +171,14 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
     items.Add(game);
     if (preview && items.Size() >= 25)
       break;
+  }
+  for (const auto& label : groups)
+  {
+    auto item = std::make_shared<CFileItem>("xboxgames://" + section + "/" + CURL::Encode(label) + "/", true);
+    item->SetLabel(label);
+    item->SetLabelPreformatted(true);
+    item->SetArt("icon", "DefaultFolder.png");
+    items.Add(item);
   }
   CLog::Log(LOGDEBUG, "Xbox games: {} launchers in {}", items.Size(), url.Get());
   return true;

@@ -30,7 +30,10 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
 
   const CViewState *viewState = CViewStateSettings::GetInstance().Get("programs");
   SetSortMethod(viewState->m_sortDescription);
-  SetViewAsControl(URIUtils::IsProtocol(items.GetPath(), "xboxgames") ? 500 : viewState->m_viewMode);
+  if (URIUtils::IsProtocol(items.GetPath(), "xboxgames"))
+    SetViewAsControl(items.GetContent() == "games" ? 500 : 50);
+  else
+    SetViewAsControl(viewState->m_viewMode);
   SetSortOrder(viewState->m_sortDescription.sortOrder);
 
   LoadViewState(items.GetPath(), WINDOW_PROGRAMS);

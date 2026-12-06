@@ -2,7 +2,11 @@
 #include "XboxGameLibrary.h"
 
 #include "FileItem.h"
+#include "ServiceBroker.h"
+#include "dialogs/GUIDialogTextViewer.h"
 #include "filesystem/SpecialProtocol.h"
+#include "guilib/GUIComponent.h"
+#include "guilib/GUIWindowManager.h"
 #include "utils/StringUtils.h"
 #include "utils/log.h"
 #include "utils/Variant.h"
@@ -49,13 +53,13 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
   {
     // Redux MyPrograms1: games share the program table with other XBE types.
     auto query = Prepare(db.get(),
-        "SELECT c00,c03,c04,c11,c10,c12,c22,c20,c21,lastPlayed FROM program WHERE c02='game'");
+        "SELECT c00,c03,c11,c12,c22,c20,lastPlayed FROM program WHERE c02='game'");
     while (query && sqlite3_step(query.get()) == SQLITE_ROW)
     {
       auto* row = query.get();
       games.emplace(StringUtils::ToLower(Text(row, 0)),
                     XboxGameDetails{Text(row, 1), Text(row, 2), Text(row, 3), Text(row, 4),
-                                    Text(row, 5), Text(row, 6), Text(row, 7), Text(row, 8), Text(row, 9)});
+                                    Text(row, 5), Text(row, 6)});
     }
   }
   if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
@@ -74,12 +78,49 @@ void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& game)
 {
   if (!game.title.empty())
     item.SetLabel(game.title);
-  item.SetProperty("game.overview", game.overview);
   item.SetProperty("game.publisher", game.publisher);
-  item.SetProperty("game.developer", game.developer);
   item.SetProperty("game.genre", game.genre);
   item.SetProperty("game.year", game.released.substr(0, 4));
   item.SetProperty("game.lastplayed", game.lastPlayed);
+}
+
+bool ShowXboxGameInfo(const CFileItem& item)
+{
+  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogTextViewer>(
+      WINDOW_DIALOG_TEXT_VIEWER);
+  if (!dialog)
+    return false;
+
+  std::vector<std::string> byline;
+  for (const char* key : {"game.year", "game.publisher", "game.genre"})
+  {
+    const auto value = item.GetProperty(key).asString();
+    if (!value.empty())
+      byline.push_back(value);
+  }
+  std::string text = StringUtils::Join(byline, "  |  ");
+  // The overview can run to several paragraphs. Read only the selected game's
+  // text, even when the full library is open on a 64 MiB console.
+  if (auto db = Open("MyPrograms1.db", SQLITE_OPEN_READONLY))
+  {
+    auto query = Prepare(db.get(), "SELECT c04 FROM program WHERE c00=? COLLATE NOCASE AND c02='game'");
+    if (query)
+    {
+      sqlite3_bind_text(query.get(), 1, item.GetPath().c_str(), -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(query.get()) == SQLITE_ROW)
+      {
+        const auto overview = Text(query.get(), 0);
+        if (!text.empty() && !overview.empty())
+          text += "\n\n";
+        text += overview;
+      }
+    }
+  }
+  dialog->SetHeading(item.GetLabel());
+  dialog->SetText(text.empty() ? item.GetPath() : text);
+  dialog->UseMonoFont(false);
+  dialog->Open();
+  return true;
 }
 
 void RememberXboxGameLaunch(const std::string& path)

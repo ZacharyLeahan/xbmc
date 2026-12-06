@@ -8,11 +8,12 @@ class CFileItem;
 
 struct XboxGameDetails
 {
-  std::string title, overview, publisher, developer, genre, released, poster, fanart, lastPlayed;
+  std::string title, publisher, genre, released, poster, lastPlayed;
 };
 
 // Reads a profile-local Redux catalog, if present, and overlays this profile's launch history.
 // Keys are lowercase DOS paths so differently cased mount and folder names match.
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary();
 void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& details);
+bool ShowXboxGameInfo(const CFileItem& item);
 void RememberXboxGameLaunch(const std::string& path);

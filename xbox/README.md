@@ -56,3 +56,20 @@ FFmpeg recipe restores the 32-bit MMX inverse transform from FFmpeg n4.4 for
 The independent event-runtime smoke test can still be built with:
 
     make -f xbox/xodk/Makefile XODK_SDK=/path/to/xodk
+
+
+### FTP and Games
+
+The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,
+set the username and password, then enable the service. Fresh profiles start with FTP disabled.
+Use the Xbox's LAN address and those credentials in an FTP client. The root lists mounted hard disk
+partitions by letter. Both active and passive clients can transfer and resume files. Plain FTP
+sends credentials and file contents in clear text, so use it on a trusted LAN.
+
+Games uses the local folders in the Programs source named **Games**, or the Games folders
+on E, F and G when that source is absent. A game folder must contain a `default.xbe`.
+For Redux titles, publisher, release year and existing play history, copy the Redux profile's
+`Database/MyPrograms1.db` into the Omega profile's `userdata/Database` directory while
+the dashboards are idle. Omega reads this catalog and records new launches in its own
+`XboxGameHistory.db`. Covers are loaded from installed game folders. Select a game and
+open Information to read its overview. The home panel orders recently played titles first.
