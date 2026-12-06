@@ -1298,6 +1298,8 @@ void CGUIWindowFileManager::OnInitWindow()
 
 void CGUIWindowFileManager::SetInitialPath(const std::string &path)
 {
+  if (m_Directory[1]->GetPath() == "?")
+    m_Directory[1]->SetPath("");
   // check for a passed destination path
   std::string strDestination = path;
   SetFileManagerSources(m_rootDir);
@@ -1329,6 +1331,14 @@ void CGUIWindowFileManager::SetInitialPath(const std::string &path)
       VECSOURCES shares;
       m_rootDir.GetSources(shares);
       int iIndex = CUtil::GetMatchingSource(strDestination, shares, bIsSourceName);
+#ifdef _XBOX
+      if (iIndex >= 0 && iIndex < static_cast<int>(shares.size()))
+      {
+        // A shortcut into a save folder must honor the same source lock as selecting it at the root.
+        if (!g_passwordManager.IsItemUnlocked(&shares[iIndex], "files"))
+          return;
+      }
+#endif
       if (iIndex > -1
 #if defined(TARGET_DARWIN_EMBEDDED)
           || URIUtils::PathHasParent(strDestination, "special://envhome/Documents/Inbox/")
@@ -1358,7 +1368,6 @@ void CGUIWindowFileManager::SetInitialPath(const std::string &path)
     }
   }
 
-  if (m_Directory[1]->GetPath() == "?") m_Directory[1]->SetPath("");
 }
 
 const CFileItem& CGUIWindowFileManager::CurrentDirectory(int indx) const

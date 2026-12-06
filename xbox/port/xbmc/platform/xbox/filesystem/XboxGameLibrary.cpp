@@ -6,6 +6,7 @@
 #include "ServiceBroker.h"
 #include "dialogs/GUIDialogProgress.h"
 #include "dialogs/GUIDialogSelect.h"
+#include "dialogs/GUIDialogYesNo.h"
 #include "dialogs/GUIDialogTextViewer.h"
 #include "filesystem/Directory.h"
 #include "filesystem/File.h"
@@ -460,7 +461,7 @@ int SelectSaveItem(CFileItemList& items, const std::string& heading, int selecte
   return list->IsConfirmed() && index >= 0 && index < items.Size() ? index : -1;
 }
 
-void ShowSaveSlots(const std::string& title, const std::string& folder)
+bool ShowSaveSlots(const std::string& title, const std::string& folder)
 {
   const auto heading = StringUtils::Format(g_localizeStrings.Get(39324), title);
   CFileItemList slots, saves;
@@ -494,15 +495,22 @@ void ShowSaveSlots(const std::string& title, const std::string& folder)
   if (saves.IsEmpty())
   {
     KODI::MESSAGING::HELPERS::ShowOKDialogText(heading, 39326);
-    return;
+    return false;
   }
   saves.Sort(SortByLabel, SortOrderAscending);
   int selected = 0;
   while ((selected = SelectSaveItem(saves, heading, selected)) >= 0)
   {
     const auto& save = saves[selected];
-    KODI::MESSAGING::HELPERS::ShowOKDialogText(save->GetLabel(), save->GetLabel2() + "\n" + save->GetPath());
+    bool canceled = false;
+    if (CGUIDialogYesNo::ShowAndGetInput(save->GetLabel(), save->GetLabel2(), save->GetPath(), "",
+                                        canceled, 186, 10003, CGUIDialogYesNo::NO_TIMEOUT))
+    {
+      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_FILES, save->GetPath());
+      return true;
+    }
   }
+  return false;
 }
 
 } // namespace
@@ -566,7 +574,8 @@ void BrowseXboxGameSaves()
   int selected = 0;
   const auto heading = g_localizeStrings.Get(39323);
   while ((selected = SelectSaveItem(titles, heading, selected)) >= 0)
-    ShowSaveSlots(titles[selected]->GetLabel(), titles[selected]->GetPath());
+    if (ShowSaveSlots(titles[selected]->GetLabel(), titles[selected]->GetPath()))
+      return;
 }
 
 void RememberXboxGameLaunch(const std::string& path)
