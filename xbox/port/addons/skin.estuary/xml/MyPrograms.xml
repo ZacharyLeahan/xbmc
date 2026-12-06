@@ -17,17 +17,23 @@
 				<include content="ListContainer">
 					<param name="list_id" value="560" />
 					<param name="left" value="650" />
-					<param name="right" value="40" />
+					<param name="right" value="600" />
 					<param name="viewtype_label" value="$LOCALIZE[544]" />
 				</include>
 				<control type="scrollbar" id="560600">
-					<right>12</right>
+					<right>578</right>
 					<top>list_top_offset</top>
 					<bottom>list_bottom_offset</bottom>
 					<width>12</width>
 					<onleft>560</onleft>
 					<onright>560</onright>
 					<orientation>vertical</orientation>
+				</control>
+				<control type="image">
+					<right>18</right><width>540</width>
+					<centertop>50%</centertop><height>780</height>
+					<aspectratio>keep</aspectratio>
+					<texture background="true">$INFO[ListItem.Art(boxfront)]</texture>
 				</control>
 				<control type="group">
 					<left>38</left>
@@ -84,6 +90,11 @@
 						<label>$LOCALIZE[31020]</label>
 						<visible>Control.IsVisible(621)</visible>
 					</control>
+                    <control type="button" id="634">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[39331]</label>
+                        <visible>Control.IsVisible(500) + Container.Content(games) + String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                    </control>
                     <control type="button" id="629">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[653]</label>

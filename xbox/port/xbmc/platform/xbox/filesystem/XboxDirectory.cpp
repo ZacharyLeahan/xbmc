@@ -22,6 +22,7 @@
 #include "settings/MediaSourceSettings.h"
 #include "URL.h"
 #include "utils/CharsetConverter.h"
+#include "utils/MemUtils.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/log.h"
@@ -256,6 +257,9 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
       return StringUtils::CompareNoCase(leftTitle, rightTitle) < 0;
     });
   }
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  const bool preferFullCover = memory.totalPhys > 64 * 1024 * 1024;
   for (const auto& candidate : candidates)
   {
     const auto& launcher = candidate.launcher;
@@ -309,7 +313,7 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
     game->SetLabelPreformatted(true);
     game->SetArt("icon", "DefaultProgram.png");
     const auto art = files.resources ? ReadGameArtwork(candidate.folder) : GameArtwork{};
-    auto cover = art.smallPoster;
+    auto cover = preferFullCover && !art.poster.empty() ? art.poster : art.smallPoster;
     if (cover.empty() && candidate.details && !candidate.details->poster.empty() &&
         CFile::Exists(candidate.details->poster))
       cover = candidate.details->poster;
@@ -329,7 +333,10 @@ bool CXboxGamesDirectory::GetDirectory(const CURL& url, CFileItemList& items)
       // Estuary's icon layout keeps square title art and the game's name
       // together. Its poster layout is designed for full box covers.
       if (hasPoster)
+      {
         game->SetArt("poster", cover);
+        game->SetArt("boxfront", art.poster.empty() ? cover : art.poster);
+      }
     }
     items.Add(game);
     if (preview && items.Size() >= 25)

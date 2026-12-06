@@ -47,12 +47,15 @@ bool CImageLoader::DoWork()
   // Xbox installations can supply a ready-to-display thumbnail alongside
   // their original poster. Loading it locally avoids re-encoding an entire
   // visible wall and writing duplicate thumbnails and database rows.
-  const bool smallGamePoster = URIUtils::IsDOSPath(texturePath) &&
+  const bool gameArtwork = URIUtils::IsDOSPath(texturePath) &&
       StringUtils::EndsWithNoCase(URIUtils::GetDirectory(texturePath), "\\_resources\\artwork\\") &&
-      StringUtils::StartsWithNoCase(URIUtils::GetFileName(texturePath), "poster_small.") &&
       URIUtils::HasExtension(texturePath, ".jpg|.jpeg|.png");
+  auto stem = URIUtils::GetFileName(texturePath);
+  URIUtils::RemoveExtension(stem);
+  const bool smallGamePoster = gameArtwork && StringUtils::EqualsNoCase(stem, "poster_small");
+  const bool fullGamePoster = gameArtwork && StringUtils::EqualsNoCase(stem, "poster");
   const bool nativeIcon = URIUtils::IsDOSPath(texturePath) && URIUtils::HasExtension(texturePath, ".xbe|.xbx");
-  if (m_use_cache && !smallGamePoster && !nativeIcon)
+  if (m_use_cache && !smallGamePoster && !fullGamePoster && !nativeIcon)
     loadPath = CServiceBroker::GetTextureCache()->CheckCachedImage(texturePath, needsChecking);
   else
     loadPath = texturePath;
@@ -63,7 +66,12 @@ bool CImageLoader::DoWork()
     auto start = std::chrono::steady_clock::now();
     unsigned int width = CServiceBroker::GetWinSystem()->GetGfxContext().GetWidth();
     unsigned int height = CServiceBroker::GetWinSystem()->GetGfxContext().GetHeight();
-    if (smallGamePoster)
+    if (fullGamePoster)
+    {
+      width = 256;
+      height = 384;
+    }
+    else if (smallGamePoster)
     {
       KODI::MEMORY::MemoryStatus memory{};
       KODI::MEMORY::GetMemoryStatus(&memory);
