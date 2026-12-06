@@ -51,7 +51,7 @@ std::string CNetworkInterfaceXbox::GetCurrentNetmask() const
 
 std::string CNetworkInterfaceXbox::GetMacAddress() const
 {
-  char rawMac[6];
+  char rawMac[6]{};
   GetMacAddressRaw(rawMac);
   return StringUtils::Format("{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}", (uint8_t)rawMac[0],
                               (uint8_t)rawMac[1], (uint8_t)rawMac[2],

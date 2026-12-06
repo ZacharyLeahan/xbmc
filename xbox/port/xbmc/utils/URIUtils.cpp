@@ -644,7 +644,10 @@ bool URIUtils::IsOnDVD(const std::string& strFile)
   if (IsProtocol(strFile, "cdda"))
     return true;
 
-#if defined(TARGET_WINDOWS_STORE)
+#if defined(_XBOX)
+  if (strFile.size() >= 2 && (strFile[0] == 'D' || strFile[0] == 'd') && strFile[1] == ':')
+    return true;
+#elif defined(TARGET_WINDOWS_STORE)
   CLog::Log(LOGDEBUG, "{} is not implemented", __FUNCTION__);
 #elif defined(TARGET_WINDOWS_DESKTOP)
   using KODI::PLATFORM::WINDOWS::ToW;
@@ -739,6 +742,10 @@ bool URIUtils::IsMultiPath(const std::string& strPath)
 
 bool URIUtils::IsHD(const std::string& strFileName)
 {
+#ifdef _XBOX
+  if (IsOnDVD(strFileName))
+    return false;
+#endif
   CURL url(strFileName);
 
   if (IsStack(strFileName))

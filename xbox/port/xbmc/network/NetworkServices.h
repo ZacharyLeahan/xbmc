@@ -10,6 +10,11 @@
 
 #include "settings/lib/ISettingCallback.h"
 
+#ifdef KODI_XODK_APPLICATION
+#include <mutex>
+#include <thread>
+#endif
+
 class CSettings;
 
 class CNetworkServices : public ISettingCallback
@@ -39,6 +44,11 @@ private:
   CNetworkServices const& operator=(CNetworkServices const&);
 
   bool ValidatePort(int port);
+
+#ifdef KODI_XODK_APPLICATION
+  std::mutex m_startStopMutex;
+  std::thread m_networkStartup;
+#endif
 
   // Construction parameters
   std::shared_ptr<CSettings> m_settings;

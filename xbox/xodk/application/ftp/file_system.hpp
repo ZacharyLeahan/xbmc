@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // SPDX-FileCopyrightText: 2026 XODK contributors
 
-// The console's drives as an FTP client sees them: "/" lists the hard disk's drives that are mapped (C, E, F, G, X, Y,
-// Z), "/F/games/demo" is F:\games\demo. Paths are resolved against the session's folder, with "." and "..", either
+// The console's drives as an FTP client sees them: "/" lists accessible volumes and the title's Q: folder.
+// "/F/games/demo" is F:\games\demo. Paths are resolved against the session's folder, with "." and "..", either
 // slash, and no drive paths or kernel paths from clients. Files and folders are read, written, listed and deleted
 // with the C library's calls and xodk::console::storage by drive path.
 
@@ -21,8 +21,14 @@ namespace kodi::ftp::file_system {
 // An FTP path as its parts, {"F", "games", "demo"}; the first part is the drive letter, in upper case. Empty: the root.
 using PathParts = std::vector<std::string>;
 
+// The volume roots and optical disc are browsable but cannot be modified.
+[[nodiscard]] inline bool IsWritablePath(const PathParts& parts)
+{
+    return parts.size() >= 2 && parts.front() != "D";
+}
+
 // The drives the root can list, in the order it lists them.
-inline constexpr const char *DRIVE_LETTERS = "CEFGXYZ";
+inline constexpr const char *DRIVE_LETTERS = "CDEFGQRSVWABPHIXYZ";
 
 // The folder argument names, from folder (the session's), into resolved. False when a name holds a character a file
 // name cannot have, or the path does not start with a drive the root lists.

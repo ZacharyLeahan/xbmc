@@ -6,6 +6,8 @@
 
 #include "file_system.hpp"
 
+#include "platform/xbox/storage/XboxStorageProvider.h"
+
 #include <cerrno>
 #include <cstdio>
 #include <sys/stat.h>
@@ -21,9 +23,14 @@ constexpr time_t NO_TIME_SHOWN = 1388534400;
 
 bool IsDriveListed(char letter)
 {
+    if (letter == 'D')
+        return CXboxStorageProvider::HasReadableDisc();
     for (const char *drive = DRIVE_LETTERS; *drive != '\0'; drive++) {
-        if (*drive == letter)
-            return xodk::console::storage::IsDriveMounted(letter);
+        if (*drive == letter && xodk::console::storage::IsDriveMounted(letter)) {
+            char root[] = {letter, ':', '\\', '\0'};
+            struct stat status{};
+            return stat(root, &status) == 0 && S_ISDIR(status.st_mode);
+        }
     }
     return false;
 }
@@ -128,7 +135,7 @@ std::error_code ListFolder(const PathParts &parts, std::vector<FolderEntry> *ent
     entries->clear();
     if (parts.empty()) {
         for (const char *drive = DRIVE_LETTERS; *drive != '\0'; drive++) {
-            if (xodk::console::storage::IsDriveMounted(*drive))
+            if (IsDriveListed(*drive))
                 entries->push_back(FolderEntry{std::string(1, *drive), true, 0, 0});
         }
         return {};
@@ -146,7 +153,7 @@ std::error_code ListFolder(const PathParts &parts, std::vector<FolderEntry> *ent
 
 std::error_code DeleteEntry(const PathParts &parts, bool directory)
 {
-    if (parts.size() < 2)
+    if (!IsWritablePath(parts))
         return std::make_error_code(std::errc::permission_denied);
     std::string path = FormatDrivePath(parts);
     struct stat status{};
@@ -161,7 +168,7 @@ std::error_code DeleteEntry(const PathParts &parts, bool directory)
 
 std::error_code MakeFolder(const PathParts &parts)
 {
-    if (parts.size() < 2)
+    if (!IsWritablePath(parts))
         return std::make_error_code(std::errc::permission_denied);
     if (mkdir(FormatDrivePath(parts).c_str(), 0777) != 0)
         return LastError();
@@ -170,7 +177,7 @@ std::error_code MakeFolder(const PathParts &parts)
 
 std::error_code MoveEntry(const PathParts &from, const PathParts &to)
 {
-    if (from.size() < 2 || to.size() < 2)
+    if (!IsWritablePath(from) || !IsWritablePath(to))
         return std::make_error_code(std::errc::permission_denied);
     std::string source = FormatDrivePath(from);
     std::string target = FormatDrivePath(to);

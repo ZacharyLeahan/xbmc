@@ -3,6 +3,7 @@
 #include "application/AppParamParser.h"
 #include "platform/xbmc.h"
 #include "XboxDashboard.h"
+#include "platform/xbox/XodkTitle.h"
 
 #include <cstdio>
 
@@ -16,6 +17,11 @@ int main()
   const auto titleDirectory = storage::GetDriveTarget('D');
   if (titleDirectory.empty() || !storage::MountDrive('Q', titleDirectory.c_str()))
     return 1;
+  // XODK starts D: in the running title's directory. Kodi addresses its
+  // assets through Q: and uses D: for optical media, including when launched
+  // from the hard disk.
+  if (storage::UnmountDrive('D'))
+    (void)storage::MountDrive('D', "\\Device\\CdRom0");
   (void)storage::MountHardDiskDrives();
 
   const char* const args[] = {"Kodi", "--fullscreen", "--standalone"};
@@ -42,7 +48,7 @@ int main()
   if (KODI_XBOX_DASHBOARD_PATH[0])
   {
     checkpoint(KODI_XBOX_DASHBOARD_PATH);
-    (void)xodk::title::LaunchTitle(KODI_XBOX_DASHBOARD_PATH, nullptr);
+    (void)KODI::Xbox::LaunchTitle(KODI_XBOX_DASHBOARD_PATH);
     checkpoint("Configured dashboard launch failed");
   }
   checkpoint("Launching system dashboard");

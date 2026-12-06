@@ -39,6 +39,7 @@ public:
 
   virtual bool PumpDriveChangeEvents(IStorageEventsCallback *callback);
 
+  static bool HasReadableDisc();
   static void SetEvent() { xbevent = true; }
   static bool xbevent;
 };

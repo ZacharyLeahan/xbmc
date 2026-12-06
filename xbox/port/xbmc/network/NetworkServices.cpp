@@ -20,6 +20,8 @@
 
 #ifdef KODI_XODK_APPLICATION
 #include "ftp_server.hpp"
+#include "utils/log.h"
+#include <xodk/network/network.h>
 #endif
 
 CNetworkServices::CNetworkServices()
@@ -59,8 +61,11 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
 void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& setting)
 {
 #ifdef KODI_XODK_APPLICATION
-  Stop(true);
-  Start();
+  std::lock_guard lock(m_startStopMutex);
+  kodi::ftp::Stop(true);
+  if (m_settings->GetBool("services.ftp") && m_networkStartup.joinable())
+    kodi::ftp::Start(m_settings->GetString("services.ftpusername"),
+                     m_settings->GetString("services.ftppassword"));
 #endif
 }
 
@@ -74,6 +79,15 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 void CNetworkServices::Start()
 {
 #ifdef KODI_XODK_APPLICATION
+  std::lock_guard lock(m_startStopMutex);
+  // With DHCP the SDK can wait for a lease. Keep the UI available while
+  // bringing up the link even on profiles with all incoming services off.
+  if (!m_networkStartup.joinable())
+    m_networkStartup = std::thread([] {
+      const auto result = xodk_network_initialize(nullptr);
+      if (result != XODK_NETWORK_INITIALIZE_SUCCESS)
+        CLog::Log(LOGWARNING, "Xbox network startup: {}", xodk_network_describe_initialize_result(result));
+    });
   if (m_settings->GetBool("services.ftp"))
     kodi::ftp::Start(m_settings->GetString("services.ftpusername"),
                      m_settings->GetString("services.ftppassword"));
@@ -83,7 +97,10 @@ void CNetworkServices::Start()
 void CNetworkServices::Stop(bool bWait)
 {
 #ifdef KODI_XODK_APPLICATION
+  std::lock_guard lock(m_startStopMutex);
   kodi::ftp::Stop(bWait);
+  if (bWait && m_networkStartup.joinable())
+    m_networkStartup.join();
 #endif
 }
 

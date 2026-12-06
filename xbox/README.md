@@ -62,8 +62,7 @@ The independent event-runtime smoke test can still be built with:
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,
 set the username and password, then enable the service. Fresh profiles start with FTP disabled.
-Use the Xbox's LAN address and those credentials in an FTP client. The root lists mounted hard disk
-partitions by letter. Both active and passive clients can transfer and resume files. Plain FTP
+Find the Xbox's LAN address under **System information → Network**, then enter it and those credentials in an FTP client. The root lists accessible partitions by letter, the running application under `/Q`, and a readable optical disc under `/D`. Both active and passive clients can transfer and resume files. Plain FTP
 sends credentials and file contents in clear text, so use it on a trusted LAN.
 
 Games uses the local folders in the Programs source named **Games**, or the Games folders
@@ -78,7 +77,17 @@ From the Games wall, open the left menu to browse by genre, publisher, or year.
 **Update library** scans each installed game's `default.nfo`, `program.nfo`, or
 `_resources/default.xml` and saves local metadata in `XboxGameMetadata.db`.
 After scanning, these filters also work on a fresh Omega profile with local game metadata.
+For installations without a title in their metadata, the scan reads the embedded XBE title.
+Information shows the cover, year, publisher, genres and overview when those are available.
 
 For a custom dashboard, pass `'-DKODI_XBOX_DASHBOARD_PATH=E:\Dashboard\default.xbe'`
 to the XODK build script, substituting the installed dashboard path. Exit uses
 the system dashboard on builds that leave this option empty.
+
+File Manager shows the mounted hard disk drives on a profile with no file sources.
+Configured file sources keep their names and locks. A readable Xbox data disc appears as
+**DVD drive**. The application files remain accessible under **Home folder**.
+Select `default.xbe` in the root of a game disc to boot it. File Manager can
+also launch executables on a hard disk or copy files from a readable disc.
+The Emulators shortcut honors a configured Programs source named **Emulators**.
+Without that source it looks for Emulators folders on E, F and G.

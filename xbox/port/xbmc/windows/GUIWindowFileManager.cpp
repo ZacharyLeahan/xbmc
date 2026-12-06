@@ -42,6 +42,9 @@
 #include "network/Network.h"
 #include "pictures/SlideShowDelegator.h"
 #include "platform/Filesystem.h"
+#ifdef _XBOX
+#include "platform/xbox/XBOXUtil.h"
+#endif
 #include "playlists/PlayList.h"
 #include "playlists/PlayListFactory.h"
 #include "settings/MediaSourceSettings.h"
@@ -85,6 +88,23 @@ using namespace KODI::MESSAGING;
 
 namespace
 {
+void SetFileManagerSources(XFILE::CVirtualDirectory& directory)
+{
+  const auto* configured = CMediaSourceSettings::GetInstance().GetSources("files");
+#ifdef _XBOX
+  if (configured->empty())
+  {
+    // Match the original dashboard's drive bookmarks on a fresh profile.
+    // An explicitly configured source list retains its names and locks.
+    VECSOURCES drives;
+    CServiceBroker::GetMediaManager().GetLocalDrives(drives);
+    directory.SetSources(drives);
+    return;
+  }
+#endif
+  directory.SetSources(*configured);
+}
+
 class CGetDirectoryItems : public IRunnable
 {
 public:
@@ -582,7 +602,7 @@ void CGUIWindowFileManager::OnClick(int iList, int iItem)
   {
     if (CGUIDialogMediaSource::ShowAndAddMediaSource("files"))
     {
-      m_rootDir.SetSources(*CMediaSourceSettings::GetInstance().GetSources("files"));
+      SetFileManagerSources(m_rootDir);
       Update(0,m_Directory[0]->GetPath());
       Update(1,m_Directory[1]->GetPath());
     }
@@ -662,6 +682,13 @@ void CGUIWindowFileManager::OnStart(CFileItem *pItem, const std::string &player)
     CServiceBroker::GetPlaylistPlayer().Play(std::make_shared<CFileItem>(*pItem), player);
     return;
   }
+#ifdef _XBOX
+  if (URIUtils::IsDOSPath(pItem->GetPath()) && URIUtils::HasExtension(pItem->GetPath(), ".xbe"))
+  {
+    CXBOXUtil::LaunchExecutable(pItem->GetPath());
+    return;
+  }
+#endif
   if (pItem->IsGame())
   {
     g_application.PlayFile(*pItem, player);
@@ -1029,7 +1056,7 @@ void CGUIWindowFileManager::OnPopupMenu(int list, int item, bool bContextDriven 
     // and do the popup menu
     if (CGUIDialogContextMenu::SourcesMenu("files", pItem, posX, posY))
     {
-      m_rootDir.SetSources(*CMediaSourceSettings::GetInstance().GetSources("files"));
+      SetFileManagerSources(m_rootDir);
       if (m_Directory[1 - list]->IsVirtualDirectoryRoot())
         Refresh();
       else
@@ -1193,7 +1220,7 @@ int64_t CGUIWindowFileManager::CalculateFolderSize(const std::string &strDirecto
   int64_t totalSize = 0;
   CFileItemList items;
   CVirtualDirectory rootDir;
-  rootDir.SetSources(*CMediaSourceSettings::GetInstance().GetSources("files"));
+  SetFileManagerSources(rootDir);
   rootDir.GetDirectory(pathToUrl, items, false, false);
   for (int i=0; i < items.Size(); i++)
   {
@@ -1273,7 +1300,7 @@ void CGUIWindowFileManager::SetInitialPath(const std::string &path)
 {
   // check for a passed destination path
   std::string strDestination = path;
-  m_rootDir.SetSources(*CMediaSourceSettings::GetInstance().GetSources("files"));
+  SetFileManagerSources(m_rootDir);
   if (!strDestination.empty())
   {
     CLog::Log(LOGINFO, "Attempting to quickpath to: {}", strDestination);

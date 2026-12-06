@@ -17,6 +17,7 @@ struct XboxGameDetails
 // Keys are lowercase DOS paths so differently cased mount and folder names match.
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary();
 void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& details);
-bool ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress);
+enum class XboxGameScanResult { Completed, Canceled, Failed };
+XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress);
 bool ShowXboxGameInfo(const CFileItem& item);
 void RememberXboxGameLaunch(const std::string& path);

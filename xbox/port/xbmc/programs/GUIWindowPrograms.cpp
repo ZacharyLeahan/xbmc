@@ -22,7 +22,11 @@
 #include "settings/MediaSourceSettings.h"
 #include "utils/StringUtils.h"
 #ifdef _XBOX
+#include "filesystem/Directory.h"
+#include "filesystem/MultiPathDirectory.h"
+#include "messaging/helpers/DialogOKHelper.h"
 #include "utils/URIUtils.h"
+#include "utils/log.h"
 #include "platform/xbox/XBOXUtil.h"
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
 #endif
@@ -72,8 +76,17 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
       if (message.GetSenderId() == 629 && m_dlgProgress &&
           m_vecItems->GetPath() == "xboxgames://installed/")
       {
-        if (ScanXboxGameMetadata(*m_vecItems, *m_dlgProgress))
+        const auto scan = ScanXboxGameMetadata(*m_unfilteredItems, *m_dlgProgress);
+        if (scan == XboxGameScanResult::Completed)
+        {
+          m_vecItems->RemoveDiscCache(GetID());
           Update("xboxgames://installed/");
+        }
+        else if (scan == XboxGameScanResult::Failed)
+        {
+          CLog::Log(LOGERROR, "Xbox Games could not update the profile metadata database");
+          KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not update the game library.");
+        }
         return true;
       }
 #endif
@@ -214,7 +227,19 @@ std::string CGUIWindowPrograms::GetStartFolder(const std::string &dir)
   }
 #ifdef _XBOX
   if (lower == "emulators")
-    return "E:\\Emulators\\";
+  {
+    std::vector<std::string> paths;
+    for (const auto* path : {"E:\\Emulators\\", "F:\\Emulators\\", "G:\\Emulators\\"})
+    {
+      if (XFILE::CDirectory::Exists(path))
+        paths.emplace_back(path);
+    }
+    if (paths.size() == 1)
+      return paths.front();
+    if (!paths.empty())
+      return XFILE::CMultiPathDirectory::ConstructMultiPath(paths);
+    return "sources://programs/";
+  }
 #endif
   return CGUIMediaWindow::GetStartFolder(dir);
 }

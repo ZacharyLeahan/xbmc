@@ -1484,7 +1484,6 @@ addons/skin.estuary/xml/DialogSelect.xml
 addons/skin.estuary/xml/DialogSettings.xml
 addons/skin.estuary/xml/DialogSlider.xml
 addons/skin.estuary/xml/DialogSubtitles.xml
-addons/skin.estuary/xml/DialogTextViewer.xml
 addons/skin.estuary/xml/DialogVideoInfo.xml
 addons/skin.estuary/xml/DialogVideoManager.xml
 addons/skin.estuary/xml/DialogVolumeBar.xml

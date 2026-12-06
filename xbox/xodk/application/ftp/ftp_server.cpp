@@ -411,8 +411,8 @@ private:
         PathParts parts;
         if (!Resolve(argument, &parts))
             return;
-        if (parts.size() < 2) {
-            Reply(553, "Not in a folder of a drive");
+        if (!file_system::IsWritablePath(parts)) {
+            Reply(553, "Path is read-only");
             return;
         }
         const int64_t offset = restartOffset;
