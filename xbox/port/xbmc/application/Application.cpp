@@ -49,6 +49,8 @@
 #include "utils/LangCodeExpander.h"
 #include "utils/Variant.h"
 #include "video/Bookmark.h"
+#include "video/VideoDatabase.h"
+#include "video/VideoInfoTag.h"
 #include "video/VideoLibraryQueue.h"
 #include "video/VideoUtils.h"
 
@@ -1323,6 +1325,14 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   options.fullscreen = true;
   if (item.GetStartOffset() == STARTOFFSET_RESUME)
   {
+    // Library list rows cache resume times in whole seconds. Read the original
+    // bookmark when opening the selected title so the first frame is accurate.
+    if (item.HasVideoInfoTag() && item.GetVideoInfoTag()->m_iFileId >= 0)
+    {
+      CVideoDatabase database;
+      if (database.Open())
+        database.GetResumePoint(*item.GetVideoInfoTag());
+    }
     const auto resume = VIDEO_UTILS::GetItemResumeInformation(item);
     if (resume.isResumable)
       options.starttime = resume.startOffset / 1000.0;

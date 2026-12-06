@@ -104,7 +104,15 @@ bool CXboxMP4::Open(const std::string& path, CXboxPlaybackHost& p, double& fps, 
   m_format->pb = m_io;
   m_format->flags |= AVFMT_FLAG_CUSTOM_IO;
   CLog::Log(LOGDEBUG, "FFmpeg probing {} ({} bytes)", path, p.m_file.GetLength());
-  const int openStatus = avformat_open_input(&m_format, nullptr, nullptr, nullptr);
+  AVDictionary* options = nullptr;
+#if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  if (memory.totalPhys < 96 * 1024 * 1024)
+    av_dict_set(&options, "compact_mp3_index", "1", 0);
+#endif
+  const int openStatus = avformat_open_input(&m_format, nullptr, nullptr, &options);
+  av_dict_free(&options);
   if (openStatus < 0) { CLog::Log(LOGERROR, "MP4 demux open failed {}", openStatus); return false; }
   CLog::Log(LOGDEBUG, "FFmpeg opened {} streams", m_format->nb_streams);
   m_videoIndex = av_find_best_stream(m_format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);

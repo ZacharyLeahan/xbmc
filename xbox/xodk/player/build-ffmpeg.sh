@@ -9,7 +9,7 @@ assembler="$PWD/xbox/xodk/player/ffmpeg-nasm"
 patch_dir="$PWD/xbox/xodk/player"
 cd "${1:?Supply the path to the extracted FFmpeg source}"
 # Support both clean and previously patched FFmpeg n9.1 source trees.
-for xbox_patch in "$patch_dir/pentium3-idct.patch" "$patch_dir/pentium3-motion.patch"; do
+for xbox_patch in "$patch_dir/pentium3-idct.patch" "$patch_dir/pentium3-motion.patch" "$patch_dir/avi-compact-index.patch"; do
     if patch -p1 --force --forward --dry-run --silent < "$xbox_patch"; then
         patch -p1 --forward --silent < "$xbox_patch"
     elif ! patch -p1 --force --reverse --dry-run --silent < "$xbox_patch"; then
