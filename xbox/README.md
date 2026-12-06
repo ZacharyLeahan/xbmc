@@ -4,6 +4,8 @@ This branch builds on Team Kodi's 21.3-Omega tag (a3a448d26b). Use the normal
 [Windows build instructions](../docs/README.Windows.md) from the repository root.
 Original Xbox builds start in this directory.
 
+The current hardware-tested application uses [XODK](#xodk-application). The NXDK build below provides a comparison target. See [Redux feature progress](REDUX-PARITY.md), [Windows Omega feature progress](OMEGA-PARITY.md) and [Blu-ray encoding settings](BLURAY-ENCODING.md) for tested workflows and remaining gaps.
+
 ## Build the Xbox application
 
 From the repository root on an NXDK build host:
@@ -27,12 +29,7 @@ of shared files. Edit the tracked source. prepare.py assembles the source and
 asset tree consumed by the Xbox CMake project. This keeps console home-screen
 preferences, game launching and playback changes scoped to the Xbox build.
 
-The Xbox port derives from [Nikola AntoniÃ„â€¡'s Kodi port](https://github.com/xbmc4xbox/kodi4xbox)
-and [the playback fork](https://github.com/ZacharyLeahan/kodi4xbox).
-The import includes the local playback and library changes developed on top of
-a899de6518a051a09942229c6cd22e1aaca42195. Ported files retain their license
-notices. The MPEG-2 path uses [Koos's XODK decoder](https://github.com/kooscode/xodk)
-with the input adapter in port/lib/xodk-video.
+The Xbox sources come from Nikola Antonić’s separately maintained NXDK port and Zach’s earlier playback fork, with the import based on `a899de6518a051a09942229c6cd22e1aaca42195`. Ported files retain their license notices. The MPEG-2 path uses Koos’s decoder with an input adapter in `port/lib/xodk-video`. See the [project credits](../README.md#project-credits) for Team Kodi, the original port, XboxDev/nxdk, XODK and XBMC4Xbox Redux.
 
 ## XODK application
 

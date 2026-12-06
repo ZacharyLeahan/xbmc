@@ -1,0 +1,14 @@
+# Movie features shared with Kodi 21.3 Omega
+
+The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the same upstream source tree, an Xbox-specific player and a copied movie library. The comparison follows one movie from its poster to the first picture after Resume. [Upstream release source](https://github.com/xbmc/xbmc/tree/21.3-Omega)
+
+| Windows Omega workflow | Original Xbox result | Confidence and next check |
+| --- | --- | --- |
+| Movies → Titles | Both systems displayed the same *Ex Machina* poster, plot and selected row. Windows was captured at 1920×1080 and the physical Xbox at 1280×720, 60 Hz. At matched display proportions the poster geometry and column edges lined up. | Physical comparison. The profiles contained 12 and 13 titles respectively. Reload Estuary after changing desktop resolution before comparing layout. |
+| Browse movies by genre | The physical Xbox's Science Fiction list included *Ender’s Game* and *Ex Machina*. Genre browsing and the title list are accessible with a controller. | This verifies a populated genre. Exhaustive parity with desktop advanced filter combinations remains open. |
+| Play a local movie with sound | *Ex Machina* resumed and played with stereo HDMI audio on the physical HD build. | The local library uses console-targeted encodes. Upstream desktop codec and disc support extends beyond the Xbox build. [Xbox encoding guide](BLURAY-ENCODING.md) |
+| Seek, stop and resume | The Xbox player saves a precise library bookmark. In three 64 MiB xemu trials late in a feature, the first drawn frame landed 4, 26 and 7 ms after the saved position. | Those are emulator measurements. The physical resume prompt and playback were observed, but equivalent landing precision on the HD build is still unmeasured. |
+| Return to browsing | The first retail HD test went black during the transition from playback back to browsing. With two display buffers, a 64 MiB xemu guest stopped a movie and reopened Movies → Titles. | Retail retest remains open. The trigger for the black screen is unresolved. HD menus remain opt-in and the SD build is available. |
+| Choose subtitles | The Xbox port discovers adjacent SubRip files and offers track selection and timing adjustment. | Broad desktop subtitle-format parity and a matched Windows/Xbox rendering test remain open. |
+
+HD menu resolution describes the user interface and HDMI output. The decoder still processes the encoded movie dimensions. Xbox menu preferences hide unused home entries while keeping the underlying Estuary views available. See [Xbox build and settings](README.md) and [Redux dashboard features](REDUX-PARITY.md).

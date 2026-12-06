@@ -1,5 +1,27 @@
 ![Kodi Logo](docs/resources/banner.png)
 
+# Kodi Omega for the original Xbox
+
+This fork brings Team Kodi’s 21.3 Omega movie library and Estuary interface to the original Xbox. Stock Windows Omega is the reference for browsing, playback and resume. XBMC4Xbox Redux is the reference for the things a dashboard should do on the console, including launching games and transferring files while it runs.
+
+**Current status.** On a physical Xbox, the XODK build browses movie posters and genres, plays console-targeted movies with stereo sound, displays installed game covers, launches games and serves files over FTP. Native 1280×720 menus have been captured over HDMI. HD is opt-in while the return from playback is being tested. Connected-client FTP exit also needs a final retail test. The separate NXDK build remains available for comparison.
+
+| Read this | What it covers |
+| --- | --- |
+| [Xbox build and setup](xbox/README.md) | Build with XODK or NXDK, install beside an existing dashboard, configure Games and FTP. |
+| [Redux feature progress](xbox/REDUX-PARITY.md) | Game discovery, covers, launch, saves, memory cards and dashboard services. |
+| [Upstream Omega feature progress](xbox/OMEGA-PARITY.md) | The same movie on Windows and Xbox, with physical and emulator results identified. |
+| [Blu-ray encoding for Xbox](xbox/BLURAY-ENCODING.md) | A reproducible FFmpeg recipe, hardware-tested alternatives and the player fixes behind them. |
+
+## Project credits
+
+* **Team Kodi, the XBMC Foundation and contributors** maintain the cross-platform codebase and Estuary. This fork starts from their 21.3-Omega release, commit `a3a448d26b`. Windows builds use that upstream tree. [Kodi 21.3-Omega](https://github.com/xbmc/xbmc/tree/21.3-Omega)
+* **Nikola Antonić (antonic901) and the kodi4xbox contributors** brought Kodi to the original Xbox using NXDK in a separately maintained repository. XboxDev’s projects page lists the port under its earlier repository address, which now resolves to kodi4xbox. The Xbox sources here came through Zach’s earlier playback fork of that port. [Projects using nxdk](https://github.com/XboxDev/nxdk/wiki/Projects-using-nxdk) · [kodi4xbox](https://github.com/xbmc4xbox/kodi4xbox) · [Earlier playback fork](https://github.com/ZacharyLeahan/kodi4xbox)
+* **XboxDev and the nxdk contributors** built the open-source original Xbox SDK that made this port possible. **Koos (kooscode) and the XODK contributors** built on that work. XODK began as an nxdk fork and credits the community’s graphics, audio and SDL work. This fork uses XODK 0.1.8 for its current console application and adapts Koos’s MPEG-2 decoder for movie playback. [nxdk](https://github.com/XboxDev/nxdk) · [XODK and its lineage](https://github.com/kooscode/xodk#standing-on-the-shoulders-of-nxdk)
+* **Nikola Antonić and the XBMC4Xbox Redux contributors** maintain a separate original Xbox dashboard in the XBMC4Xbox lineage. Redux uses Microsoft’s original Xbox XDK and Windows build tools. Its Games and dashboard behavior provide the comparison for this fork. [XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux)
+
+The upstream Kodi project overview follows below.
+
 <p align="center">
   <strong>
     <a href="https://kodi.tv/">website</a>
