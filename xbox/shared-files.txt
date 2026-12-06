@@ -1531,7 +1531,6 @@ addons/skin.estuary/xml/SmartPlaylistRule.xml
 addons/skin.estuary/xml/Startup.xml
 addons/skin.estuary/xml/Timers.xml
 addons/skin.estuary/xml/Variables.xml
-addons/skin.estuary/xml/VideoFullScreen.xml
 addons/skin.estuary/xml/VideoOSD.xml
 addons/skin.estuary/xml/VideoOSDBookmarks.xml
 addons/skin.estuary/xml/View_501_Banner.xml
@@ -2347,6 +2346,8 @@ xbmc/dialogs/GUIDialogOK.cpp
 xbmc/dialogs/GUIDialogOK.h
 xbmc/dialogs/GUIDialogPlayEject.cpp
 xbmc/dialogs/GUIDialogPlayEject.h
+xbmc/dialogs/GUIDialogPlayerProcessInfo.cpp
+xbmc/dialogs/GUIDialogPlayerProcessInfo.h
 xbmc/dialogs/GUIDialogProgress.cpp
 xbmc/dialogs/GUIDialogSeekBar.cpp
 xbmc/dialogs/GUIDialogSeekBar.h

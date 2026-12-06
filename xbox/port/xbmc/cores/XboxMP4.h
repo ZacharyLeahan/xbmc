@@ -24,8 +24,12 @@ using CXboxPlaybackHost = CNXDKPlayer;
 class CXboxMP4
 {
 public:
+#ifndef KODI_XODK_PLAYER_PROBE
+  void GetStreamInfo(struct VideoStreamInfo& video, struct AudioStreamInfo& audio) const;
+#endif
   ~CXboxMP4();
   bool Open(const std::string& path, CXboxPlaybackHost& player, double& fps, bool videoOnly);
+  float PixelAspectRatio() const { return m_pixelAspect; }
 #if defined(XODK) && !defined(KODI_XODK_PLAYER_PROBE)
   bool HasPlanarTextures() const { return m_planar.Allocated(); }
   void ReleasePlanarTextures() { m_planar.Release(); }
@@ -57,6 +61,7 @@ private:
   unsigned m_busyHandoffs{}, m_latePictures{}, m_overflowPictures{};
   unsigned m_pictureLimit{12};
   double m_frameRate{};
+  float m_pixelAspect{1.0f};
   int64_t m_nextVideoTimestamp{};
   int m_videoIndex{-1}, m_audioIndex{-1};
   std::deque<AVFrame*> m_pictures;

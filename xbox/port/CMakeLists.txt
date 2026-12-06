@@ -208,6 +208,8 @@ add_executable(xbmc
   xbmc/commons/Exception.cpp
   xbmc/commons/ilog.cpp
   xbmc/cores/NXDKPlayer.cpp
+  xbmc/cores/NXDKPlayerSubtitles.cpp
+  xbmc/cores/XboxSubRip.cpp
   xbmc/windows/GUIWindowNXDKVideo.cpp
   xbmc/cores/DataCacheCore.cpp
   xbmc/cores/VideoSettings.cpp
@@ -235,6 +237,7 @@ add_executable(xbmc
   xbmc/dialogs/GUIDialogNumeric.cpp
   xbmc/dialogs/GUIDialogOK.cpp
   # xbmc/dialogs/GUIDialogPlayEject.cpp
+  xbmc/dialogs/GUIDialogPlayerProcessInfo.cpp
   xbmc/dialogs/GUIDialogProgress.cpp
   xbmc/dialogs/GUIDialogSeekBar.cpp
   xbmc/dialogs/GUIDialogSelect.cpp

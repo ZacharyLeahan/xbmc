@@ -2,6 +2,8 @@
 #pragma once
 
 #include "IPlayer.h"
+#include "VideoPlayer/Interface/StreamInfo.h"
+#include "XboxSubRip.h"
 #include "threads/Thread.h"
 #include <atomic>
 #include <mutex>
@@ -41,9 +43,41 @@ public:
   bool IsRenderingVideo() const override { return m_playing && m_width != 0; }
   float GetRenderAspectRatio() const override;
   void GetAudioCapabilities(std::vector<int>& caps) const override { caps.clear(); }
-  void GetSubtitleCapabilities(std::vector<int>& caps) const override { caps.clear(); }
+  int GetAudioStreamCount() const override;
+  int GetAudioStream() override { return GetAudioStreamCount() - 1; }
+  void GetAudioStreamInfo(int index, AudioStreamInfo& info) const override;
+  int GetVideoStreamCount() const override;
+  int GetVideoStream() const override { return GetVideoStreamCount() - 1; }
+  void GetVideoStreamInfo(int index, VideoStreamInfo& info) const override;
+  void GetSubtitleCapabilities(std::vector<int>& caps) const override;
+  int GetSubtitleCount() const override;
+  int GetSubtitle() override;
+  void GetSubtitleStreamInfo(int index, SubtitleStreamInfo& info) const override;
+  void AddSubtitle(const std::string& path) override;
+  void SetSubtitle(int index) override;
+  bool GetSubtitleVisible() const override;
+  void SetSubtitleVisible(bool visible) override;
+  float GetSubTitleDelay() override;
+  void SetSubTitleDelay(float seconds) override;
+  CVideoSettings GetVideoSettings() const override;
+  void SetVideoSettings(CVideoSettings& settings) override;
 
 private:
+  mutable std::mutex m_streamLock;
+  AudioStreamInfo m_audioInfo;
+  VideoStreamInfo m_videoInfo;
+  void OpenSubtitles(const std::string& movie);
+  void DrawSubtitle();
+  void CloseSubtitles(const CFileItem* item);
+  mutable std::mutex m_subtitleLock;
+  std::string m_subtitleMovie;
+  std::vector<std::string> m_subtitlePaths;
+  CXboxSubRip m_subtitles;
+  CVideoSettings m_videoSettings;
+  int m_subtitleIndex{-1};
+  bool m_subtitleSettingsChanged{false};
+  std::atomic<bool> m_checkCaption{true};
+  int64_t m_captionFrom{0}, m_captionUntil{0};
   friend class CXboxMpeg2;
   std::shared_ptr<class CXboxMpeg2> m_mpeg2;
   friend class CXboxMP4;
@@ -69,6 +103,7 @@ private:
   bool m_audioInitialized{false};
   int m_rate{0}, m_width{0}, m_height{0}, m_textureWidth{0}, m_textureHeight{0};
   int m_imageWidth{0}, m_imageHeight{0};
+  float m_pixelAspect{1.0f};
   double m_duration{0}, m_start{0};
   uint64_t m_audioSamples{0}, m_decodedFrames{0};
   std::atomic<bool> m_playing{false}, m_paused{false}, m_failed{false}, m_muted{false};

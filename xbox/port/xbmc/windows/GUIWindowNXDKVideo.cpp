@@ -10,9 +10,9 @@
 #include "input/actions/ActionIDs.h"
 #include "windowing/WinSystem.h"
 
-CGUIWindowNXDKVideo::CGUIWindowNXDKVideo() : CGUIWindow(WINDOW_FULLSCREEN_VIDEO, "")
+CGUIWindowNXDKVideo::CGUIWindowNXDKVideo() : CGUIWindow(WINDOW_FULLSCREEN_VIDEO, "VideoFullScreen.xml")
 {
-  m_loadType = LOAD_ON_GUI_INIT;
+  m_loadType = LOAD_EVERY_TIME;
 }
 void CGUIWindowNXDKVideo::OnInitWindow()
 {
@@ -35,12 +35,20 @@ void CGUIWindowNXDKVideo::Render()
   gfx.SetRenderingResolution(gfx.GetResInfo(), false);
   gfx.SetViewWindow(0, 0, gfx.GetWidth(), gfx.GetHeight());
   CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>()->Render(true, 255, true);
+  gfx.SetRenderingResolution(m_coordsRes, m_needsScaling);
+  CGUIWindow::Render();
 }
 bool CGUIWindowNXDKVideo::OnAction(const CAction& action)
 {
   auto player = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
   switch (action.GetID())
   {
+    case ACTION_PLAYER_PROCESS_INFO:
+      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_PLAYER_PROCESS_INFO);
+      return true;
+    case ACTION_SHOW_INFO:
+      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_FULLSCREEN_INFO);
+      return true;
     case ACTION_SHOW_OSD:
       CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_VIDEO_OSD);
       return true;
