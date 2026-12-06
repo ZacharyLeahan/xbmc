@@ -44,6 +44,10 @@ struct CXboxMpeg2::State
   unsigned width{}, height{}, pitch{};
 #ifdef XODK
   CXboxPlanarVideo planar;
+  // With a single slot, Decode can wait until GL has uploaded the decoder's
+  // planes. Their lifetime extends until Decode or Resynchronize is called.
+  bool useDecoderPlanes{};
+  XboxPlanarPicture decoderPicture{};
   XboxPlanarPicture Describe(const Picture& picture) const
   {
     const unsigned lumaBytes = width * height;
@@ -121,13 +125,17 @@ bool CXboxMpeg2::Open(const char* path, CNXDKPlayer& p, double& fps, bool videoO
   const uint64_t reserve = 2 * bytes + 1024 * 1024;
   const auto available = memory.availPhys > reserve ? memory.availPhys - reserve : 0;
   m->pictureCount = static_cast<unsigned>(std::min<uint64_t>(m->pictures.size(), available / bytes));
-  CLog::Log(LOGDEBUG, "MPEG2 picture pool: {} slots, {} KiB free after opening decoder",
-            m->pictureCount, memory.availPhys / 1024);
-  if (m->pictureCount == 0) return false;
+  m->useDecoderPlanes = m->pictureCount == 0 && memory.availPhys >= reserve;
+  if (m->useDecoderPlanes)
+    m->pictureCount = 1;
+  CLog::Log(LOGDEBUG, "MPEG2 picture pool: {} slots, {} KiB free after opening decoder{}",
+            m->pictureCount, memory.availPhys / 1024, m->useDecoderPlanes ? ", using decoder planes" : "");
+  if (!m->pictureCount) return false;
 #endif
   for (unsigned i = 0; i < m->pictureCount; ++i) {
     auto& picture = m->pictures[i];
 #ifdef XODK
+    if (m->useDecoderPlanes) break;
     picture.data = new (std::nothrow) unsigned char[bytes];
 #else
     picture.data = static_cast<unsigned char*>(MmAllocateContiguousMemoryEx(
@@ -198,7 +206,7 @@ bool CXboxMpeg2::Draw(bool upload, float x, float y, float width, float height, 
     return m->planar.Draw(nullptr, x, y, width, height, alpha);
   // GL copies the submitted pixels into its own textures. Release the CPU
   // slot after upload so a 64 MiB console can run with just one staging frame.
-  const auto picture = m->Describe(m->pictures[m->shown]);
+  const auto picture = m->useDecoderPlanes ? m->decoderPicture : m->Describe(m->pictures[m->shown]);
   const bool result = m->planar.Draw(&picture, x, y, width, height, alpha);
   std::lock_guard<std::mutex> lock(m->lock);
   m->shown = -1;
@@ -227,6 +235,16 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
     auto seek = p.m_seek.exchange(-1);
     if (seek >= 0) {
       if (p.m_audioDevice) { XboxPauseAudio(p.m_audioDevice, 1); XboxClearAudio(p.m_audioDevice); }
+#ifdef XODK
+      if (m->useDecoderPlanes) {
+        // Finish any in-flight GL upload and remove pending decoder pointers
+        // before seeking. The last uploaded textures can still be displayed.
+        std::lock_guard<std::mutex> render(p.m_frameLock);
+        std::lock_guard<std::mutex> lock(m->lock);
+        m->ready.clear();
+        m->shown = -1;
+      }
+#endif
       double landed = 0;
       if (!m->stream.SeekToTime(seek/1000.0, &landed)) return false;
       m->decoder->Resynchronize(landed);
@@ -336,17 +354,23 @@ bool CXboxMpeg2::Run(CNXDKPlayer& p)
 #ifdef XODK
     // H.262 matrix_coefficients 1 selects BT.709. Untagged legacy video keeps the SD matrix.
     picture.bt709 = m->decoder->GetMatrixCoefficients() == 1;
-    auto* target = picture.data;
-    for (int i = 0; i < 3; ++i)
+    if (m->useDecoderPlanes)
+      m->decoderPicture = {{planes[0], planes[1], planes[2]}, {strides[0], strides[1], strides[2]},
+                           int(m->width), int(m->height), false, picture.bt709};
+    else
     {
-      const unsigned width = i ? (m->width + 1) / 2 : m->width;
-      const unsigned rows = i ? (m->height + 1) / 2 : m->height;
-      if (strides[i] == static_cast<int>(width))
-        std::memcpy(target, planes[i], width * rows);
-      else
-        for (unsigned row = 0; row < rows; ++row)
-          std::memcpy(target + row * width, planes[i] + row * strides[i], width);
-      target += width * rows;
+      auto* target = picture.data;
+      for (int i = 0; i < 3; ++i)
+      {
+        const unsigned width = i ? (m->width + 1) / 2 : m->width;
+        const unsigned rows = i ? (m->height + 1) / 2 : m->height;
+        if (strides[i] == static_cast<int>(width))
+          std::memcpy(target, planes[i], width * rows);
+        else
+          for (unsigned row = 0; row < rows; ++row)
+            std::memcpy(target + row * width, planes[i] + row * strides[i], width);
+        target += width * rows;
+      }
     }
 #else
     XboxVideo::PackYuy2(picture.data,m->pitch,m->width,m->height,planes,strides);

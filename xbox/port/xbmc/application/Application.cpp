@@ -1329,9 +1329,29 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   }
   else if (item.GetStartOffset() > 0)
     options.starttime = item.GetStartOffset() / 1000.0;
+  auto& windowManager = CServiceBroker::GetGUI()->GetWindowManager();
+#ifdef KODI_XODK_APPLICATION
+  // The movie library holds its visible posters until it leaves the screen.
+  // Release them before FFmpeg opens the movie's index and reference frames.
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  const auto origin = windowManager.GetActiveWindow();
+  const bool leaveLibrary = memory.availPhys < 12 * 1024 * 1024 &&
+      CServiceBroker::GetAppMessenger()->IsProcessThread() &&
+      (origin == WINDOW_VIDEO_NAV || origin == WINDOW_HOME || origin == WINDOW_FAVOURITES);
+  if (leaveLibrary)
+  {
+    windowManager.ActivateWindow(WINDOW_FULLSCREEN_VIDEO);
+    ReleaseUnusedMovieArtwork();
+  }
+#endif
   if (!appPlayer->OpenFile(item, options, m_ServiceManager->GetPlayerCoreFactory(), player, *this))
   {
     appPlayer->ClosePlayer();
+#ifdef KODI_XODK_APPLICATION
+    if (leaveLibrary && windowManager.GetActiveWindow() == WINDOW_FULLSCREEN_VIDEO)
+      windowManager.PreviousWindow();
+#endif
     CServiceBroker::GetJobManager()->UnPauseJobs();
     CLog::Log(LOGERROR, "Playback failed: {}", item.GetPath());
 #ifndef KODI_XBOX_TEST_MOVIE
@@ -1349,7 +1369,8 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   }
   *m_itemCurrentFile = item;
   CServiceBroker::GetGUI()->GetInfoManager().UpdateCurrentItem(item);
-  CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_FULLSCREEN_VIDEO);
+  if (windowManager.GetActiveWindow() != WINDOW_FULLSCREEN_VIDEO)
+    windowManager.ActivateWindow(WINDOW_FULLSCREEN_VIDEO);
 #ifdef KODI_XODK_APPLICATION
   // Leaving the library releases its visible posters after OpenFile returns.
   ReleaseUnusedMovieArtwork();
