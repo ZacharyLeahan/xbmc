@@ -27,3 +27,5 @@ Rocky5’s *Star Wars: Battlefront II* example gives both projects the same inpu
 | **⬜ Open** | Local players and System Link | The example stores comma-separated values in `features_general` and `features_online`. Omega reads repeated `generalfeature` and `onlinefeature` elements. The example alone therefore does not populate these filter groups through the current scanner. |
 
 For dashboard services and native Xbox launch behavior, see [Redux parity](REDUX-PARITY.md). For the earlier NXDK port and the desktop movie experience, see [Kodi4Xbox roadmap parity](KODI4XBOX-PARITY.md) and [Windows Omega parity](OMEGA-PARITY.md).
+
+The generated ROM lists supported by Omega come from Rocky5’s separate XBMC-Emustation project. [Launch compatibility and source credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)

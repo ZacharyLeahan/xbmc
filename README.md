@@ -17,6 +17,8 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in while
 
 ## Project credits
 
+The Games launcher also builds on Rocky5’s XBMC-Emustation game-list conventions and Antonic901’s XBMC4Xbox Redux emulator-selection work. [Compatibility, setup and source credits](xbox/GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
+
 * Team Kodi, the XBMC Foundation and contributors maintain the upstream media center and Estuary. This fork is based on their 21.3-Omega release. [Upstream Kodi features and documentation](https://github.com/xbmc/xbmc/blob/21.3-Omega/README.md)
 * Nikola Antonić (antonic901) and the kodi4xbox contributors developed the original NXDK port in a separate repository. Its code reached this fork through Zach’s earlier playback work. [kodi4xbox](https://github.com/xbmc4xbox/kodi4xbox) · [XboxDev project listing](https://github.com/XboxDev/nxdk/wiki/Projects-using-nxdk) · [Earlier playback fork](https://github.com/ZacharyLeahan/kodi4xbox)
 * XboxDev and the nxdk community built the open-source SDK. Koos (kooscode) and contributors started XODK as an nxdk fork. This port uses XODK 0.1.8 and adapts Koos’s MPEG-2 decoder. [nxdk](https://github.com/XboxDev/nxdk) · [XODK lineage](https://github.com/kooscode/xodk#standing-on-the-shoulders-of-nxdk)

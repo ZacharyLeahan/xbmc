@@ -11,6 +11,20 @@ Run the tools from a PC with Python 3. Image preparation and verification also r
 - For CoinOPS NES collections, `prepare-nes-wall.py` accepts a CSV with columns `ROM` and `selected artwork`. Supply the ROM filename and absolute FTP path to its image. Upload the output folders `nes-wall` and `nes-covers` to the profile.
 - Run `python xbox/tools/audit-emulator-art.py HOST /F/Kodi-Omega-Parity/portable_data/userdata report.csv`, adjusting the profile path for your installation. This read-only check downloads each distinct image once and reports its actual format and dimensions alongside every catalog entry. It returns a failure status for missing or unreadable artwork. Native games and the separate cartridge libraries have independent indexes.
 
+### Importing an existing XBMC-Emustation library
+
+Run `python xbox/tools/index-emulators.py XBOX_IP emulators.tsv` from the fork. The indexer reads existing game lists under `E:\Apps`, `F:\Apps` and `G:\Apps` in an `XBMC-Emustation/emustation` installation. For a custom installation, pass `--emustation-root /F/MyDashboard/emustation`. Use `--emulator-root` and `--rom-root` if your Emustation media lives elsewhere. Paths use Xbox FTP syntax. Generate the catalog locally and back up your current profile catalog before installing it.
+
+For supported systems, Omega reads the emulator executable and game path already selected by the Emustation scanner. It includes an entry only when it can find both files. The indexer reads launch actions as data. It supports ordinary ROM paths and Surreal64 entries with a cartridge checksum. MAME autoboot staging, Final Burn set identifiers and ScummVM loader scripts use separate conventions. Existing Omega and CoinOPS routes remain available alongside imported versions.
+
+When a game has several versions, select the one you want. Omega remembers the confirmed ROM and emulator pair in the current profile and highlights it the next time the chooser opens. You can still switch versions. A remembered selection records your preference; it does not certify that the game reached gameplay.
+
+For recognized CoinOPS Mega CD and PC Engine CD builds, the scanner checks whether a small ZIP is an empty menu marker. It looks in the sibling game folder for a single ISO (Mega CD) or a single CUE with installed tracks (PC Engine CD). An ambiguous match, missing track, unknown core or path beyond the core's length limit keeps the original route.
+
+A physical Xbox test used the installed Emustation PC Engine list. Selecting its *Aero Blasters* version reached the cartridge intro. After restarting Omega, the chooser highlighted the same ROM and emulator. Each additional emulator build still needs its own gameplay check.
+
+**Credits.** Rocky5 and the XBMC-Emustation contributors established the generated game-list format, emulator/ROM pairing and Surreal64 checksum convention consumed here. Antonic901 and the XBMC4Xbox Redux contributors provide the precedent for saving a per-game emulator choice. Omega implements these behaviors in its Python FTP indexer and XODK Games launcher. [Emustation scanner](https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/create_rom_lists.py) · [Emustation launcher](https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/launcher.py) · [Redux ROM launcher](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/programs/launchers/ROMLauncher.cpp)
+
 ### Arcade and Sega 32X launchers
 
 The Arcade collection groups several launchers. A title available exclusively through the recognized MAMEoXtras 2026 route can show the MAME badge. A title shared with CoinOPS keeps one cover and identifies MAMEoXtras in the version chooser. Both cases were checked on a physical Xbox. [Arcade badge change](https://github.com/ZacharyLeahan/xbmc/pull/7)
