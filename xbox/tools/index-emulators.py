@@ -1,0 +1,163 @@
+"""Index installed Xbox emulator media over FTP. Write a tab-separated Omega profile catalog."""
+import argparse
+from collections import Counter
+from ftplib import FTP, error_perm
+import hashlib
+import getpass
+import io
+import zipfile
+import os
+from pathlib import Path, PureWindowsPath
+import re
+
+SYSTEMS = {
+    "A26":"Atari 2600", "A52":"Atari 5200", "A78":"Atari 7800", "AMI":"Amiga",
+    "AMS":"Amstrad", "AST":"Atari ST", "AXL":"Atari XL", "C64":"Commodore 64",
+    "COL":"ColecoVision", "DOX":"DOS", "GB":"Gameboy", "GBA":"Gameboy Advance",
+    "GBC":"Gameboy Color", "GG":"Game Gear", "INT":"Intellivision", "LYNX":"Atari Lynx",
+    "MDRIVE":"Megadrive", "MDRIVE32X":"Megadrive 32X", "MDRIVECD":"Mega CD",
+    "MSX":"MSX", "N64":"Nintendo 64", "NEO":"NeoGeo Pocket", "PCE":"PC Engine",
+    "PCD":"PC Engine CD", "PSX":"Playstation", "SG":"Sega SG-1000", "SMS":"Master System",
+    "SNES":"Super Nintendo", "SPE":"Spectrum", "V20":"Vic 20", "VB":"VirtualBoy",
+    "WON":"WonderSwan", "X68":"X68000",
+}
+DISPLAY = {"Gameboy Advance":"Game Boy Advance", "Gameboy":"Game Boy", "Gameboy Color":"Game Boy Color",
+           "Megadrive":"Sega Genesis", "Megadrive 32X":"Sega 32X", "Playstation":"PlayStation"}
+STANDALONE = [("gbaroms","Game Boy Advance",{".gba",".zip"}),
+              ("sgenroms","Sega Genesis",{".md",".gen",".smd",".zip"}),
+              ("psxcds","PlayStation",{".cue",".iso",".chd",".pbp"})]
+ROM_FOLDERS = ("roms","RomsOldCore","roms16BitConsoles","romsConsoles","romsConsoles/Gameboys",
+               "romsConsoles/OldComputers","romsConsoles/OldConsoles","romsConsoles/Playstation")
+CARTRIDGE_CORES = {
+    ("Sega Genesis", ".md"): ("MEGADRIVEcore.xbe", "6941c2b46811475cb6d703cac70d0699dccc464eec5e33a4c8c78d77247847e2"),
+}
+
+def dos(path):
+    return path[1]+":"+path[2:].replace("/","\\")
+
+def scan(ftp):
+    listings = {}
+    def names(path):
+        if path not in listings:
+            try:
+                ftp.cwd(path)
+                listings[path] = ftp.nlst()
+            except error_perm as exc:
+                if not str(exc).startswith(("550","553")): raise
+                listings[path] = []
+        return listings[path]
+    def assets(path, extensions):
+        return {Path(n).stem.casefold():dos(path+"/"+n) for n in names(path) if Path(n).suffix.lower() in extensions}
+    rows = []
+    pocket_archives = []
+    pocket_cores = []
+    cartridge_cores = {}
+    for drive in ("E","F","G"):
+        root = "/"+drive+"/Emulators"
+        for folder in names(root):
+            base = root+"/"+folder
+            contents = {n.lower() for n in names(base)}
+            if "default.xbe" not in contents: continue
+            exe = dos(base+"/default.xbe")
+            for cart, (name, expected) in CARTRIDGE_CORES.items():
+                if cart in cartridge_cores or name.lower() not in contents:
+                    continue
+                digest = hashlib.sha256()
+                ftp.cwd(base)
+                ftp.retrbinary("RETR "+name, digest.update, 131072)
+                if digest.hexdigest() == expected:
+                    cartridge_cores[cart] = dos(base+"/"+name)
+            if folder.lower().startswith("mameoxtras") and "mameox.xbe" in contents:
+                # Indices belong to the exact core. MAMEoX sorts its compiled
+                # GameDriver table by description before processing LAUNCH_RUN_GAME.
+                digest = hashlib.sha256()
+                ftp.cwd(base)
+                ftp.retrbinary("RETR MAMEoX.xbe", digest.update, 131072)
+                if digest.hexdigest() == "1b25e5cebe05aa2ecbf6e2667c286d8cf69f0758412410f6997675ca40dd7fbf":
+                    drivers = Path(__file__).with_name("mameoxtras-2026-drivers.txt").read_text().splitlines()
+                    by_name = {name:i for i,name in enumerate(drivers)}
+                    for filename in names(base+"/roms"):
+                        stem = Path(filename).stem.lower()
+                        if filename.lower().endswith(".zip") and stem in by_name:
+                            rows.append(("Arcade", stem, dos(base+"/roms/"+filename), dos(base+"/MAMEoX.xbe"),
+                                         "mame2026:"+str(by_name[stem]), "", ""))
+            for core in ("NeoPop.xbe", "defaultNEOPOCKET.xbe"):
+                if core.lower() in contents: pocket_cores.append(dos(base+"/"+core))
+            if "games" in contents and "readme-xbox.txt" in contents:
+                for name in names(base+"/games"):
+                    if name.lower().endswith(".zip"): pocket_archives.append((base+"/games", name))
+            def emit(platform,label,path,mode,art,video,launcher=None):
+                row = (platform,label,dos(path),launcher or exe,mode,art,video)
+                if not any(any(c in v for c in "\t\r\n") for v in row): rows.append(row)
+            for sub,platform,exts in STANDALONE:
+                if sub not in contents: continue
+                covers = assets(base+"/media/artwork/box front",{".png",".jpg"})
+                videos = assets(base+"/media/movies",{".xmv",".wmv",".mp4",".avi"})
+                for n in names(base+"/"+sub):
+                    p=Path(n)
+                    if p.suffix.lower() not in exts: continue
+                    key=p.stem.casefold()
+                    title=re.sub(r" (?:\((?:U|USA|E|Europe|Japan|USA Europe|M\d+|V[\d.]+)\)|\[[^]]+\])","",p.stem)
+                    emit(platform,title,base+"/"+sub+"/"+n,"relative",covers.get(key,""),videos.get(key,""))
+            if "nescore.xbe" not in contents and "ninja" not in folder.lower(): continue
+            covers = assets(base+"/marquees",{".png",".jpg"}) if "marquees" in contents else {}
+            arcade_videos=assets(base+"/videos",{".xmv",".mp4"})
+            system_videos={}
+            for sub in ROM_FOLDERS:
+                for n in names(base+"/"+sub):
+                    if not n.lower().endswith(".zip"): continue
+                    stem=n[:-4];key=stem.casefold()
+                    prefix,sep,title=stem.partition("_")
+                    system=SYSTEMS.get(prefix.upper())
+                    if system:
+                        if system not in system_videos:
+                            system_videos[system]=assets(base+"/videos/"+system,{".xmv",".mp4"})
+                        video=system_videos[system].get(key) or arcade_videos.get(key,"")
+                        title=re.sub(r"(?<=[a-z0-9])(?=[A-Z])"," ",title)
+                        # CoinOPS' arcade ID handoff cannot start this ST disk.
+                        # Its bundled Atari ST core accepts a ROM path via game.txt.
+                        if system == "Atari ST" and "atarist.xbe" in contents:
+                            emit(system, title, base+"/"+sub+"/"+n, "pointer",
+                                 covers.get(key,""), video, dos(base+"/AtariST.xbe"))
+                        else:
+                            emit(DISPLAY.get(system,system),title,base+"/"+sub+"/"+n,"id",covers.get(key,""),video)
+                    elif sub in ("roms","RomsOldCore") and key in arcade_videos and not sep:
+                        emit("Arcade",stem,base+"/"+sub+"/"+n,"id",covers.get(key,""),arcade_videos[key])
+    if pocket_cores:
+        for folder, name in pocket_archives:
+            ftp.cwd(folder)
+            archive = io.BytesIO()
+            ftp.retrbinary("RETR "+name, archive.write, 131072)
+            try:
+                with zipfile.ZipFile(archive) as z:
+                    carts = [Path(n) for n in z.namelist() if Path(n).suffix.lower() in (".ngp",".ngc",".npc")]
+            except zipfile.BadZipFile:
+                continue
+            if len(carts) == 1:
+                rows.append(("NeoGeo Pocket", carts[0].stem, dos(folder+"/"+name),
+                             pocket_cores[0], "pointer", "", ""))
+    catalog = []
+    for platform, title, rom, launcher, mode, art, video in rows:
+        if title.lower().startswith("[bios]"):
+            continue
+        core = cartridge_cores.get((platform, PureWindowsPath(rom).suffix.lower()))
+        if mode == "relative" and core and len(rom.encode("utf-8")) < 99:
+            launcher, mode = core, "pointer"
+        catalog.append((platform, title, rom, launcher, mode, art, video))
+    from catalog_art import resolve
+    return resolve(ftp, catalog)[0]
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("host");parser.add_argument("output",type=Path)
+    parser.add_argument("--user",default="xbox")
+    args=parser.parse_args()
+    with FTP(args.host,timeout=30) as ftp:
+        ftp.login(args.user,os.environ.get("XBOX_FTP_PASSWORD") or getpass.getpass())
+        rows=scan(ftp)
+    tmp=args.output.with_suffix(".tmp")
+    tmp.write_text("".join("\t".join(r)+"\n" for r in rows),encoding="utf-8")
+    tmp.replace(args.output)
+    print(Counter(r[0] for r in rows))
+
+if __name__=="__main__": main()

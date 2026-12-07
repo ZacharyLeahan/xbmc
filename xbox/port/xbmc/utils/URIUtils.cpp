@@ -582,6 +582,8 @@ bool URIUtils::PathEquals(std::string path1, std::string path2, bool ignoreTrail
 
 bool URIUtils::IsRemote(const std::string& strFile)
 {
+  if (IsProtocol(strFile, "consoles"))
+    return false;
   if (IsCDDA(strFile) || IsISO9660(strFile))
     return false;
 

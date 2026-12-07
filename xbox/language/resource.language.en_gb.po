@@ -46,3 +46,27 @@ msgstr ""
 msgctxt "#39331"
 msgid "Jump to letter"
 msgstr ""
+
+msgctxt "#39332"
+msgid "Filter games"
+msgstr ""
+
+msgctxt "#39333"
+msgid "Publisher"
+msgstr ""
+
+msgctxt "#39334"
+msgid "Developer"
+msgstr ""
+
+msgctxt "#39335"
+msgid "From year"
+msgstr ""
+
+msgctxt "#39336"
+msgid "Through year"
+msgstr ""
+
+msgctxt "#39337"
+msgid "Show games ({})"
+msgstr ""

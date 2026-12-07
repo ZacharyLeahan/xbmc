@@ -814,6 +814,11 @@ bool CFileItem::IsStreamedFilesystem() const
 
 bool CFileItem::IsFileFolder(EFileFolderType types) const
 {
+#ifdef _XBOX
+  // Installed ROM archives are launch targets, including when a tile also has a native port.
+  if (HasProperty("snes.emulator"))
+    return false;
+#endif
   EFileFolderType always_type = EFILEFOLDER_TYPE_ALWAYS;
 
   /* internet streams are not directly expanded */
@@ -2193,6 +2198,25 @@ void CFileItemList::Sort(SortDescription sortDescription)
   if (m_sortIgnoreFolders)
     sortDescription.sortAttributes = (SortAttribute)((int)sortDescription.sortAttributes | SortAttributeIgnoreFolders);
 
+#if defined(KODI_XODK_APPLICATION)
+  if (IsPath("consoles://library/") && sortDescription.sortBy == SortByLabel &&
+      sortDescription.limitStart == 0 && sortDescription.limitEnd == -1)
+  {
+    const bool article = (sortDescription.sortAttributes & SortAttributeIgnoreArticle) != 0;
+    const bool folders = (sortDescription.sortAttributes & SortAttributeIgnoreFolders) == 0;
+    for (auto& item : m_items)
+      item->SetSortLabel(article ? SortUtils::RemoveArticles(item->GetLabel()) : item->GetLabel());
+    std::stable_sort(m_items.begin(), m_items.end(), [&](const auto& a, const auto& b) {
+      if (a->SortsOnTop() != b->SortsOnTop()) return a->SortsOnTop();
+      if (a->SortsOnBottom() != b->SortsOnBottom()) return b->SortsOnBottom();
+      if (a->SortsOnTop() || a->SortsOnBottom()) return false;
+      if (folders && a->m_bIsFolder != b->m_bIsFolder) return a->m_bIsFolder;
+      const int cmp = StringUtils::AlphaNumericCompare(a->GetSortLabel().c_str(), b->GetSortLabel().c_str());
+      return sortDescription.sortOrder == SortOrderDescending ? cmp > 0 : cmp < 0;
+    });
+    return;
+  }
+#endif
   const Fields fields = SortUtils::GetFieldsForSorting(sortDescription.sortBy);
   SortItems sortItems((size_t)Size());
   for (int index = 0; index < Size(); index++)

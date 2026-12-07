@@ -540,6 +540,7 @@ add_executable(xbmc
   xbmc/platform/xbox/MemUtils.cpp
   xbmc/platform/xbox/MessagePrinter.cpp
   xbmc/platform/xbox/XBOXUtil.cpp
+  xbmc/platform/xbox/filesystem/SnesLibrary.cpp
   xbmc/platform/xbox/filesystem/XboxGameLibrary.cpp
   xbmc/platform/xbox/filesystem/XboxDirectory.cpp
   xbmc/platform/xbox/filesystem/XboxFile.cpp
@@ -772,6 +773,7 @@ target_include_directories(xbmc PRIVATE lib/xodk-video)
 set(KODI_XBOX_FFMPEG_PREFIX "" CACHE PATH "Unpacked Xbox FFmpeg library prefix")
 if(KODI_XODK AND KODI_XBOX_FFMPEG_PREFIX)
   target_sources(xbmc PRIVATE xbmc/cores/XboxMP4.cpp)
+  target_sources(xbmc PRIVATE xbmc/programs/GamePreview.cpp)
   target_compile_definitions(xbmc PRIVATE KODI_XBOX_FFMPEG)
   target_include_directories(xbmc PRIVATE "${KODI_XBOX_FFMPEG_PREFIX}/include")
   foreach(archive avformat avcodec swscale avutil)

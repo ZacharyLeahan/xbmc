@@ -25,16 +25,29 @@
 #include "utils/StringUtils.h"
 #include <atomic>
 #ifdef _XBOX
+#include "GUILargeTextureManager.h"
 #include "dialogs/GUIDialogSelect.h"
+#include "guilib/GUIKeyboardFactory.h"
+#include <set>
 #include <map>
 #include "filesystem/Directory.h"
 #include "filesystem/MultiPathDirectory.h"
 #include "messaging/helpers/DialogOKHelper.h"
 #include "utils/URIUtils.h"
 #include "utils/JobManager.h"
+#include "utils/MemUtils.h"
 #include <windows.h>
 #include "utils/log.h"
 #include "platform/xbox/XBOXUtil.h"
+#include "platform/xbox/filesystem/SnesLibrary.h"
+#include "filesystem/File.h"
+#include "utils/XBMCTinyXML.h"
+#ifdef KODI_XODK_APPLICATION
+#include "peripherals/Peripherals.h"
+#include "input/actions/Action.h"
+#include "utils/TimeUtils.h"
+#include <xodk/title/title.hpp>
+#endif
 #include "platform/xbox/filesystem/XboxDirectory.h"
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
 #endif
@@ -47,6 +60,11 @@
 CGUIWindowPrograms::CGUIWindowPrograms(void)
     : CGUIMediaWindow(WINDOW_PROGRAMS, "MyPrograms.xml")
 {
+#ifdef KODI_XODK_APPLICATION
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  if (memory.totalPhys > 64 * 1024 * 1024) SetLoadType(LOAD_ON_GUI_INIT);
+#endif
   m_thumbLoader.SetObserver(this);
   m_dlgProgress = NULL;
   m_rootDir.AllowNonLocalSources(false); // no nonlocal shares for this window please
@@ -55,8 +73,37 @@ CGUIWindowPrograms::CGUIWindowPrograms(void)
 
 CGUIWindowPrograms::~CGUIWindowPrograms(void) = default;
 
+#ifdef KODI_XODK_APPLICATION
+bool CGUIWindowPrograms::OnAction(const CAction& action)
+{
+  const auto& pad = CServiceBroker::GetPeripherals();
+  if (GetFocusedControlID() == 50 && m_vecItems->GetContent() == "games" &&
+      pad.IsTriggerDown() && (action.GetID() == ACTION_SCROLL_UP || action.GetID() == ACTION_SCROLL_DOWN))
+  {
+    const int direction = action.GetID() == ACTION_SCROLL_UP ? -1 : 1;
+    const auto now = CTimeUtils::GetFrameTime();
+    const auto start = pad.GetTriggerStart();
+    const unsigned held = now - start;
+    if (start != m_listTriggerStart || direction != m_listTriggerDirection ||
+        (held >= 350 && now - m_listTriggerStep >= 100))
+    {
+      m_listTriggerStart = start;
+      m_listTriggerStep = now;
+      m_listTriggerDirection = direction;
+      const int step = 1 + std::min(15u, held / 550);
+      if (!m_vecItems->IsEmpty())
+        m_viewControl.SetSelectedItem(std::clamp(m_viewControl.GetSelectedItem() + direction * step,
+                                                 0, m_vecItems->Size() - 1));
+    }
+    return true;
+  }
+  return CGUIMediaWindow::OnAction(action);
+}
+#endif
+
 struct CGUIWindowPrograms::GameOverview
 {
+  std::string path;
   std::string text;
   std::atomic<bool> ready{false};
 };
@@ -64,13 +111,36 @@ struct CGUIWindowPrograms::GameOverview
 void CGUIWindowPrograms::FrameMove()
 {
   CGUIMediaWindow::FrameMove();
-  const int selection = m_viewControl.GetCurrentControl() == 560 ? m_viewControl.GetSelectedItem() : -1;
+  if (m_focusAfterFilter)
+  {
+    const auto& manager = CServiceBroker::GetGUI()->GetWindowManager();
+    if (manager.GetActiveWindow() == WINDOW_PROGRAMS && !manager.HasModalDialog(false))
+    {
+      m_viewControl.SetFocused();
+      m_focusAfterFilter = GetFocusedControlID() != m_viewControl.GetCurrentControl();
+    }
+  }
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  const auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+  const int focused = m_viewControl.GetSelectedItem();
+  const int control = m_viewControl.GetCurrentControl();
+  const bool previewFocused = (control == 500 || control == 50 || control == 55 || control == 560) && GetFocusedControlID() == control &&
+                      !CServiceBroker::GetPeripherals().IsTriggerDown() &&
+                      IsGameCollection(m_vecItems->GetPath()) && wm.GetActiveWindow() == WINDOW_PROGRAMS &&
+                      !wm.HasModalDialog(false) && focused >= 0 && focused < m_vecItems->Size();
+  m_preview.Focus(previewFocused ? (*m_vecItems)[focused].get() : nullptr);
+#endif
+  const int view = m_viewControl.GetCurrentControl();
+  const int selection = (view == 50 || view == 55 || view == 560) ? m_viewControl.GetSelectedItem() : -1;
   const bool show = m_vecItems->GetContent() == "games" && selection >= 0 &&
                     selection < m_vecItems->Size() && !(*m_vecItems)[selection]->m_bIsFolder;
   if (!show)
   {
     if (!m_overviewPath.empty())
     {
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      m_preview.Clear();
+#endif
       m_overviewPath.clear();
       m_gameOverview.reset();
       SetProperty("XboxGameOverview", {});
@@ -80,29 +150,359 @@ void CGUIWindowPrograms::FrameMove()
   const auto& path = (*m_vecItems)[selection]->GetPath();
   if (path != m_overviewPath)
   {
+    CLog::Log(LOGNOTICE, "Games detail: {} in {} (view {}, focus {})", path, m_vecItems->GetPath(), view, GetFocusedControlID());
     m_overviewPath = path;
     m_selectionChanged = std::chrono::steady_clock::now();
     m_overviewRequested = false;
-    m_gameOverview.reset();
     SetProperty("XboxGameOverview", {});
   }
-  if (!m_overviewRequested && std::chrono::steady_clock::now() - m_selectionChanged >=
+#ifdef KODI_XODK_APPLICATION
+  if (CServiceBroker::GetPeripherals().IsTriggerDown())
+  {
+    m_selectionChanged = std::chrono::steady_clock::now();
+    return;
+  }
+#endif
+  if (!m_overviewRequested && !m_gameOverview && std::chrono::steady_clock::now() - m_selectionChanged >=
                                   std::chrono::milliseconds(180))
   {
     m_overviewRequested = true;
     m_gameOverview = std::make_shared<GameOverview>();
-    // Only the result object is shared with the worker. A newer selection
-    // can discard its reference without racing the window or its controls.
-    CServiceBroker::GetJobManager()->Submit([path, result = m_gameOverview] {
-      result->text = GetXboxGameOverview(path);
+    m_gameOverview->path = path;
+    // Keep only one disk lookup in flight while the selection changes.
+    const auto synopsis = (*m_vecItems)[selection]->GetProperty("snes.synopsis").asString();
+    const auto platform = (*m_vecItems)[selection]->GetProperty("game.platform").asString();
+    const auto title = (*m_vecItems)[selection]->GetLabel();
+    CServiceBroker::GetJobManager()->Submit([path, synopsis, platform, title, result = m_gameOverview] {
+      if (!synopsis.empty()) result->text = ReadSnesOverview(synopsis);
+      if (result->text.empty() && URIUtils::HasExtension(path, ".xbe"))
+        result->text = GetXboxGameOverview(path);
+      if (result->text.empty() && !platform.empty())
+        result->text = GetRomOverview(platform, title);
       result->ready.store(true, std::memory_order_release);
     });
   }
   if (m_gameOverview && m_gameOverview->ready.load(std::memory_order_acquire))
   {
-    SetProperty("XboxGameOverview", m_gameOverview->text.empty() ? g_localizeStrings.Get(19055) :
-                                                                  m_gameOverview->text);
+    if (m_gameOverview->path == path)
+      SetProperty("XboxGameOverview", m_gameOverview->text.empty() ? g_localizeStrings.Get(19055) :
+                                                                    m_gameOverview->text);
     m_gameOverview.reset();
+  }
+}
+
+namespace
+{
+enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FIELD_COUNT };
+constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336};
+constexpr const char* fieldProperties[] = {"", "game.genre", "game.publisher", "game.developer",
+                                           "game.year", "game.platform", "game.method", "game.year", "game.year"};
+// An empty string represents any value. This internal key represents missing metadata.
+const std::string missing = "\x01";
+
+std::string GameFilterLabel(int field)
+{
+  if (field == PLATFORM) return "Original console";
+  if (field == METHOD) return "Version type";
+  return g_localizeStrings.Get(fieldLabels[field]);
+}
+
+std::vector<std::string> Values(const CFileItem& item, int field)
+{
+  if (field == TITLE)
+    return {item.GetLabel()};
+  auto raw = item.GetProperty(fieldProperties[field]).asString();
+  if (field == GENRE)
+    StringUtils::Replace(raw, " / ", ",");
+  auto values = StringUtils::Split(raw, field == GENRE ? "," : " / ");
+  for (auto& value : values)
+    StringUtils::Trim(value);
+  values.erase(std::remove(values.begin(), values.end(), std::string{}), values.end());
+  if (values.empty())
+    values.push_back(missing);
+  return values;
+}
+
+using Selections = std::vector<std::string>;
+using Filters = std::array<Selections, FIELD_COUNT>;
+
+bool Accepts(const Selections& values, int field, const std::string& choice)
+{
+  for (const auto& value : values)
+  {
+    if (field == TITLE)
+    {
+      if (StringUtils::ToLower(value).find(StringUtils::ToLower(choice)) != std::string::npos)
+        return true;
+    }
+    else if (field >= FROM_YEAR && choice != missing)
+    {
+      if (value != missing && (field == FROM_YEAR ? value >= choice : value <= choice))
+        return true;
+    }
+    else if (StringUtils::EqualsNoCase(value, choice))
+      return true;
+  }
+  return false;
+}
+
+bool Matches(const CFileItem& item, const Filters& filters, int skip = -1)
+{
+  for (int field = TITLE; field < FIELD_COUNT; ++field)
+  {
+    if (field == skip || filters[field].empty())
+      continue;
+    const auto values = Values(item, field);
+    if (std::none_of(filters[field].begin(), filters[field].end(),
+                     [&](const auto& choice) { return Accepts(values, field, choice); }))
+      return false;
+  }
+  return true;
+}
+std::string DisplayValue(const std::string& value)
+{
+  if (value.empty())
+    return g_localizeStrings.Get(593);
+  return value == missing ? g_localizeStrings.Get(1446) : value;
+}
+std::string Describe(const Selections& choices)
+{
+  Selections labels;
+  for (const auto& choice : choices)
+    labels.push_back(DisplayValue(choice));
+  return labels.empty() ? DisplayValue("") : StringUtils::Join(labels, " / ");
+}
+
+// Each list holds installation indices, with at most one occurrence per game.
+// Only games passing all the other fields enter this table.
+void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileItemList& games)
+{
+  std::map<std::string, std::vector<size_t>, sortstringbyname> members;
+  auto selected = draft[field];
+  std::vector<Selections> rows;
+  size_t rowCount = 0;
+  for (const auto& item : games)
+  {
+    if (item->m_bIsFolder || !Matches(*item, draft, field))
+      continue;
+    auto values = Values(*item, field);
+    if (field != TITLE)
+      for (const auto& value : values)
+      {
+        auto& ids = members[value];
+        if (ids.empty() || ids.back() != rowCount)
+          ids.push_back(rowCount);
+      }
+    if (field == TITLE || field >= FROM_YEAR)
+      rows.push_back(std::move(values));
+    ++rowCount;
+  }
+  auto indexChoice = [&](const std::string& choice) {
+    auto& ids = members[choice];
+    ids.clear();
+    for (size_t i = 0; i < rows.size(); ++i)
+      if (Accepts(rows[i], field, choice))
+        ids.push_back(i);
+  };
+  for (const auto& choice : selected)
+    members.try_emplace(choice);
+  if (field >= FROM_YEAR || field == TITLE)
+    for (const auto& entry : members)
+      indexChoice(entry.first);
+
+  int focus = 0;
+  for (;;)
+  {
+    std::vector<unsigned> hits(rowCount);
+    for (const auto& choice : selected)
+      for (const auto id : members.at(choice))
+        ++hits[id];
+    const auto total = std::count_if(hits.begin(), hits.end(), [](unsigned n) { return n > 0; });
+    dialog.Reset();
+    dialog.SetHeading(GameFilterLabel(field));
+    dialog.Add(StringUtils::Format("{} ({})", g_localizeStrings.Get(186),
+                                   selected.empty() ? rowCount : total));
+    dialog.Add(StringUtils::Format("{} ({})", DisplayValue(""), rowCount));
+    if (field == TITLE)
+      dialog.Add(g_localizeStrings.Get(137));
+    const int firstChoice = field == TITLE ? 3 : 2;
+    Selections options;
+    for (const auto& entry : members)
+    {
+      const auto& value = entry.first;
+      const auto& ids = entry.second;
+      const bool checked = std::any_of(selected.begin(), selected.end(), [&](const auto& v) {
+        return StringUtils::EqualsNoCase(v, value);
+      });
+      if (ids.empty() && !checked)
+        continue;
+      size_t next = ids.size();
+      if (checked)
+        next = selected.size() == 1 ? rowCount :
+               total - std::count_if(ids.begin(), ids.end(), [&](size_t id) { return hits[id] == 1; });
+      else if (field < FROM_YEAR)
+        next = total + std::count_if(ids.begin(), ids.end(), [&](size_t id) { return !hits[id]; });
+      options.push_back(value);
+      dialog.Add(StringUtils::Format("{}{} ({})", checked ? "[x] " : "", DisplayValue(value), next));
+    }
+    dialog.SetSelected(focus);
+    dialog.Open();
+    if (!dialog.IsConfirmed())
+      return;
+    focus = dialog.GetSelectedItem();
+    if (focus == 0)
+    {
+      draft[field] = std::move(selected);
+      return;
+    }
+    if (focus == 1)
+    {
+      selected.clear();
+      continue;
+    }
+    if (field == TITLE && focus == 2)
+    {
+      std::string term;
+      if (CGUIKeyboardFactory::ShowAndGetInput(term, g_localizeStrings.Get(369), false) &&
+          !StringUtils::Trim(term).empty())
+      {
+        indexChoice(term);
+        if (members.at(term).empty())
+          KODI::MESSAGING::HELPERS::ShowOKDialogText(369, StringUtils::Format("{} (0)", term));
+        else
+          focus = firstChoice + std::count_if(members.begin(), members.find(term),
+                                              [](const auto& entry) { return !entry.second.empty(); });
+      }
+      continue;
+    }
+    if (focus < firstChoice || static_cast<size_t>(focus - firstChoice) >= options.size())
+      return;
+    const auto& value = options[focus - firstChoice];
+    auto it = std::find_if(selected.begin(), selected.end(), [&](const auto& v) {
+      return StringUtils::EqualsNoCase(v, value);
+    });
+    if (it != selected.end())
+      selected.erase(it);
+    else if (field >= FROM_YEAR)
+      selected = {value};
+    else
+      selected.push_back(value);
+  }
+}
+}
+
+bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemList& items)
+{
+  const auto& filters = items.IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
+  const bool baseFiltered = CGUIMediaWindow::GetFilteredItems(filter, items);
+  const bool custom = !items.IsPath(GameSystemsPath) &&
+      (items.IsPath("xboxgames://installed/") || URIUtils::IsProtocol(items.GetPath(), "consoles")) &&
+      std::any_of(filters.begin(), filters.end(), [](const auto& field) { return !field.empty(); });
+  if (custom)
+  {
+    CFileItemList matches;
+    for (const auto& item : items)
+      if (item->IsParentFolder() || Matches(*item, filters)) matches.Add(item);
+    items.ClearItems();
+    items.Append(matches);
+  }
+  std::string first;
+  bool mixed = false;
+  for (const auto& item : items)
+  {
+    if (item->m_bIsFolder) continue;
+    const auto platform = item->GetProperty("game.platform").asString();
+    if (first.empty()) first = platform;
+    else if (first != platform) { mixed = true; break; }
+  }
+  m_vecItems->SetProperty("XboxMixedPlatforms", mixed ? "true" : "false");
+  return baseFiltered || custom;
+}
+
+void CGUIWindowPrograms::EditGameFilters()
+{
+  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+  if (!dialog)
+    return;
+  struct Preview
+  {
+    std::atomic<bool> obsolete{false};
+    std::vector<std::string> held;
+    ~Preview()
+    {
+      for (const auto& path : held)
+        CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
+    }
+  };
+  std::shared_ptr<Preview> preview;
+  auto& filters = m_vecItems->IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
+  auto draft = filters;
+  int focus = TITLE;
+  for (;;)
+  {
+    if (preview)
+      preview->obsolete = true;
+    preview.reset();
+    CFileItemList matches;
+    int count = 0;
+    const bool prepareCovers = draft != filters && m_guiState && m_viewControl.GetCurrentControl() == 500;
+    for (const auto& item : *m_unfilteredItems)
+      if (!item->m_bIsFolder && Matches(*item, draft))
+      {
+        ++count;
+        if (prepareCovers) matches.Add(item);
+      }
+    if (prepareCovers)
+    {
+      auto order = m_guiState->GetSortMethod();
+      order.sortOrder = m_guiState->GetSortOrder();
+      matches.Sort(order);
+      std::vector<std::string> paths;
+      for (int i = 0; i < std::min(12, count); ++i)
+      {
+        const auto path = matches[i]->GetArt(matches[i]->HasArt("wall") ? "wall" : "poster");
+        if (!path.empty())
+          paths.push_back(path);
+      }
+      preview = std::make_shared<Preview>();
+      CServiceBroker::GetJobManager()->Submit([page = preview, paths = std::move(paths)] {
+        for (const auto& path : paths)
+        {
+          if (page->obsolete)
+            break;
+          CTextureArray image;
+          CServiceBroker::GetGUI()->GetLargeTextureManager().GetImage(path, image, true, false);
+          page->held.push_back(path);
+        }
+      });
+    }
+    dialog->Reset();
+    dialog->SetHeading(39332);
+    for (int i = TITLE; i < FIELD_COUNT; ++i)
+      dialog->Add(GameFilterLabel(i) + "   " + Describe(draft[i]));
+    dialog->Add(StringUtils::Format(g_localizeStrings.Get(39337), count));
+    dialog->Add(g_localizeStrings.Get(13007));
+    dialog->SetSelected(focus);
+    dialog->Open();
+    if (!dialog->IsConfirmed())
+      return;
+    focus = dialog->GetSelectedItem();
+    if (focus == FIELD_COUNT)
+    {
+      filters = draft;
+      OnFilterItems("");
+      m_focusAfterFilter = true;
+      return;
+    }
+    if (focus == FIELD_COUNT + 1)
+    {
+      draft = {};
+      focus = TITLE;
+      continue;
+    }
+    if (focus < TITLE || focus >= FIELD_COUNT)
+      return;
+    EditField(*dialog, focus, draft, *m_unfilteredItems);
   }
 }
 
@@ -112,6 +512,10 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   {
   case GUI_MSG_WINDOW_DEINIT:
     {
+      m_focusAfterFilter = false;
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      m_preview.Clear();
+#endif
       m_overviewPath.clear();
       m_gameOverview.reset();
       SetProperty("XboxGameOverview", {});
@@ -124,6 +528,8 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
     {
       m_dlgProgress = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogProgress>(WINDOW_DIALOG_PROGRESS);
 
+      if (IsGameCollection(message.GetStringParam(0)) || message.GetStringParam(0) == GameSystemsPath)
+        m_vecItems->SetPath(message.GetStringParam(0));
       // is this the first time accessing this window?
       if (m_vecItems->GetPath() == "?" && message.GetStringParam().empty())
         message.SetStringParam(CMediaSourceSettings::GetInstance().GetDefaultSource("programs"));
@@ -135,8 +541,13 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
 #ifdef _XBOX
+      if (message.GetSenderId() == 19 && (m_vecItems->IsPath("xboxgames://installed/") || URIUtils::IsProtocol(m_vecItems->GetPath(), "consoles")))
+      {
+        EditGameFilters();
+        return true;
+      }
       if (message.GetSenderId() == 634 && m_viewControl.GetCurrentControl() == 500 &&
-          URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
+          (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::IsProtocol(m_vecItems->GetPath(), "consoles")))
       {
         auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
         if (!dialog)
@@ -181,18 +592,27 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
         BrowseXboxGameSaves();
         return true;
       }
-      if (message.GetSenderId() == 629 && m_dlgProgress &&
-          m_vecItems->GetPath() == "xboxgames://installed/")
+      if (message.GetSenderId() == 629 && m_vecItems->IsPath("consoles://library/snes/"))
       {
-        // Discover titles copied since the last visit before reading sidecars.
-        XFILE::CXboxGamesDirectory::InvalidateCache();
-        if (!Update("xboxgames://installed/"))
-          return true;
-        const auto scan = ScanXboxGameMetadata(*m_unfilteredItems, *m_dlgProgress);
+        m_vecItems->RemoveDiscCache(WINDOW_PROGRAMS);
+        m_vecItems->RemoveDiscCache(SnesIndexCache);
+        Update("consoles://library/snes/");
+        return true;
+      }
+      if (message.GetSenderId() == 629 && m_dlgProgress &&
+          (m_vecItems->IsPath("xboxgames://installed/") || IsGameCollection(m_vecItems->GetPath())))
+      {
+        const auto scan = ScanXboxGameMetadata(*m_dlgProgress);
         if (scan == XboxGameScanResult::Completed)
         {
           XFILE::CXboxGamesDirectory::InvalidateCache();
-          Update("xboxgames://installed/");
+          CFileItemList snes("consoles://library/snes/");
+          snes.RemoveDiscCache(SnesIndexCache);
+          CFileItemList nes("consoles://library/nes/");
+          nes.RemoveDiscCache(NesIndexCache);
+          CFileItemList n64("consoles://library/n64/");
+          n64.RemoveDiscCache(N64IndexCache);
+          Update(std::string(m_vecItems->GetPath()));
         }
         else if (scan == XboxGameScanResult::Failed)
         {
@@ -206,6 +626,13 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
       {
         int iAction = message.GetParam1();
         int iItem = m_viewControl.GetSelectedItem();
+        if (URIUtils::IsProtocol(m_vecItems->GetPath(), "consoles") &&
+            (iAction == ACTION_SELECT_ITEM || iAction == ACTION_MOUSE_LEFT_CLICK) &&
+            iItem >= 0 && iItem < m_vecItems->Size() && !(*m_vecItems)[iItem]->m_bIsFolder)
+        {
+          OnPlayMedia(iItem);
+          return true;
+        }
         if (iAction == ACTION_PLAYER_PLAY)
         {
           OnPlayMedia(iItem);
@@ -232,7 +659,7 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
   if (item)
   {
 #ifdef _XBOX
-    if (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") && !item->m_bIsFolder)
+    if ((URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")) && !item->m_bIsFolder)
     {
       buttons.Add(CONTEXT_BUTTON_INFO, 14116);
       buttons.Add(CONTEXT_BUTTON_NAVIGATE, 39323);
@@ -252,12 +679,12 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
 
 #ifdef _XBOX
   if (button == CONTEXT_BUTTON_NAVIGATE && item && !item->m_bIsFolder &&
-      URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
+      (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")))
   {
     ShowXboxGameSaves(*item);
     return true;
   }
-  if (button == CONTEXT_BUTTON_INFO && item && URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames"))
+  if (button == CONTEXT_BUTTON_INFO && item && (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")))
   {
     OnItemInfo(itemNumber);
     return true;
@@ -279,6 +706,8 @@ bool CGUIWindowPrograms::OnAddMediaSource()
 void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
 {
   CGUIMediaWindow::OnPrepareFileItems(items);
+  if ((IsGameCollection(items.GetPath()) || items.IsPath(GameSystemsPath)) && items.Size() && items[0]->IsParentFolder())
+    items.Remove(0);
   if (!items.IsPath("sources://programs/") ||
       (!items.IsEmpty() && m_guiState->DisableAddSourceButtons()))
     return;
@@ -297,28 +726,59 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   if (m_thumbLoader.IsLoading())
     m_thumbLoader.StopThread();
 
+  if (m_vecItems->IsPath(GameSystemsPath) && IsGameCollection(strDirectory))
+    m_gameFilters = {};
+  std::string restore;
+  if (URIUtils::IsProtocol(strDirectory, "consoles"))
+  {
+    CFileItemList transient(strDirectory);
+    transient.RemoveDiscCache(WINDOW_PROGRAMS);
+    CXBMCTinyXML doc;
+    if (doc.LoadFile(SnesReturnFile) && doc.RootElement())
+    {
+      const auto* root = doc.RootElement();
+      if (const char* rom = root->Attribute("rom"))
+        restore = rom;
+      auto& savedFilters = strDirectory == "consoles://library/snes/" ? m_snesFilters : m_gameFilters;
+      savedFilters = {};
+      for (auto* choice = root->FirstChildElement("choice"); choice; choice = choice->NextSiblingElement("choice"))
+      {
+        int field = -1;
+        if (choice->QueryIntAttribute("field", &field) == TIXML_SUCCESS && field >= 0 &&
+            field < FIELD_COUNT && choice->GetText())
+          savedFilters[field].push_back(choice->GetText());
+      }
+    }
+  }
+  const auto start = std::chrono::steady_clock::now();
   if (!CGUIMediaWindow::Update(strDirectory, updateFilterPath))
     return false;
 
-  if (CLog::IsLogLevelLogged(LOGDEBUG) && URIUtils::IsProtocol(strDirectory, "xboxgames"))
+  if (URIUtils::IsProtocol(strDirectory, "xboxgames") || IsGameCollection(strDirectory))
   {
     MM_STATISTICS memory{};
     memory.Length = sizeof(memory);
     if (MmQueryStatistics(&memory) == STATUS_SUCCESS)
     {
       const auto pageKiB = PAGE_SIZE / 1024;
-      CLog::Log(LOGDEBUG, "Xbox Games view ready: {} entries, {} KiB available",
+      CLog::Log(LOGNOTICE, "Xbox Games view ready in {} ms: {} entries, {} KiB available",
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count(),
                 m_vecItems->Size(), memory.AvailablePages * pageKiB);
     }
   }
 
+  if (!restore.empty())
+  {
+    m_viewControl.SetSelectedItem(restore);
+    XFILE::CFile::Delete(SnesReturnFile);
+  }
   m_overviewPath.clear();
   m_gameOverview.reset();
   SetProperty("XboxGameOverview", {});
 #ifdef _XBOX
   // The native game list supplies its own covers. Let the view load visible
   // artwork instead of caching every installed game's image on entry.
-  if (!URIUtils::IsProtocol(strDirectory, "xboxgames"))
+  if (!URIUtils::IsProtocol(strDirectory, "xboxgames") && !URIUtils::IsProtocol(strDirectory, "consoles"))
 #endif
     m_thumbLoader.Load(*m_vecItems);
   return true;
@@ -335,9 +795,153 @@ bool CGUIWindowPrograms::OnPlayMedia(int iItem, const std::string&)
 #endif
 
   if (pItem->m_bIsFolder) return false;
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  m_preview.Clear();
+#endif
 
 #ifdef _XBOX
-  const auto& path = pItem->GetPath();
+  return LaunchLibraryGame(pItem, true);
+#else
+  return false;
+#endif
+}
+
+bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromWall)
+{
+#ifdef _XBOX
+  auto path = pItem->GetPath();
+#ifdef KODI_XODK_APPLICATION
+  auto emulator = pItem->GetProperty("snes.emulator").asString();
+  auto launchMode = pItem->GetProperty("game.launchmode").asString();
+  auto crc = pItem->GetProperty("n64.crc").asString();
+  const auto& variants = pItem->GetProperty("game.other");
+  if (variants.isArray() && variants.size())
+  {
+    auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+    if (!dialog) return false;
+    dialog->Reset();
+    dialog->SetHeading(pItem->GetLabel());
+    std::vector<int> options;
+    auto add = [&](int index, const std::string& method, const std::string& file) {
+      if (fromWall && !m_gameFilters[METHOD].empty() &&
+          !Accepts(m_gameFilters[METHOD], METHOD, method)) return;
+      options.push_back(index);
+      if (method == "Native port" && variants.size() == 1)
+        dialog->Add("Native Xbox port");
+      else if (method == "Emulated" && pItem->GetProperty("game.platform").asString() == "Nintendo 64" &&
+               variants.size() == 1 && pItem->GetProperty("game.method").asString().find("Native port") != std::string::npos)
+        dialog->Add("Nintendo 64 (Surreal64)");
+      else
+        dialog->Add(method + "  (" + file + ")");
+    };
+    add(-1, pItem->GetProperty("game.primarymethod").asString(), path);
+    for (unsigned i = 0; i < variants.size(); ++i)
+      add(i, variants[i]["method"].asString(), variants[i]["path"].asString());
+    if (options.empty()) return false;
+    int selected = options.front();
+    if (options.size() > 1)
+    {
+      dialog->Open();
+      if (!dialog->IsConfirmed()) return false;
+      selected = options.at(dialog->GetSelectedItem());
+    }
+    if (selected >= 0)
+    {
+      path = variants[selected]["path"].asString();
+      emulator = variants[selected]["emulator"].asString();
+      launchMode = variants[selected]["launchMode"].asString();
+      crc = variants[selected]["crc"].asString();
+    }
+  }
+  if (!emulator.empty())
+  {
+    struct LaunchData
+    {
+      uint32_t magic = 0xEE456777;
+      char rom[300]{}, returnTitle[100]{}, returnDirectory[350]{};
+      uint8_t options[3]{}, reserved[2315]{};
+    } data;
+    static_assert(sizeof(data) == xodk::title::LAUNCH_DATA_BYTES);
+    char image[512]{};
+    const bool n64 = launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo 64";
+    const bool nes = launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo (NES)";
+    const auto dir = URIUtils::GetDirectory(emulator);
+    std::array<uint32_t, xodk::title::LAUNCH_DATA_BYTES / sizeof(uint32_t)> mame{};
+    const bool useMame = StringUtils::StartsWith(launchMode, "mame2026:");
+    if (useMame)
+    {
+      const auto value = launchMode.substr(9);
+      if (!StringUtils::IsNaturalNumber(value) || value.size() > 4) return false;
+      const auto index = static_cast<unsigned>(std::stoul(value));
+      XFILE::CFile core;
+      if (index >= 5397 || !core.Open(emulator) || core.GetLength() != 44048384) return false;
+      mame[0] = 2; // MAMEoX LAUNCH_RUN_GAME
+      mame[1] = 5397;
+      mame[2] = index;
+    }
+    const bool externalRom = launchMode == "pointer";
+    if (!externalRom && !StringUtils::StartsWithNoCase(path, dir)) return false;
+    auto rom = externalRom ? path : "D:\\" + path.substr(dir.size());
+    if (launchMode == "id")
+    {
+      rom = URIUtils::GetFileName(path);
+      URIUtils::RemoveExtension(rom);
+    }
+    if (n64 && !crc.empty())
+    {
+      auto* history = fopen("E:\\TDATA\\64ce64ce\\Tmp.ini", "wb");
+      if (!history) return false;
+      const auto bytes = fprintf(history, "[History]\r\nromname=Emustation Loader\r\nromCRC=%s\r\n",
+                                 StringUtils::ToLower(std::as_const(crc)).c_str());
+      const auto closed = fclose(history);
+      if (bytes < 0 || closed != 0) return false;
+    }
+    if (!xodk::title::GetImagePath(image, sizeof(image)))
+      return false;
+    const std::string current(image);
+    const auto split = current.find_last_of("\\/;");
+    if (split == std::string::npos || split >= sizeof(data.returnDirectory) ||
+        current.size() - split - 1 >= sizeof(data.returnTitle) || rom.size() >= sizeof(data.rom))
+      return false;
+    memcpy(data.returnDirectory, image, split);
+    strcpy(data.returnTitle, image + split + 1);
+    strcpy(data.rom, rom.c_str());
+
+    CXBMCTinyXML doc;
+    auto* root = new TiXmlElement("snes");
+    doc.LinkEndChild(root);
+    root->SetAttribute("rom", pItem->GetPath().c_str());
+    if (fromWall && IsGameCollection(m_vecItems->GetPath()))
+      root->SetAttribute("collection", m_vecItems->GetPath().c_str());
+    for (int field = 0; field < FIELD_COUNT; ++field)
+      for (const auto& value : m_gameFilters[field])
+      {
+        auto* choice = new TiXmlElement("choice");
+        choice->SetAttribute("field", field);
+        choice->LinkEndChild(new TiXmlText(value.c_str()));
+        root->LinkEndChild(choice);
+      }
+    if (doc.SaveFile(SnesReturnFile))
+    {
+      if (nes || externalRom)
+      {
+        // Both installed CoinOPS NES cores read the selected ROM from game.txt.
+        const auto pointer = URIUtils::AddFileToFolder(dir, "game.txt");
+        FILE* file = rom.size() < 99 && XFILE::CFile::Exists(path) ? fopen(pointer.c_str(), "wb") : nullptr;
+        if (file)
+        {
+          const bool written = fwrite(rom.data(), 1, rom.size(), file) == rom.size();
+          if (fclose(file) == 0 && written)
+            CXBOXUtil::LaunchExecutable(emulator, nullptr, path);
+        }
+      }
+      else CXBOXUtil::LaunchExecutable(emulator, useMame ? static_cast<const void*>(mame.data()) : &data, path);
+    }
+    XFILE::CFile::Delete(SnesReturnFile);
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not launch the game.");
+    return false;
+  }
+#endif
   if (URIUtils::IsDOSPath(path) && URIUtils::HasExtension(path, ".xbe"))
   {
     CXBOXUtil::LaunchExecutable(path);
@@ -353,7 +957,7 @@ std::string CGUIWindowPrograms::GetStartFolder(const std::string &dir)
   std::string lower(dir); StringUtils::ToLower(lower);
 #ifdef _XBOX
   if (lower == "games")
-    return "xboxgames://installed/";
+    return GameSystemsPath;
 #endif
   if (lower == "plugins" || lower == "addons")
     return "addons://sources/executable/";
@@ -403,7 +1007,7 @@ void CGUIWindowPrograms::OnItemInfo(int iItem)
 
   CFileItemPtr item = m_vecItems->Get(iItem);
 #ifdef _XBOX
-  if (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") && !item->m_bIsFolder)
+  if (URIUtils::HasExtension(item->GetPath(), ".xbe") && !item->m_bIsFolder)
   {
     ShowXboxGameInfo(*item);
     return;

@@ -71,6 +71,9 @@
 #include "filesystem/DirectoryCache.h"
 #include "filesystem/PluginDirectory.h"
 #include "filesystem/SpecialProtocol.h"
+#ifdef KODI_XODK_APPLICATION
+#include "platform/xbox/filesystem/SnesLibrary.h"
+#endif
 #include "guilib/GUIAudioManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "input/keyboard/KeyboardLayoutManager.h"
@@ -669,6 +672,10 @@ bool CApplication::Initialize()
   if (!profileManager->UsingLoginScreen())
     CServiceBroker::GetServiceAddons().Start();
 
+#ifdef KODI_XODK_APPLICATION
+  if (CServiceBroker::GetGUI()->GetWindowManager().Initialized() && !profileManager->UsingLoginScreen() && XFILE::CFile::Exists(SnesReturnFile))
+    CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_PROGRAMS, GameReturnFolder());
+#endif
   CLog::Log(LOGINFO, "initialize done");
 
   const auto appPower = GetComponent<CApplicationPowerHandling>();

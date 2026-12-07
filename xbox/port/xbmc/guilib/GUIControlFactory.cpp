@@ -20,6 +20,47 @@
 #include "GUIFixedListContainer.h"
 #include "GUIFontManager.h"
 #include "GUIImage.h"
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+#include "FileItem.h"
+#include "GUIComponent.h"
+#include "GUIWindowManager.h"
+#include "ServiceBroker.h"
+#include "programs/GUIWindowPrograms.h"
+
+namespace
+{
+class CGameCoverImage final : public CGUIImage
+{
+public:
+  using CGUIImage::CGUIImage;
+  CGameCoverImage* Clone() const override { return new CGameCoverImage(*this); }
+  // The list overlay can display decoded frames without a backing skin texture.
+  CRect CalcRenderRegion() const override { return CGUIControl::CalcRenderRegion(); }
+  void UpdateInfo(const CGUIListItem* item) override
+  {
+    CGUIImage::UpdateInfo(item);
+    m_game = item && item->IsFileItem() ? static_cast<const CFileItem*>(item)->GetPath() : "";
+  }
+  void Process(unsigned int now, CDirtyRegionList& regions) override
+  {
+    CGUIImage::Process(now, regions);
+    auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
+    const unsigned frame = window ? window->PreviewFrame(m_game) : 0;
+    if (frame != m_lastFrame) MarkDirtyRegion();
+    m_lastFrame = frame;
+  }
+  void Render() override
+  {
+    auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
+    if (!window || !window->DrawGamePreview(m_game, CRect(m_posX, m_posY, m_posX+m_width, m_posY+m_height)))
+      CGUIImage::Render();
+  }
+private:
+  std::string m_game;
+  unsigned m_lastFrame{};
+};
+}
+#endif
 #include "GUIInfoManager.h"
 #include "GUILabelControl.h"
 #include "GUIListContainer.h"
@@ -1459,6 +1500,11 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
     case CGUIControl::GUICONTROL_IMAGE:
     {
       // use a bordered texture if we have <bordersize> or <bordertexture> specified.
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      if (parentID == WINDOW_PROGRAMS && pControlNode->FirstChildElement("gamepreview"))
+        control = new CGameCoverImage(parentID, id, posX, posY, width, height, texture);
+      else
+#endif
       if (borderTexture.filename.empty() && borderStr.empty())
         control = new CGUIImage(parentID, id, posX, posY, width, height, texture);
       else

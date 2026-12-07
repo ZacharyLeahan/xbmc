@@ -317,16 +317,14 @@ bool CTexture::LoadFromFileInternal(const std::string& texturePath,
 
   IImage* pImage;
 
-  if (xboxIcon || URIUtils::HasExtension(texturePath, ".tbn"))
-  {
-    if (buf.size() >= 8 && std::memcmp(buf.data(), "\x89PNG\r\n\x1a\n", 8) == 0)
-      pImage = ImageFactory::CreateLoaderFromMimeType("image/png");
-    else if (buf.size() >= 2 && buf[0] == 0xff && buf[1] == 0xd8)
-      pImage = ImageFactory::CreateLoaderFromMimeType("image/jpeg");
-    else
-      pImage = new CXboxPackedImage();
-  }
-  else if(strMimeType.empty())
+  // Installed dashboard artwork can contain PNG data under a JPEG or TBN name.
+  if (buf.size() >= 8 && std::memcmp(buf.data(), "\x89PNG\r\n\x1a\n", 8) == 0)
+    pImage = ImageFactory::CreateLoaderFromMimeType("image/png");
+  else if (buf.size() >= 2 && buf[0] == 0xff && buf[1] == 0xd8)
+    pImage = ImageFactory::CreateLoaderFromMimeType("image/jpeg");
+  else if (xboxIcon || URIUtils::HasExtension(texturePath, ".tbn"))
+    pImage = new CXboxPackedImage();
+  else if (strMimeType.empty())
     pImage = ImageFactory::CreateLoader(texturePath);
   else
     pImage = ImageFactory::CreateLoaderFromMimeType(strMimeType);

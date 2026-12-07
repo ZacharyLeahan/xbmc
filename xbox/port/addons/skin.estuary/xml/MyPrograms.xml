@@ -2,16 +2,55 @@
 <window>
 	<defaultcontrol always="true">52</defaultcontrol>
 	<backgroundcolor>background</backgroundcolor>
-	<views>50,52,55,500,560</views>
+	<views>50,52,55,500,560,561</views>
 	<menucontrol>9000</menucontrol>
 	<controls>
 		<include>DefaultBackground</include>
 		<control type="group">
 			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
-			<include>View_50_List</include>
+			<control type="panel" id="561">
+                <visible>Container.Content(gameplatforms)</visible>
+                <left>64</left><top>115</top><width>1792</width><height>855</height>
+                <orientation>vertical</orientation><viewtype label="Games">icon</viewtype>
+                <onleft>561</onleft><onright>561</onright><onup>561</onup><ondown>561</ondown>
+                <itemlayout width="448" height="285">
+                    <control type="image"><left>8</left><top>8</top><width>432</width><height>265</height><texture colordiffuse="58233441">colors/white.png</texture></control>
+                    <control type="image"><left>72</left><top>55</top><width>304</width><height>100</height><aspectratio>keep</aspectratio><texture fallback="DefaultAddonGame.png">$VAR[XboxGamePickerLogo]</texture></control>
+                    <control type="label"><left>12</left><top>176</top><width>424</width><height>60</height><align>center</align><aligny>center</aligny><font>font30</font><label>$INFO[ListItem.Label]</label></control>
+                </itemlayout>
+                <focusedlayout width="448" height="285">
+                    <control type="image"><left>8</left><top>8</top><width>432</width><height>265</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                    <control type="image"><left>72</left><top>55</top><width>304</width><height>100</height><aspectratio>keep</aspectratio><texture fallback="DefaultAddonGame.png">$VAR[XboxGamePickerLogo]</texture></control>
+                    <control type="label"><left>12</left><top>176</top><width>424</width><height>60</height><align>center</align><aligny>center</aligny><font>font30</font><label>$INFO[ListItem.Label]</label></control>
+                </focusedlayout>
+            </control>
+            <include>View_50_List</include>
+            <control type="image">
+                <visible>Control.IsVisible(50) + Container.Content(games)</visible>
+                <gamepreview>true</gamepreview>
+                <right>0</right><width>592</width><top>list_top_offset</top><bottom>list_bottom_offset</bottom>
+                <texture>-</texture>
+            </control>
+			<control type="group">
+				<visible>Control.IsVisible(50) + Container.Content(games) + !ListItem.IsParentFolder</visible>
+				<left>38</left><width>520</width>
+				<top>list_top_offset</top><bottom>list_bottom_offset</bottom>
+				<control type="label">
+					<height>80</height><font>font36_title</font>
+					<label>$INFO[Container(50).ListItem.Label]</label><scroll>true</scroll>
+				</control>
+				<control type="textbox">
+					<top>95</top><bottom>0</bottom>
+					<label>$INFO[Window.Property(XboxGameOverview)]</label>
+					<autoscroll delay="10000" time="3000" repeat="10000">Skin.HasSetting(AutoScroll)</autoscroll>
+				</control>
+			</control>
 			<include>View_52_IconWall</include>
 			<include>View_55_WideList</include>
-			<include>View_500_Wall</include>
+			<include content="View_500_Wall">
+				<param name="animate" value="false" />
+				<param name="preload" value="4" />
+			</include>
 			<control type="group">
 				<visible>Control.IsVisible(560)</visible>
 				<include content="ListContainer">
@@ -30,7 +69,8 @@
 					<orientation>vertical</orientation>
 				</control>
 				<control type="image">
-					<right>18</right><width>540</width>
+					<gamepreview>true</gamepreview>
+                    <right>18</right><width>540</width>
 					<centertop>50%</centertop><height>780</height>
 					<aspectratio>keep</aspectratio>
 					<texture background="true">$INFO[ListItem.Art(boxfront)]</texture>
@@ -59,21 +99,42 @@
 			<control type="group">
 				<include>OpenClose_Left</include>
 				<include>Visible_Left</include>
-				<visible>Control.IsVisible(55)</visible>
-				<include>ListThumbInfoPanel</include>
+				<visible>Control.IsVisible(55) + !Container.Content(games)</visible>
+                <include>ListThumbInfoPanel</include>
+            </control>
+            <control type="group">
+                <visible>Control.IsVisible(55) + Container.Content(games)</visible>
+                <left>30</left><width>534</width><top>list_top_offset</top><bottom>list_bottom_offset</bottom>
+                <control type="image">
+                    <gamepreview>true</gamepreview>
+                    <top>8</top><width>534</width><height>460</height>
+                    <aspectratio>keep</aspectratio><texture background="true">$INFO[Container(55).ListItem.Icon]</texture>
+                </control>
+                <control type="textbox">
+                    <top>496</top><bottom>0</bottom><width>534</width>
+                    <label>$INFO[Window.Property(XboxGameOverview)]</label>
+                </control>
 			</control>
 			<control type="group">
 				<visible>String.StartsWith(Container.FolderPath,xboxgames://)</visible>
 				<include content="TopBar">
-					<param name="breadcrumbs_label" value="$LOCALIZE[15016]" />
+					<param name="breadcrumbs_label" value="Xbox" />
 				</include>
 			</control>
 			<control type="group">
-				<visible>!String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+				<visible>!String.StartsWith(Container.FolderPath,xboxgames://) + !String.StartsWith(Container.FolderPath,consoles://)</visible>
 				<include content="TopBar">
 					<param name="breadcrumbs_label" value="$LOCALIZE[10001]" />
 				</include>
 			</control>
+			<control type="group">
+                <visible>String.StartsWith(Container.FolderPath,consoles://)</visible>
+                <include content="TopBar">
+                    <param name="breadcrumbs_label" value="Games" />
+                    <param name="sublabel" value="$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]" />
+                </include>
+            </control>
+            <include>XboxGamePlatformHeader</include>
 			<include content="BottomBar">
 				<param name="info_visible" value="true" />
 			</include>
@@ -93,12 +154,12 @@
                     <control type="button" id="634">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[39331]</label>
-                        <visible>Control.IsVisible(500) + Container.Content(games) + String.StartsWith(Container.FolderPath,xboxgames://)</visible>
+                        <visible>Control.IsVisible(500) + Container.Content(games) + [String.StartsWith(Container.FolderPath,xboxgames://) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
                     </control>
                     <control type="button" id="629">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[653]</label>
-                        <visible>String.IsEqual(Container.FolderPath,xboxgames://installed/)</visible>
+                        <visible>[String.IsEqual(Container.FolderPath,xboxgames://installed/) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
                     </control>
                     <control type="button" id="625">
                         <include>MediaMenuItemsCommon</include>
@@ -164,5 +225,20 @@
 				<include>MediaMenuNowPlaying</include>
 			</control>
 		</control>
+        <control type="group">
+            <visible>Control.HasFocus(500) + Container(500).Scrolling + Container.SortMethod(1) + !System.HasActiveModalDialog</visible>
+            <animation effect="fade" start="100" end="0" time="100">Hidden</animation>
+            <control type="image">
+                <centerleft>50%</centerleft><centertop>50%</centertop>
+                <width>132</width><height>108</height>
+                <texture colordiffuse="ED182028">colors/white.png</texture>
+            </control>
+            <control type="label">
+                <centerleft>50%</centerleft><centertop>50%</centertop>
+                <width>132</width><height>108</height>
+                <align>center</align><aligny>center</aligny><font>font_MainMenu</font>
+                <label>$INFO[Container(500).ListItem.SortLetter]</label>
+            </control>
+        </control>
 	</controls>
 </window>

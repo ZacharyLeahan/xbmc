@@ -89,6 +89,7 @@ public:
   void ApplyAxesConfigs();
 
   uint32_t TranslateButton();
+  uint8_t GetTriggerPressure() const;
 
 private:
   bool IsButtonActive() const { return m_ButtonIdx != -1; }

@@ -18,7 +18,7 @@ public:
   CXBOXUtil(void);
   virtual ~CXBOXUtil(void);
 
-  static void LaunchExecutable(const std::string& path);
+  static void LaunchExecutable(const std::string& path, const void* data = nullptr, const std::string& game = {});
   static bool ShortenFileName(std::string& strFileNameAndPath);
   static void RemoveIllegalChars(std::string& strText);
   static std::string GetFatXQualifiedPath(const std::string& strPath);
