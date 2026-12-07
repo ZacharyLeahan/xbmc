@@ -1,6 +1,6 @@
 # Kodi 21.3 Omega on the original Xbox
 
-This branch builds on Team Kodi's 21.3-Omega tag (a3a448d26b). Use the normal
+This branch builds on Kodi 21.3 and includes Team Kodi’s [Omega maintenance updates through `f8815ee40f`](https://github.com/xbmc/xbmc/commit/f8815ee40f49a700c047982d752be4b2a61420e2). Use the normal
 [Windows build instructions](../docs/README.Windows.md) from the repository root.
 Original Xbox builds start in this directory. See the [Games artwork guide](GAMES-ARTWORK.md) for library setup and verification.
 
