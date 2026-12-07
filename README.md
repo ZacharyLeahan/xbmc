@@ -10,7 +10,7 @@ To add an Xbox game, copy its folder to a configured Games source over FTP and c
 
 ## Project intent
 
-Use Windows Kodi Omega as the reference for shared behavior such as filtering movies, seeking, and resuming playback. For original-Xbox features such as launching installed games and managing files from the couch, look to XBMC4Xbox Redux and XBMC4Gamers. Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
+Use Windows Kodi Omega as the reference for shared behavior such as filtering movies, seeking, and resuming playback. For original-Xbox features such as launching installed games and managing files from the couch, look to XBMC4Xbox Redux and XBMC4Gamers. For browsing and launching games across consoles, compare with Rocky5’s XBMC-Emustation. Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
 
 [Contributing to the Xbox port](xbox/CONTRIBUTING.md) · [Working in this repository](AGENTS.md)
 
@@ -32,6 +32,7 @@ The NXDK comparison build requires patches for C++ exceptions and RTTI, among ot
 | [Windows Kodi Omega](xbox/OMEGA-PARITY.md) | Estuary, movie filtering, playback, seeking and resume |
 | [XBMC4Xbox Redux](xbox/REDUX-PARITY.md) | Games, save management, FTP and dashboard behavior |
 | [XBMC4Gamers](xbox/XBMC4GAMERS-PARITY.md) | Per-profile saves, artwork, synopsis metadata and game utilities |
+| [XBMC-Emustation](xbox/XBMC-EMUSTATION-PARITY.md) | Cross-console discovery, artwork, gameplay previews and direct launch |
 | [Kodi4Xbox NXDK port](xbox/KODI4XBOX-PARITY.md) | Original roadmap, implementation progress and open issues |
 
 ## Project credits
