@@ -46,6 +46,7 @@
 #include "utils/XBMCTinyXML.h"
 #ifdef KODI_XODK_APPLICATION
 #include "peripherals/Peripherals.h"
+#include "programs/GameTriggerScroll.h"
 #include "input/actions/Action.h"
 #include "utils/TimeUtils.h"
 #include <xodk/title/title.hpp>
@@ -86,13 +87,13 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
     const auto now = CTimeUtils::GetFrameTime();
     const auto start = pad.GetTriggerStart();
     const unsigned held = now - start;
-    if (start != m_listTriggerStart || direction != m_listTriggerDirection ||
-        (held >= 350 && now - m_listTriggerStep >= 100))
+    const bool first = start != m_listTriggerStart || direction != m_listTriggerDirection;
+    const int step = KODI::GAME::GameTriggerRows(action.GetAmount(), held, now - m_listTriggerStep, first);
+    if (step > 0)
     {
       m_listTriggerStart = start;
       m_listTriggerStep = now;
       m_listTriggerDirection = direction;
-      const int step = 1 + std::min(15u, held / 550);
       if (!m_vecItems->IsEmpty())
         m_viewControl.SetSelectedItem(std::clamp(m_viewControl.GetSelectedItem() + direction * step,
                                                  0, m_vecItems->Size() - 1));
