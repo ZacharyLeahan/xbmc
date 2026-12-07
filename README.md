@@ -8,6 +8,12 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 To add an Xbox game, copy its folder to a configured Games source over FTP and choose **Games → Update library**. On hardware, a title search found the newly installed game and launched it from its cover. On a warm reopen of the Xbox collection, the first 15 covers appeared together about 0.62 seconds after the controller command. Omega also imports XBMC-Emustation lists and remembers your choice when a game has multiple versions. [Retail Games results](xbox/REDUX-PARITY.md)
 
+## Project intent
+
+Use Windows Kodi Omega as the reference for shared behavior such as filtering movies, seeking, and resuming playback. For original-Xbox features such as launching installed games and managing files from the couch, look to XBMC4Xbox Redux and XBMC4Gamers. Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
+
+[Contributing to the Xbox port](xbox/CONTRIBUTING.md) · [Working in this repository](AGENTS.md)
+
 ## Xbox SDK revisions
 
 | Build | SDK version | Upstream commit |
