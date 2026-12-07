@@ -226,18 +226,19 @@
 			</control>
 		</control>
         <control type="group">
-            <visible>Control.HasFocus(500) + Container(500).Scrolling + Container.SortMethod(1) + !System.HasActiveModalDialog</visible>
+            <right>48</right><centertop>50%</centertop>
+            <width>112</width><height>104</height>
+            <visible>Control.HasFocus(500) + Container.Content(games) + Container(500).Scrolling + Container.SortMethod(1) + !System.HasActiveModalDialog</visible>
             <animation effect="fade" start="100" end="0" time="100">Hidden</animation>
             <control type="image">
-                <centerleft>50%</centerleft><centertop>50%</centertop>
-                <width>132</width><height>108</height>
-                <texture colordiffuse="ED182028">colors/white.png</texture>
+                <width>112</width><height>104</height>
+                <texture colordiffuse="F022303B">colors/white.png</texture>
             </control>
             <control type="label">
-                <centerleft>50%</centerleft><centertop>50%</centertop>
-                <width>132</width><height>108</height>
-                <align>center</align><aligny>center</aligny><font>font_MainMenu</font>
-                <label>$INFO[Container(500).ListItem.SortLetter]</label>
+                <width>112</width><height>104</height>
+                <align>center</align><aligny>center</aligny><font>font60</font>
+                <textcolor>white</textcolor>
+                <label>$INFO[ListItem.SortLetter]</label>
             </control>
         </control>
 	</controls>

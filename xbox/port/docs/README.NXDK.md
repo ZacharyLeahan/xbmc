@@ -1,7 +1,7 @@
 # Original Xbox Build Guide
 
 Kodi stays on the **21.3 Omega** baseline. The toolchain uses current upstream
-NXDK pinned to `119ab2f7b04a92a8ac4f4f35e61e0901224656a1` (2026-09-30), plus
+NXDK pinned to `848bc0e9b4cfbc07905b95acd63d7a08f82f89dc`, plus
 recorded exception/RTTI and C/C++ library compatibility patches. See
 [toolchain provenance and runtime limitations](../tools/nxdk/README.md).
 Unpatched upstream NXDK disables C++ exceptions and cannot build this port.

@@ -4,7 +4,7 @@ This branch builds on Team Kodi's 21.3-Omega tag (a3a448d26b). Use the normal
 [Windows build instructions](../docs/README.Windows.md) from the repository root.
 Original Xbox builds start in this directory. See the [Games artwork guide](GAMES-ARTWORK.md) for library setup and verification.
 
-The current hardware-tested application uses [XODK](#xodk-application). The NXDK build below provides a comparison target. See the [Kodi4Xbox NXDK roadmap comparison](KODI4XBOX-PARITY.md), [Redux feature progress](REDUX-PARITY.md), [XBMC4Gamers feature progress](XBMC4GAMERS-PARITY.md), [Windows Omega feature progress](OMEGA-PARITY.md) and [Blu-ray encoding settings](BLURAY-ENCODING.md) for tested workflows and remaining gaps.
+The current hardware-tested application uses [XODK](#xodk-application). The NXDK build below provides a comparison target. The [SDK revisions table](../README.md#xbox-sdk-revisions) lists the release and commit used for each build. See the [Kodi4Xbox NXDK roadmap comparison](KODI4XBOX-PARITY.md), [Redux feature progress](REDUX-PARITY.md), [XBMC4Gamers feature progress](XBMC4GAMERS-PARITY.md), [Windows Omega feature progress](OMEGA-PARITY.md) and [Blu-ray encoding settings](BLURAY-ENCODING.md) for tested workflows and remaining gaps.
 
 ## Build the Xbox application
 
@@ -20,7 +20,7 @@ To enable the FFmpeg movie formats, supply the Xbox FFmpeg installation:
 
 The script stages sources under xbox/build, uses the NXDK selected by NXDK_DIR,
 and generates default.xbe, its companion xiso directory and Kodi.iso in the
-corresponding *-nxdk build directory. The [port notes](port/docs/README.NXDK.md)
+corresponding revision-specific build directory. The default SDK and CMake build directories include the NXDK revision so existing comparison packages remain available. The [port notes](port/docs/README.NXDK.md)
 give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
 ## Source layout
@@ -35,14 +35,22 @@ The Xbox sources come from Nikola Antonić’s separately maintained NXDK port a
 
 ## XODK application
 
-The Xbox fork also builds the full Kodi Omega application with XODK 0.1.8,
+The Xbox fork also builds the full Kodi Omega application with XODK 0.1.11,
 SDL3 and its OpenGL implementation. Use LLVM 21.1.8, NASM, GNU patch, the matching SDK source
-checkout with its lwIP submodule initialized, and a clean FFmpeg n9.2 source tree.
+checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tree.
 
+    # Extract the v0.1.11 release archive, then fetch its matching source.
+    git clone --branch v0.1.11 --depth 1 https://github.com/kooscode/xodk.git /absolute/path/to/xodk-sources
+    git -C /absolute/path/to/xodk-sources submodule update --init third_party/lwip
     export XODK_SDK=/absolute/path/to/installed/xodk
     export XODK_SOURCE=/absolute/path/to/xodk-sources
     bash xbox/xodk/player/build-ffmpeg.sh /absolute/path/to/FFmpeg
     bash xbox/xodk/application/build.sh
+
+With the [v0.1.11 release](https://github.com/kooscode/xodk/releases/tag/v0.1.11),
+the retail Xbox opened the 6,760-title Games wall, served FTP and played a local
+movie with sound over HDMI. Stop returned to the movie library. The standalone
+event check passed all 32 blocked-wait trials in 64 MiB xemu.
 
 Copy the contents of xbox/build/omega-xodk/xiso to a separate application
 directory on the console. The NXDK package has its own build directory.
@@ -56,6 +64,11 @@ The independent event-runtime smoke test can still be built with:
 
     make -f xbox/xodk/Makefile XODK_SDK=/path/to/xodk
 
+Launch the probe from a writable Xbox application directory. It writes
+`kodi-event-check.txt` beside the executable. Check the initial timeout, the
+pre-signaled auto-reset case and all 32 wake/reset trials. Each trial waits
+until the event reports a blocked waiter before signaling it. The output
+includes the longest observed wake time in whole milliseconds.
 
 ### FTP and Games
 

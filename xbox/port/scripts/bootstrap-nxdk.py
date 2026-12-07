@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-REVISION = "119ab2f7b04a92a8ac4f4f35e61e0901224656a1"
+REVISION = "848bc0e9b4cfbc07905b95acd63d7a08f82f89dc"
 PATCHES = [(".", "runtime.patch"), (".", "ac97-playback.patch"), ("lib/libcxx", "libcxx.patch"),
            ("lib/pdclib", "pdclib.patch"),
            ("lib/sdl/SDL2", "sdl-audio-shutdown.patch")]
@@ -20,7 +20,11 @@ def git(directory, *args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=ROOT / ".local/nxdk")
+    parser.add_argument("--print-revision", action="store_true", help="print the pinned upstream commit and exit")
     args = parser.parse_args()
+    if args.print_revision:
+        print(REVISION)
+        return
     sdk = args.directory.resolve()
     patch_dir = ROOT / "tools/nxdk/patches"
     identity = {"upstream": REVISION, "patches": {
@@ -43,9 +47,9 @@ def main():
         print(f"SDK already prepared: {sdk}")
         return
     sdk.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "clone", "https://github.com/XboxDev/nxdk.git", str(sdk)], check=True)
+    subprocess.run(["git", "clone", "--config", "core.autocrlf=false", "https://github.com/XboxDev/nxdk.git", str(sdk)], check=True)
     git(sdk, "checkout", "--detach", REVISION)
-    git(sdk, "submodule", "update", "--init", "--recursive", "--jobs", "8")
+    git(sdk, "-c", "core.autocrlf=false", "-c", "core.longpaths=true", "submodule", "update", "--init", "--recursive", "--jobs", "8")
     for directory, name in PATCHES:
         git(sdk / directory, "apply", "--check", str(patch_dir / name))
         git(sdk / directory, "apply", str(patch_dir / name))

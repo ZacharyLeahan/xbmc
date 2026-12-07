@@ -1,9 +1,6 @@
 # Kodi 21.3 NXDK toolchain
 
-Upstream NXDK is pinned to `119ab2f7b04a92a8ac4f4f35e61e0901224656a1`
-(2026-09-30), upstream HEAD checked on 2026-10-20. Its recursive submodule pins
-are retained. The bootstrap applies the following source patches; no proprietary
-XDK libraries or prebuilt runtime DLLs are used.
+The comparison build pins [XboxDev/nxdk at `848bc0e9`](https://github.com/XboxDev/nxdk/commit/848bc0e9b4cfbc07905b95acd63d7a08f82f89dc) and its recursive submodules. The bootstrap applies the Kodi compatibility patches listed below. The RTTI patch uses C++17-compatible exception declarations for dynamic casts and type identification.
 See [validation results](VALIDATION.md) for the clean build and physical Xbox
 exception/RTTI checks.
 

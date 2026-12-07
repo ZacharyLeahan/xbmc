@@ -12,6 +12,7 @@
 #if defined(KODI_XODK_APPLICATION)
 #include "ServiceBroker.h"
 #include "peripherals/Peripherals.h"
+#include "programs/GameTriggerScroll.h"
 #endif
 #include "GUIListItemLayout.h"
 #include "GUIMessage.h"
@@ -179,14 +180,13 @@ bool CGUIPanelContainer::OnAction(const CAction &action)
     const unsigned int start = pad.GetTriggerStart();
     const bool first = direction != m_triggerDirection || m_triggerTime != start;
     const unsigned int held = now - start;
-    const unsigned int interval = 180 - 80 * action.GetAmount();
-    if (!first && (held < 350 || now - m_triggerStep < interval))
+    const int rows = KODI::GAME::GameTriggerRows(action.GetAmount(), held, now - m_triggerStep, first);
+    if (rows == 0)
       return true;
 
     m_triggerTime = start;
     m_triggerDirection = direction;
     m_triggerStep = now;
-    const int rows = 1 + std::min(15u, held / 550);
     if (!m_items.empty())
     {
       const int last = static_cast<int>(m_items.size()) - 1;

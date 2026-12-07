@@ -1,4 +1,14 @@
-# NXDK update validation - 2026-10-20
+# NXDK update validation
+
+## Upstream revision `848bc0e9`
+
+A clean Windows checkout applied all five Kodi patches and passed the bootstrap’s repeat verification of the SDK, submodule pins and patches. The 64 MiB xemu guest displayed 12 passes and zero failures with the runtime test XBE (`d81b0e592941e37dcee612402d352a4535303bed9814b4113e0e7717f8027454`). The previous SDK also passed the same 12 checks in that guest.
+
+On a clean SDK, the test Makefile previously passed its C++17 and optimization flags to the SDK libraries as well as the probe. That build stopped in the guest during exception testing. The test now scopes those flags to its two objects and leaves the runtime libraries at their SDK defaults. On Windows, use a short SDK path if the LLVM archive command exceeds the host command-line limit.
+
+Full Kodi application and physical-console results for this revision are pending.
+
+## Previous revision `119ab2f7` (2026-10-20)
 
 Kodi remains 21.3 Omega-alpha, working tree based on `a3c61bf`.
 Upstream NXDK HEAD was checked against GitHub and pinned to

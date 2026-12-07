@@ -15,7 +15,7 @@ paths are not download links. Full playback controls and cleanup remain unaccept
 
 Build a useful application with the available SDK first. Capture the limitations
 we encounter so a later SDK effort is driven by working software, measurements
-and small reproductions. The present baseline is upstream NXDK
+and small reproductions. The baseline for the October tests was upstream NXDK
 `119ab2f7b04a92a8ac4f4f35e61e0901224656a1` plus local compatibility patches.
 It is not unmodified NXDK. The exception overlay derives from `xbmc4xbox/nxdk` revision `6200488`; the libc++ and PDCLib
 patches derive from `xbmc4xbox/nxdk-libcxx` revision

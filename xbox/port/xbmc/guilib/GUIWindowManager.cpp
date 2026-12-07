@@ -7,6 +7,9 @@
  */
 
 #include "GUIWindowManager.h"
+#ifdef KODI_XODK_APPLICATION
+#include "platform/xbox/filesystem/SnesLibrary.h"
+#endif
 
 #include "GUIAudioManager.h"
 #include "GUIDialog.h"
@@ -1268,7 +1271,11 @@ void CGUIWindowManager::FrameMove()
     m_deleteWindows.clear();
   }
 
-  CGUIWindow* pWindow = GetWindow(GetActiveWindow());
+  const int activeWindow = GetActiveWindow();
+#ifdef KODI_XODK_APPLICATION
+  CheckHomeGameCollection(activeWindow);
+#endif
+  CGUIWindow* pWindow = GetWindow(activeWindow);
   if (pWindow)
     pWindow->FrameMove();
   // update any dialogs - we take a copy of the vector as some dialogs may close themselves
