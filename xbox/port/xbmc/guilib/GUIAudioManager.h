@@ -21,6 +21,10 @@
  */
 
 #include <map>
+#ifdef KODI_XODK_APPLICATION
+#include <vector>
+#include <SDL3/SDL_audio.h>
+#endif
 #include <string>
 
 #include "GUIComponent.h"
@@ -62,6 +66,11 @@ public:
   void SetVolume(int iLevel);
   void Stop();
 private:
+#ifdef KODI_XODK_APPLICATION
+  void PlaySkinSound(const std::string& name);
+  SDL_AudioStream* m_menuStream{nullptr};
+  std::map<std::string, std::vector<uint8_t>> m_menuSamples;
+#endif
   bool LoadWindowSound(TiXmlNode* pWindowNode, const std::string& strIdentifier, std::string& strFile);
 
   typedef std::map<int, std::string> actionSoundMap;
@@ -78,7 +87,7 @@ private:
   pythonSoundsMap     m_pythonSounds;
 
   std::string          m_strMediaDir;
-  bool                m_bEnabled;
+  bool                m_bEnabled{false};
 
   CCriticalSection    m_cs;
 };

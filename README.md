@@ -2,9 +2,11 @@
 
 This port brings Kodi 21.3 Omega’s movie library and Estuary interface to the original Xbox, alongside a Games library for native Xbox titles, ports and emulated games. On a physical console, the XODK build browses movies by genre, resumes local movies with stereo sound, browses games by cover and transfers files over FTP. The Games wall can launch directly into supported emulators. The Sega 32X edition of *Primal Rage* reached a playable fight from its tile.
 
-Install it alongside your existing dashboard. Native 720p menus are opt-in while the return from playback is tested on hardware. Exit with an FTP client connected also needs a retail retest. A separate NXDK build is available for comparison.
+Install it alongside your existing dashboard. Native 720p menus are opt-in. The current XODK build passed five movie stop/resume cycles on a physical Xbox and returned to Redux with an idle FTP client and during a download. A separate NXDK build is available for comparison.
 
 **Getting started:** [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
+
+To add an Xbox game, copy its folder to a configured Games source over FTP and choose **Games → Update library**. On hardware, searching for “neon” found the newly installed *Neon Roads* and launched it from its cover. The first 15 covers in the Xbox collection took about three seconds to appear. Omega also imports XBMC-Emustation lists and remembers your choice when a game has multiple versions. [Retail Games results](xbox/REDUX-PARITY.md)
 
 ## Feature comparisons
 
@@ -16,6 +18,8 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in while
 | [Kodi4Xbox NXDK port](xbox/KODI4XBOX-PARITY.md) | Original roadmap, implementation progress and open issues |
 
 ## Project credits
+
+The Games launcher also builds on Rocky5’s XBMC-Emustation game-list conventions and Antonic901’s XBMC4Xbox Redux emulator-selection work. [Compatibility, setup and source credits](xbox/GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
 
 * Team Kodi, the XBMC Foundation and contributors maintain the upstream media center and Estuary. This fork is based on their 21.3-Omega release. [Upstream Kodi features and documentation](https://github.com/xbmc/xbmc/blob/21.3-Omega/README.md)
 * Nikola Antonić (antonic901) and the kodi4xbox contributors developed the original NXDK port in a separate repository. Its code reached this fork through Zach’s earlier playback work. [kodi4xbox](https://github.com/xbmc4xbox/kodi4xbox) · [XboxDev project listing](https://github.com/XboxDev/nxdk/wiki/Projects-using-nxdk) · [Earlier playback fork](https://github.com/ZacharyLeahan/kodi4xbox)

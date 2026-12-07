@@ -845,9 +845,41 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     int selected = options.front();
     if (options.size() > 1)
     {
+      const char* preference = "special://profile/game-launchers.xml";
+      auto choicePath = [&](int i) { return i < 0 ? path : variants[i]["path"].asString(); };
+      auto choiceCore = [&](int i) { return i < 0 ? emulator : variants[i]["emulator"].asString(); };
+      CXBMCTinyXML saved;
+      saved.LoadFile(preference);
+      auto* root = saved.RootElement();
+      if (!root)
+      {
+        root = new TiXmlElement("launchers");
+        saved.LinkEndChild(root);
+      }
+      auto* entry = root->FirstChildElement("game");
+      for (; entry; entry = entry->NextSiblingElement("game"))
+        if (entry->Attribute("primary") && path == entry->Attribute("primary")) break;
+      if (entry)
+      {
+        const char* file = entry->Attribute("file");
+        const char* core = entry->Attribute("core");
+        for (size_t i = 0; file && core && i < options.size(); ++i)
+          if (choicePath(options[i]) == file && choiceCore(options[i]) == core)
+            dialog->SetSelected(static_cast<int>(i));
+      }
       dialog->Open();
       if (!dialog->IsConfirmed()) return false;
       selected = options.at(dialog->GetSelectedItem());
+      if (!entry)
+      {
+        entry = new TiXmlElement("game");
+        root->LinkEndChild(entry);
+        entry->SetAttribute("primary", path.c_str());
+      }
+      entry->SetAttribute("file", choicePath(selected).c_str());
+      entry->SetAttribute("core", choiceCore(selected).c_str());
+      if (!saved.SaveFile(preference))
+        CLog::Log(LOGERROR, "Could not save Xbox game launcher preference for {}", path);
     }
     if (selected >= 0)
     {
@@ -867,7 +899,8 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     } data;
     static_assert(sizeof(data) == xodk::title::LAUNCH_DATA_BYTES);
     char image[512]{};
-    const bool n64 = launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo 64";
+    const bool n64 = launchMode == "surreal64" ||
+                     (launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo 64");
     const bool nes = launchMode.empty() && pItem->GetProperty("game.platform").asString() == "Nintendo (NES)";
     const auto dir = URIUtils::GetDirectory(emulator);
     std::array<uint32_t, xodk::title::LAUNCH_DATA_BYTES / sizeof(uint32_t)> mame{};
@@ -884,8 +917,9 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       mame[2] = index;
     }
     const bool externalRom = launchMode == "pointer";
-    if (!externalRom && !StringUtils::StartsWithNoCase(path, dir)) return false;
-    auto rom = externalRom ? path : "D:\\" + path.substr(dir.size());
+    const bool absoluteRom = launchMode == "absolute" || launchMode == "surreal64";
+    if (!externalRom && !absoluteRom && !StringUtils::StartsWithNoCase(path, dir)) return false;
+    auto rom = (externalRom || absoluteRom) ? path : "D:\\" + path.substr(dir.size());
     if (launchMode == "id")
     {
       rom = URIUtils::GetFileName(path);

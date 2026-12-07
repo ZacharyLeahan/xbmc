@@ -435,14 +435,19 @@ void AddIndexedEmulators(GameMap& games, const History& history, bool recent)
     const auto& name = fields[1];
     const auto& path = fields[2];
     const auto& emulator = fields[3];
+    constexpr char surrealPrefix[] = "surreal64:";
+    constexpr size_t crcStart = sizeof(surrealPrefix) - 1;
+    const bool surreal = fields[4].size() == crcStart + 8 && StringUtils::StartsWith(fields[4], surrealPrefix) &&
+                        fields[4].find_first_not_of("0123456789abcdefABCDEF", crcStart) == std::string::npos;
     if (name.empty() || !URIUtils::IsDOSPath(path) || !URIUtils::IsDOSPath(emulator) ||
-        (fields[4] != "relative" && fields[4] != "id" && fields[4] != "pointer" && !StringUtils::StartsWith(fields[4], "mame2026:"))) continue;
+        (!surreal && fields[4] != "absolute" && fields[4] != "relative" && fields[4] != "id" && fields[4] != "pointer" && !StringUtils::StartsWith(fields[4], "mame2026:"))) continue;
     if (recent && !history.count(StringUtils::ToLower(path))) continue;
     auto item = std::make_shared<CFileItem>(path, false);
     item->SetLabel(name);
     item->SetLabelPreformatted(true);
     item->SetProperty("snes.emulator", emulator);
-    item->SetProperty("game.launchmode", fields[4]);
+    item->SetProperty("game.launchmode", surreal ? "surreal64" : fields[4]);
+    if (surreal) item->SetProperty("n64.crc", fields[4].substr(crcStart));
     // This launch contract is emitted only for the fingerprinted 2026 driver table.
     if (platform == "Arcade" && StringUtils::StartsWith(fields[4], "mame2026:") &&
         StringUtils::EqualsNoCase(URIUtils::GetFileName(emulator), "MAMEoX.xbe"))
