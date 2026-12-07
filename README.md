@@ -6,6 +6,8 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in while
 
 **Getting started:** [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
+The emulator-launch changes in [PR #10](https://github.com/ZacharyLeahan/xbmc/pull/10) import existing XBMC-Emustation game lists and remember which version you select. On a physical Xbox, reopening *Aero Blasters* after restarting Omega highlighted the Emustation version chosen on the previous launch.
+
 ## Feature comparisons
 
 | Reference | What we compare |

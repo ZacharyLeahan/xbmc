@@ -26,6 +26,6 @@ The mixed Games browser is an Xbox dashboard feature. Its retail results establi
 | **✅ Covered on Xbox** | Cover wall and list browsing with a controller | A retail Xbox opened All Games and all 28 platform collections, including an Arcade wall with 2,175 grouped titles. The wall and detail view request different image sizes. [Games artwork guide](GAMES-ARTWORK.md) |
 | **🔍 Unverified against Windows** | Games cover sharpness, scrolling and preview responsiveness at matched proportions | The matched Windows/Xbox layout check above used Movies → Titles. Games needs its own captures and timings before claiming desktop parity. |
 
-For platform filters, MAMEoXtras version selection and direct 32X launch results, see the [Redux dashboard comparison](REDUX-PARITY.md).
+The Xbox-specific Games wall in [PR #10](https://github.com/ZacharyLeahan/xbmc/pull/10) imports Emustation libraries and remembers the selected emulator. The December 7 test confirmed that preference after restarting the physical Xbox. The Windows comparison above covers Estuary and the movie library; the [Redux dashboard comparison](REDUX-PARITY.md) tracks Xbox emulator launches.
 
 Compare the original NXDK port’s [roadmap and open issues](KODI4XBOX-PARITY.md).

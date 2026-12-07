@@ -28,4 +28,4 @@ Rocky5’s *Star Wars: Battlefront II* example gives both projects the same inpu
 
 For dashboard services and native Xbox launch behavior, see [Redux parity](REDUX-PARITY.md). For the earlier NXDK port and the desktop movie experience, see [Kodi4Xbox roadmap parity](KODI4XBOX-PARITY.md) and [Windows Omega parity](OMEGA-PARITY.md).
 
-The generated ROM lists supported by Omega come from Rocky5’s separate XBMC-Emustation project. [Launch compatibility and source credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
+The December 7 Games review covers [PR #10](https://github.com/ZacharyLeahan/xbmc/pull/10). Rocky5’s separate XBMC-Emustation project supplies the generated ROM lists. The Xbox test verified the *Aero Blasters* handoff and saved version choice. A direct hardware comparison against XBMC4Gamers remains open. [Launch compatibility and source credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
