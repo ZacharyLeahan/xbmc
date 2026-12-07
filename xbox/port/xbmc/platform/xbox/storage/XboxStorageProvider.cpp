@@ -256,7 +256,12 @@ std::vector<std::string> CXboxStorageProvider::GetDiskUsage()
   {
     rows.push_back(StringUtils::Format("{}: {}", g_localizeStrings.Get(label), value.empty() ? unknown : value));
   };
-  add(39402, read ? IdentifyText(sector, 27, 20) : unknown);
+  auto model = read ? IdentifyText(sector, 27, 20) : unknown;
+  if (read && sector[217] == 1)
+    model += " (SSD)";
+  else if (read && sector[217] >= 0x401 && sector[217] != 0xffff)
+    model += StringUtils::Format(" ({} RPM)", sector[217]);
+  add(39402, model);
   add(39403, read ? IdentifyText(sector, 23, 4) : unknown);
   const auto capacity = read ? Capacity(sector) : 0;
   add(39404, capacity ? Size(capacity) : unknown);
@@ -265,6 +270,18 @@ std::vector<std::string> CXboxStorageProvider::GetDiskUsage()
   const bool supported = (security & 1) != 0;
   add(39405, !reported ? unknown : g_localizeStrings.Get(!supported ? 39407 : (security & 2) ? 39408 : 39409));
   add(39406, !reported ? unknown : g_localizeStrings.Get(!supported ? 39407 : (security & 4) ? 39410 : 39411));
+  if (read && (sector[53] & 4) && sector[88] != 0xffff)
+  {
+    unsigned active = (sector[88] >> 8) & 0x7f;
+    for (unsigned mode = 0; mode <= 6; ++mode)
+      if (active == (1u << mode))
+        add(39439, StringUtils::Format("Ultra DMA {}", mode));
+  }
+  if (read && (sector[83] & 0xc000) == 0x4000 && (sector[82] & 1))
+  {
+    const bool valid = (sector[87] & 0xc000) == 0x4000;
+    add(39440, valid ? g_localizeStrings.Get((sector[85] & 1) ? 39408 : 39409) : g_localizeStrings.Get(39441));
+  }
   for (const auto& drive : drives)
   {
     if (drive.letter == 'X' || drive.letter == 'Y' || drive.letter == 'Z')
@@ -272,7 +289,13 @@ std::vector<std::string> CXboxStorageProvider::GetDiskUsage()
     ULARGE_INTEGER total{}, free{};
     const auto root = StringUtils::Format("{}:\\", drive.letter);
     if (GetDiskFreeSpaceExA(root.c_str(), nullptr, &total, &free))
-      rows.push_back(StringUtils::Format(g_localizeStrings.Get(39412), drive.letter, Size(free.QuadPart), Size(total.QuadPart)));
+    {
+      auto row = StringUtils::Format(g_localizeStrings.Get(39412), drive.letter, Size(free.QuadPart), Size(total.QuadPart));
+      DWORD sectors{}, bytes{}, freeClusters{}, totalClusters{};
+      if (GetDiskFreeSpaceA(root.c_str(), &sectors, &bytes, &freeClusters, &totalClusters) && sectors && bytes)
+        row += StringUtils::Format(g_localizeStrings.Get(39442), (uint64_t(sectors) * bytes) / 1024);
+      rows.push_back(row);
+    }
   }
   return rows;
 }

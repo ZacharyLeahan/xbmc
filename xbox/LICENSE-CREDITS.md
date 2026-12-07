@@ -25,3 +25,16 @@ The Kodi application, including the combined original Xbox player, is distribute
 | Libretro thumbnails and MAME 2003-Plus | Optional artwork downloads and arcade metadata lookup in the artwork preparation script | Check the rights to each image before redistributing it. The thumbnail collections include third-party cover art and screenshots. The arcade project documents component and legacy MAME terms, including noncommercial restrictions. [Thumbnail collections](https://github.com/libretro-thumbnails/libretro-thumbnails) · [MAME 2003-Plus notices](https://github.com/libretro/mame2003-plus-libretro/blob/master/LICENSE.md) |
 
 When crediting another project, record which files, assets or behavior were used, the source revision when available, and the license of the material used. Keep copyright, license and attribution notices with redistributed files.
+
+## System information source audit
+
+| Reference revision | What the port used or checked | Terms |
+| --- | --- | --- |
+| [LithiumX Xbox platform code](https://github.com/Ryzee119/LithiumX/blob/cbea933/src/platform/xbox/platform.c) | Cross-check for factory serial, region and kernel exports. Omega queries its own SDK directly. | MIT |
+| [PrometheOS System Info](https://github.com/Team-Resurgent/PrometheOS-Firmware/blob/fff36b2/PrometheOSXbe/PrometheOSXbe/Scenes/systemInfoScene.cpp) | Reference for grouping hardware identity, game and TV region, and configured Dolby Digital/DTS flags. | [Root GPL v3](https://github.com/Team-Resurgent/PrometheOS-Firmware/blob/fff36b2/LICENSE.md) and [separate GPL v2 notice](https://github.com/Team-Resurgent/PrometheOS-Firmware/blob/fff36b2/LICENSE-GPLv2.md). Consult component notices. |
+| [MakeMHz XboxHD+ app](https://github.com/MakeMHz/xbox-hd-plus-app/blob/24b0d3c/src/Version.cpp) | Reference for the SMBus firmware triplet. This fork uses independent checked reads and distinguishes all-zero replies from confirmed versions. | [GPL v2](https://github.com/MakeMHz/xbox-hd-plus-app/tree/24b0d3c) |
+| [XbDiag drive diagnostics](https://github.com/Darkone83/XbDiag/blob/fcb3ea8/src/XbDiag/HddInfo.cpp) | Reference for drive rotation, transfer mode and mounted-volume details. | MIT with upstream notices |
+| [XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/utils/SystemInfo.cpp) | Serial decoding, encoder detection and original dashboard labels. | GPL-2.0-or-later |
+| [XBMC4Gamers](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de) and [XBMC-Emustation](https://github.com/Rocky5/XBMC-Emustation/tree/7d8606a) | Compared their System Information skins with the Estuary panel. | Each publishes GPL v3 |
+| [NevolutionX](https://github.com/dracc/NevolutionX/tree/dd90919) | Additional NXDK dashboard reviewed for comparison. | MIT |
+| [XODK console settings](https://github.com/kooscode/xodk/blob/v0.1.11/src/console/settings/settings.cpp) and [XboxDevWiki](https://xboxdevwiki.net/Xbox_Manufacturing_Process) | Settings field meanings and retail serial structure. | XODK component SPDX notices apply. Wiki used as a factual reference. |
