@@ -38,7 +38,7 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 
 | Status | Report or concern | What the evidence supports | Most useful next check |
 | --- | --- | --- | --- |
-| **✅ Covered for the two reported routes on XODK · 🟡 Partial for Games** | [#34 · GUI memory growth](https://github.com/xbmc4xbox/kodi4xbox/issues/34) | A 64 MiB xemu guest and a 128 MiB retail Xbox each completed 50 File manager → Add source → cancel cycles and 50 Settings → Home cycles. Available memory leveled off on both routes. The full Games library behaved differently. [Measurements below](#repeated-window-transitions) | The XODK 64 MiB guest completed ten passes over the same artwork. The paired idle control and comparison NXDK run remain open. [Longer Games test](#ten-passes-on-the-64-mib-guest) |
+| **✅ Covered for the two reported routes on XODK · 🟡 Partial for Games** | [#34 · GUI memory growth](https://github.com/xbmc4xbox/kodi4xbox/issues/34) | A 64 MiB xemu guest and a 128 MiB retail Xbox each completed 50 File manager → Add source → cancel cycles and 50 Settings → Home cycles. Available memory leveled off on both routes. The full Games library behaved differently. [Measurements below](#repeated-window-transitions) | The XODK 64 MiB guest completed ten passes over the same artwork. A matched Home-idle control showed stable endpoint memory. The comparison NXDK application run remains open. [Longer Games test](#ten-passes-on-the-64-mib-guest) |
 | **✅ Covered for the tested XODK idle-refresh routes · 🟡 Partial on NXDK** | [#33 · Event waits, slow jobs and stale UI](https://github.com/xbmc4xbox/kodi4xbox/issues/33) | The port’s NXDK and XODK event implementations each woke an already-blocked waiter and reset in 32/32 trials in xemu and on retail hardware. Three XODK synopsis lookups reached the retail screen with the controller idle. [Event and UI measurements](#event-wakes-and-idle-synopsis-refresh) | The three Videos widgets and the System Information uptime label refreshed without input in 64 MiB xemu. Repeat the application tests on the comparison NXDK build. [Cold-start timings](#idle-refresh-in-videos-and-system-information) |
 | **🟡 Partial** | [#31 · SDL footprint and controller hot-plug](https://github.com/xbmc4xbox/kodi4xbox/issues/31) | On XODK v0.1.11 in xemu, two controllers were present at startup. Removing and restoring player one, removing both pads, and reconnecting each in turn produced six verified USB transitions. Kodi answered FTP after each transition and logged all three reattachments. The build still uses SDL3. | Boot with no pad, navigate after reconnect, and verify that unplugging during a trigger hold clears the held input. Repeat on retail hardware with a host-visible USB detach. |
 | **🟡 Partial** | Compressed GPU textures and renderer memory | Poster rendering works, and the XODK HD option requests two color buffers. The DXT upload branch in the port’s texture implementation excludes Xbox. Native compressed-texture residency remains open. [Texture upload](port/xbmc/guilib/TextureGL.cpp) | Load a known compressed asset and measure both display correctness and resident bytes. |
@@ -47,7 +47,7 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 ### Next checks against the original port
 
 1. **🟡 Issue #33, compare the SDKs.** Repeat the [XODK idle-refresh tests](#idle-refresh-in-videos-and-system-information) on the comparison NXDK application. Capture both the job completion and the rendered result for the same sources and playlist fixture.
-2. **🟡 Issue #34, memory attribution.** Compare the [ten-pass Games result](#ten-passes-on-the-64-mib-guest) with Home left idle for the same duration. Record live texture bytes and heap allocations at the same checkpoints to identify what accounts for the late change in available memory.
+2. **🟡 Issue #34, memory attribution.** Trace allocations during wall reopening and the first scroll. The [paired control](#games-memory-compared-with-idle-home) measured two 128 KiB increases in heap footprint by the first scroll, on passes 3 and 6.
 3. **🟡 Issue #31, controller recovery.** After removing the last pad during a trigger hold, reconnect one and use it to move exactly one row. Verify idle input, the selected row and continued rendering. A physical KVM test requires a dongle command that detaches its USB device from the Xbox.
 
 ### NXDK comparison build
@@ -95,6 +95,27 @@ The XODK v0.1.11 diagnostic build used the shipping Games wall and 966 fixture e
 | 10 | 4,680 | 5,704 | 5,704 | 8,776 |
 
 Home ended 644 KiB below the first pass. Passes 3–6 each ended at 8,904 KiB. The readings fell again during pass 7. This measures the guest's available memory across repeated visits to the same assets. It cannot distinguish retained allocations from changes in caches or allocator behavior. The earlier 128 MiB retail route covered two passes over a different library.
+
+### Games memory compared with idle Home
+
+Two 64 MiB xemu guests booted copies of the same disk, EEPROM, library and Estuary skin. Both ran the same instrumented XODK v0.1.11 application. The Games guest repeated the ten-pass route above. The control stayed on Home for the full run. Sampling started on Home in each guest. Each of the ten return-to-Home readings was paired with the nearest idle sample by guest elapsed time (maximum difference 1,580 ms). [Raw counters for both guests](port/docs/games-memory-attribution.csv)
+
+| Home checkpoint metric (KiB) | Games pass 1 | Games pass 10 | Idle at pass 1 time | Idle at pass 10 time |
+| --- | ---: | ---: | ---: | ---: |
+| Available physical memory | 9,296 | 9,028 | 14,996 | 14,996 |
+| Total C heap footprint | 17,480 | 17,736 | 13,832 | 13,832 |
+| In-use C heap | 13,104.7 | 13,139.3 | 11,526 | 11,534.3 |
+| Free space inside the C heap | 4,375.3 | 4,596.7 | 2,306 | 2,297.7 |
+| GPU reserved | 10,240 | 10,240 | 8,192 | 8,192 |
+| GPU in use | 10,104.5 | 10,104.5 | 8,024.2 | 8,024.2 |
+| Active GUI texture manager estimate | 5,824.1 | 5,824.1 | 5,824.1 | 5,824.1 |
+| Large-image texture estimate | 576 | 576 | 576 | 576 |
+
+From the first return Home to the tenth, available memory fell by 268 KiB after Games and had zero endpoint change in the idle control. The Games heap footprint grew by 256 KiB, including 221.4 KiB of additional free space inside the allocator. Heap space in use grew by 34.6 KiB after Games and by 8.3 KiB while idle. The guest had nine large images at every return Home, with no queued images. Both texture estimates and GPU usage stayed constant across those Home checkpoints. The earlier 644 KiB drop was larger and had no allocation counters. Its exact breakdown is unknown.
+
+The first Games pass also left 5,700 KiB less available on Home than staying idle for the same time. Of that difference, 3,648 KiB corresponded to additional C heap footprint and 2,048 KiB to additional GPU reservation. This first-visit cost is separate from growth on subsequent passes.
+
+Heap footprint includes allocated blocks and reusable space. The GUI and large-image texture estimates describe what Kodi's two managers hold. They overlap the underlying memory counters and should not be added to the heap or GPU totals. The SDK GPU statistics call also collects completed deferred frees. Both guests sampled with that call.
 
 ### Event wakes and idle synopsis refresh
 
