@@ -9,6 +9,15 @@
 #include "GUIWindowSystemInfo.h"
 
 #include "GUIInfoManager.h"
+#include "LangInfo.h"
+#include "XBDateTime.h"
+#include "windowing/GraphicContext.h"
+#include "windowing/WinSystem.h"
+#include <windows.h>
+#ifdef XODK
+#include <xodk/console/system.hpp>
+#include <xodk/graphics/video.h>
+#endif
 #include "ServiceBroker.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIMessage.h"
@@ -42,6 +51,35 @@ constexpr int CONTROL_GROUP_SYSTEM_BAR = 104;
 constexpr int CONTROL_START = CONTROL_BT_STORAGE;
 constexpr int CONTROL_END = CONTROL_BT_DONATE;
 
+namespace
+{
+std::string DetectEncoder()
+{
+  // Read-only detection used by XBMC4Xbox Redux (XKUtils.h).
+  ULONG value{};
+  for (const auto& chip : {std::pair<unsigned char, const char*>{0x8a, "Conexant"},
+                           {0xd4, "Focus"}, {0xe0, "Xcalibur"}})
+    if (NT_SUCCESS(HalReadSMBusValue(chip.first, 0, FALSE, &value)))
+      return chip.second;
+  return g_localizeStrings.Get(39401);
+}
+
+#ifdef XODK
+std::string OutputMode()
+{
+  const auto mode = xodk_video_get_mode();
+  const auto id = xodk_video_get_av_mode();
+  if (!id || !mode.width || !mode.height || !mode.refresh_hz)
+    return g_localizeStrings.Get(39401);
+  // Scan type comes from the selected AV mode, not the enabled EEPROM flags.
+  const bool progressive = mode.height == 720 || xodk_video_get_av_pack() == XODK_VIDEO_AV_PACK_VGA ||
+                           id == 0x88070701 || id == 0x88080801;
+  return StringUtils::Format("{}x{}{} @ {} Hz", mode.width, mode.height,
+                             progressive ? "p" : "i", mode.refresh_hz);
+}
+#endif
+}
+
 CGUIWindowSystemInfo::CGUIWindowSystemInfo(void) :
     CGUIWindow(WINDOW_SYSTEM_INFORMATION, "SettingsSystemInfo.xml")
 {
@@ -58,6 +96,8 @@ bool CGUIWindowSystemInfo::OnMessage(CGUIMessage& message)
     case GUI_MSG_WINDOW_INIT:
     {
       CGUIWindow::OnMessage(message);
+      m_encoder.clear();
+      m_nextCoolingRead = {};
       m_gamesSpace = CXboxStorageProvider::GamesSpace();
       SET_CONTROL_LABEL(52, CSysInfo::GetAppName() + " " + CSysInfo::GetVersion());
       SET_CONTROL_LABEL(53, CSysInfo::GetBuildDate());
@@ -154,9 +194,19 @@ void CGUIWindowSystemInfo::FrameMove()
   else if (m_section == CONTROL_BT_VIDEO)
   {
     SET_CONTROL_LABEL(40,g_localizeStrings.Get(20159));
-    SET_CONTROL_LABEL(i++, CServiceBroker::GetGUI()->GetInfoManager().GetLabel(
-                               SYSTEM_VIDEO_ENCODER_INFO, INFO::DEFAULT_CONTEXT));
+    const auto& gfx = CServiceBroker::GetWinSystem()->GetGfxContext();
+    SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}x{}", g_localizeStrings.Get(39413),
+                                               gfx.GetWidth(), gfx.GetHeight()));
+#ifdef XODK
+    SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39414), OutputMode()));
+    SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39415),
+        xodk_video_describe_av_pack(xodk_video_get_av_pack())));
+#else
     SetControlLabel(i++, "{} {}", 13287, SYSTEM_SCREEN_RESOLUTION);
+#endif
+    if (m_encoder.empty())
+      m_encoder = DetectEncoder();
+    SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39416), m_encoder));
 
     auto renderingSystem = CServiceBroker::GetRenderSystem();
     if (renderingSystem)
@@ -185,13 +235,7 @@ void CGUIWindowSystemInfo::FrameMove()
                           StringUtils::Format("{} {}", g_localizeStrings.Get(39153), platform));
     }
 
-    SetControlLabel(i++, "{} {}", 22010, SYSTEM_GPU_TEMPERATURE);
 
-    const std::string hdrTypes = CServiceBroker::GetGUI()->GetInfoManager().GetLabel(
-        SYSTEM_SUPPORTED_HDR_TYPES, INFO::DEFAULT_CONTEXT);
-    SET_CONTROL_LABEL(
-        i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39174),
-                                 hdrTypes.empty() ? g_localizeStrings.Get(231) : hdrTypes));
   }
 
   else if (m_section == CONTROL_BT_HARDWARE)
@@ -225,8 +269,33 @@ void CGUIWindowSystemInfo::FrameMove()
       if (!serial.empty())
         SET_CONTROL_LABEL(i++, "Serial: " + serial);
 
-      // temperature can't really be conditional because of localization units
+      const auto now = std::chrono::steady_clock::now();
+      if (now >= m_nextCoolingRead)
+      {
+        m_sampleTime = CDateTime::GetCurrentDateTime().GetAsLocalizedTime(TIME_FORMAT_HH_MM_SS);
+        m_nextCoolingRead = now + std::chrono::seconds(2);
+        m_board = m_fan = g_localizeStrings.Get(39401);
+#ifdef XODK
+        m_cpu = m_board;
+        if (const auto sensors = xodk::console::system::GetTemperatures())
+        {
+          m_cpu = g_langInfo.GetTemperatureAsString(CTemperature::CreateFromCelsius(sensors->cpu));
+          m_board = g_langInfo.GetTemperatureAsString(CTemperature::CreateFromCelsius(sensors->board));
+        }
+#endif
+        ULONG duty{};
+        if (NT_SUCCESS(HalReadSMBusValue(0x20, 0x10, FALSE, &duty)) && duty <= 50)
+          m_fan = StringUtils::Format("{}%", duty * 2);
+      }
+#ifdef XODK
+      SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39417), m_cpu));
+      SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39418), m_board));
+#else
       SetControlLabel(i++, "{} {}", 22011, SYSTEM_CPU_TEMPERATURE);
+#endif
+      SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39419), m_fan));
+
+      SET_CONTROL_LABEL(i++, StringUtils::Format("{}: {}", g_localizeStrings.Get(39420), m_sampleTime));
 
       // we can check if the cpufrequency is not 0 (default if not implemented)
       // but we have to call through CGUIInfoManager -> CSystemGUIInfo -> CSysInfo

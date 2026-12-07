@@ -122,3 +122,35 @@ msgstr ""
 msgctxt "#39412"
 msgid "{}:  {} free of {}"
 msgstr ""
+
+msgctxt "#39413"
+msgid "Kodi GUI resolution"
+msgstr ""
+
+msgctxt "#39414"
+msgid "Xbox output"
+msgstr ""
+
+msgctxt "#39415"
+msgid "AV pack"
+msgstr ""
+
+msgctxt "#39416"
+msgid "Video encoder"
+msgstr ""
+
+msgctxt "#39417"
+msgid "CPU temperature"
+msgstr ""
+
+msgctxt "#39418"
+msgid "Board temperature"
+msgstr ""
+
+msgctxt "#39419"
+msgid "Fan duty"
+msgstr ""
+
+msgctxt "#39420"
+msgid "Sensor reading at"
+msgstr ""

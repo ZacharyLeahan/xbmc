@@ -10,6 +10,7 @@
 
 #include "guilib/GUIWindow.h"
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,8 @@ private:
   void LoadPrivacyPolicy();
   std::vector<std::string> m_diskUsage;
   std::string m_gamesSpace;
+  std::string m_encoder, m_cpu, m_board, m_fan, m_sampleTime;
+  std::chrono::steady_clock::time_point m_nextCoolingRead{};
   bool m_privacyPolicyLoaded{false};
 };
 
