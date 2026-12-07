@@ -572,6 +572,14 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
 #ifdef _XBOX
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      if (message.GetSenderId() == 635 && IsGameCollection(m_vecItems->GetPath()))
+      {
+        m_preview.Clear();
+        AuditGameMedia(*m_vecItems);
+        return true;
+      }
+#endif
       if (message.GetSenderId() == 19 && (m_vecItems->IsPath("xboxgames://installed/") || URIUtils::IsProtocol(m_vecItems->GetPath(), "consoles")))
       {
         EditGameFilters();
@@ -754,6 +762,9 @@ bool CGUIWindowPrograms::OnAddMediaSource()
 void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
 {
   CGUIMediaWindow::OnPrepareFileItems(items);
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  items.SetProperty("XboxMediaAudit", IsGameCollection(items.GetPath()));
+#endif
   if ((IsGameCollection(items.GetPath()) || items.IsPath(GameSystemsPath)) && items.Size() && items[0]->IsParentFolder())
     items.Remove(0);
   if (!items.IsPath("sources://programs/") ||

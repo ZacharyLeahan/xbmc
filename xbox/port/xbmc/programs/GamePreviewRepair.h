@@ -3,4 +3,5 @@
 class CFileItem;
 class CFileItemList;
 
+void AuditGameMedia(const CFileItemList& view);
 void RepairGamePreviews(const CFileItem& selected, const CFileItemList& view, bool batch);

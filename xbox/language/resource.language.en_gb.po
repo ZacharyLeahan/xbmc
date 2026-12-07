@@ -282,3 +282,55 @@ msgstr ""
 msgctxt "#39452"
 msgid "Use this preview?"
 msgstr ""
+
+msgctxt "#39453"
+msgid "Audit game media"
+msgstr ""
+
+msgctxt "#39454"
+msgid "Apply {} exact matches"
+msgstr ""
+
+msgctxt "#39455"
+msgid "Review possible matches ({})"
+msgstr ""
+
+msgctxt "#39456"
+msgid "Export missing media ({})"
+msgstr ""
+
+msgctxt "#39457"
+msgid "{} games · {} thumbnails"
+msgstr ""
+
+msgctxt "#39458"
+msgid "Previews: {} direct, {} grouped, {} missing"
+msgstr ""
+
+msgctxt "#39459"
+msgid "Gameplay preview"
+msgstr ""
+
+msgctxt "#39460"
+msgid "Thumbnail"
+msgstr ""
+
+msgctxt "#39461"
+msgid "Media report saved in your profile"
+msgstr ""
+
+msgctxt "#39462"
+msgid "Could not export the media report."
+msgstr ""
+
+msgctxt "#39464"
+msgid "Needs footage or artwork ({})"
+msgstr ""
+
+msgctxt "#39465"
+msgid "Checking game {} of {}"
+msgstr ""
+
+msgctxt "#39466"
+msgid "Looking for matches in installed media packs"
+msgstr ""

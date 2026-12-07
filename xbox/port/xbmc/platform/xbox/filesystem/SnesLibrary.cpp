@@ -853,9 +853,17 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       } while (FindNextFileA(search, &entry));
       FindClose(search);
     }
+    const auto repaired = ReadGameCoverChoices();
     for (auto& entry : games)
     {
       auto& game = entry.second;
+      const auto cover = repaired.find(StringUtils::ToLower(game->GetPath()));
+      if (cover != repaired.end() && XFILE::CFile::Exists(cover->second))
+      {
+        for (const char* type : {"boxfront", "poster", "thumb", "icon"})
+          game->SetArt(type, cover->second);
+        game->SetArt("wall", CTextureUtils::GetWrappedImageURL(cover->second, "gamewall"));
+      }
       const auto icon = game->GetArt("icon");
       if (!game->HasArt("wall") && URIUtils::IsDOSPath(icon) &&
           URIUtils::HasExtension(icon, ".png|.jpg|.jpeg"))

@@ -2,6 +2,18 @@
 
 The Games browser groups installations by title and original platform. Local posters, emulator media packs and profile artwork can supply a cover. The wall requests a smaller decode than the detail view so several rows fit in memory. Omega recognizes JPEG and PNG by their signatures, including PNG images with a JPG or TBN extension.
 
+## Audit thumbnails and gameplay previews with a controller
+
+Open **Games → All games**, press Left from the first column, and choose **Audit game media** below **Update library**. Open a console or apply a filter first to scan just that view. You can cancel during the scan.
+
+The summary counts games, readable thumbnails, directly playable previews, previews supplied by a grouped version, and missing previews. The audit tries to decode an image or a video frame. A tile with a generic icon still needs artwork. A thumbnail and a preview missing from the same game make two entries in the repair queue.
+
+- **Apply exact matches** saves the batch after one confirmation. A candidate must be readable, be in the original console’s media pack, and have a filename stem that matches the full game title, ignoring case. Two readable exact candidates require review. Saving a choice leaves the installed media in its original location.
+- **Review possible matches** shows candidates for each unresolved asset. Check the filename and path before confirming. Back leaves the asset unresolved.
+- **Needs footage or artwork** lists assets for which the pack search found no candidate. A completed scan saves a CSV in the active profile. **Export missing media** shows its filename or saves the updated queue after repairs. The CSV identifies each gap with platform, title, installation, media type and match status. Use it as a work list for gathering missing media. Rerun the audit after copying files into the pack.
+
+Automatic matching searches each platform’s `videos` and `boxart` folders under installed XBMC-Emustation media packs on E, F and G. The audit also follows recognized system folders referenced by the current catalog for relocated packs. Omega stores accepted clip and cover choices in the profile’s `Database/GamePreviewChoices.db`. The single-game **Find missing preview** action also lets you browse to a local clip manually.
+
 ## Prepare or audit a library
 
 Run the tools from a PC with Python 3. Image preparation and verification also require Pillow. FTP tools prompt for the password or read it from the XBOX_FTP_PASSWORD environment variable.

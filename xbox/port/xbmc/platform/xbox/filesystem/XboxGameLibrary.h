@@ -52,3 +52,11 @@ std::map<std::string, std::string> ReadGameLaunchTimes();
 
 std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games = {});
 bool SavePreviewChoice(const std::string& game, const std::string& clip);
+
+struct XboxMediaChoice
+{
+  std::string game, path;
+  bool cover;
+};
+std::map<std::string, std::string> ReadGameCoverChoices();
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices);

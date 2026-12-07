@@ -48,7 +48,7 @@ std::vector<std::string> Candidates(const CFileItem& item)
     else if (!emulator.empty())
     {
       auto stem = URIUtils::GetFileName(game);
-      URIUtils::RemoveExtension(stem);
+      stem.resize(stem.size() - URIUtils::GetExtension(stem).size());
       const auto base = URIUtils::GetDirectory(emulator);
       if (StringUtils::StartsWithNoCase(stem, "NES_"))
         add(URIUtils::AddFileToFolder(base, "videos\\NES\\" + stem + ".xmv"));
@@ -151,22 +151,28 @@ void CGamePreview::Focus(const CFileItem* item)
     const auto& others = item->GetProperty("game.other");
     for (unsigned i = 0; i < others.size(); ++i)
       versions.push_back(others[i]["path"].asString());
-    m_worker = std::async(std::launch::async, [paths = Candidates(*item), versions = std::move(versions),
-                                               game = m_path, frames = m_frames]() mutable {
-      const auto choices = ReadPreviewChoices(versions);
-      for (auto it = versions.rbegin(); it != versions.rend(); ++it)
-      {
-        const auto choice = choices.find(StringUtils::ToLower(std::as_const(*it)));
-        if (choice != choices.end()) paths.insert(paths.begin(), choice->second);
-      }
-      if (URIUtils::HasExtension(game, ".xbe"))
-      {
-        const auto shared = FindEmustationXboxPreview(game);
-        if (!shared.empty()) paths.push_back(shared);
-      }
-      Decode(paths, frames);
-      frames->ended = true;
-    });
+    m_worker = std::async(
+        std::launch::async,
+        [paths = Candidates(*item), versions = std::move(versions), frames = m_frames]() mutable
+        {
+          const auto choices = ReadPreviewChoices(versions);
+          for (auto it = versions.rbegin(); it != versions.rend(); ++it)
+          {
+            const auto choice = choices.find(StringUtils::ToLower(std::as_const(*it)));
+            if (choice != choices.end())
+              paths.insert(paths.begin(), choice->second);
+          }
+          for (const auto& game : versions)
+          {
+            if (!URIUtils::HasExtension(game, ".xbe"))
+              continue;
+            const auto shared = FindEmustationXboxPreview(game);
+            if (!shared.empty())
+              paths.push_back(shared);
+          }
+          Decode(paths, frames);
+          frames->ended = true;
+        });
   }
 }
 

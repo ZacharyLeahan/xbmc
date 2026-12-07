@@ -517,16 +517,47 @@ std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::str
 
 bool SavePreviewChoice(const std::string& game, const std::string& clip)
 {
+  return SaveGameMediaChoices({{game, clip, false}});
+}
+
+std::map<std::string, std::string> ReadGameCoverChoices()
+{
+  std::map<std::string, std::string> covers;
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
+  if (db)
+  {
+    auto query = Prepare(db.get(), "SELECT game, cover FROM covers");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      covers.emplace(Text(query.get(), 0), Text(query.get(), 1));
+  }
+  return covers;
+}
+
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices)
+{
   auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
-  if (!db || sqlite3_exec(db.get(), "CREATE TABLE IF NOT EXISTS choices "
-                         "(game TEXT PRIMARY KEY, clip TEXT NOT NULL)", nullptr, nullptr, nullptr) != SQLITE_OK)
+  if (!db ||
+      sqlite3_exec(db.get(),
+                   "BEGIN IMMEDIATE;"
+                   "CREATE TABLE IF NOT EXISTS choices(game TEXT PRIMARY KEY, clip TEXT NOT NULL);"
+                   "CREATE TABLE IF NOT EXISTS covers(game TEXT PRIMARY KEY, cover TEXT NOT NULL);",
+                   nullptr, nullptr, nullptr) != SQLITE_OK)
     return false;
-  auto query = Prepare(db.get(), "INSERT OR REPLACE INTO choices(game, clip) VALUES (?,?)");
-  if (!query) return false;
-  auto key = StringUtils::ToLower(game);
-  sqlite3_bind_text(query.get(), 1, key.c_str(), -1, SQLITE_TRANSIENT);
-  sqlite3_bind_text(query.get(), 2, clip.c_str(), -1, SQLITE_TRANSIENT);
-  return sqlite3_step(query.get()) == SQLITE_DONE;
+  auto clips = Prepare(db.get(), "INSERT OR REPLACE INTO choices VALUES (?,?)");
+  auto covers = Prepare(db.get(), "INSERT OR REPLACE INTO covers VALUES (?,?)");
+  if (!clips || !covers)
+    return false;
+  for (const auto& choice : choices)
+  {
+    auto* row = choice.cover ? covers.get() : clips.get();
+    auto key = StringUtils::ToLower(choice.game);
+    sqlite3_bind_text(row, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(row, 2, choice.path.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(row) != SQLITE_DONE)
+      return false;
+    sqlite3_reset(row);
+  }
+  return sqlite3_exec(db.get(), "COMMIT", nullptr, nullptr, nullptr) == SQLITE_OK;
 }
 
 std::string FindEmustationXboxPreview(const std::string& path)
