@@ -10,6 +10,8 @@ This fork tracks Team Kodi’s `Omega` maintenance branch. Its default branch is
 
 ## Sync and verify
 
+Use SDK updates to review local runtime patches and identify fixes that other projects could use. The [NXDK improvement ledger](xbox/port/docs/NXDK-IMPROVEMENT-LEDGER.md) records component ownership and evidence for potential upstream patches. For UI and launcher changes, follow the [design principles](README.md#design-principles).
+
 When merging upstream Omega, compare the changed upstream paths with `xbox/port/`. Review overlapping changes hunk by hunk and carry applicable fixes into the Xbox copy. For example, the movie-set SQL fix reached the shared video database through the merge, while the database wrapper and SQLite overrides needed the same quoting fix applied locally.
 
 Build the SDK path affected by the change and exercise the user-visible workflow. The two build recipes and their dependencies live in the [XODK player guide](xbox/README.md#xodk-application) and the [NXDK build guide](xbox/README.md#build-the-xbox-application). For test evidence, attribution, and parity updates, follow the [Xbox contributor guide](xbox/CONTRIBUTING.md).

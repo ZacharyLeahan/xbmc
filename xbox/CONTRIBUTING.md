@@ -8,6 +8,8 @@ Name the SDK and revision, the target (xemu or a physical Xbox), and its RAM siz
 
 For a performance change, compare the same workload before and after. For a Games wall change, for example, record the library size, view, output resolution, and whether this was the first opening or a warm return from Home. Say exactly what you timed: the list becoming navigable and the last visible cover appearing can happen at different times. A short table, log excerpt, or capture is enough to show the result.
 
+For a filter change, compare the count displayed before selection with the number of games shown afterward. Include a case that combines two values in one field with a value in another. For a launcher change, check the path from selecting a cover to reaching gameplay. [Design principles](../README.md#design-principles)
+
 ## Credit sources and record progress
 
 When adapting code, name the author or project, link to the source revision, and preserve its license and copyright notices. For artwork, record the creator, source, and license or permission alongside the existing asset credits. [Project credits](../README.md#project-credits) · [Console logo credits](GAME-LOGO-CREDITS.md)

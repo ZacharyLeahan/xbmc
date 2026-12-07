@@ -10,7 +10,16 @@ To add an Xbox game, copy its folder to a configured Games source over FTP and c
 
 ## Project intent
 
-Use Windows Kodi Omega as the reference for shared behavior such as filtering movies, seeking, and resuming playback. For original-Xbox features such as launching installed games and managing files from the couch, look to XBMC4Xbox Redux and XBMC4Gamers. Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
+Bring Kodi Omega to the original Xbox with a dashboard that makes it easy to find a movie or game and start it from the couch. The earlier Kodi4Xbox roadmap helps us track the porting problems both projects face.
+
+### Design principles
+
+- **Stay current and contribute back.** Follow Team Kodi’s Omega maintenance branch, the latest XboxDev/nxdk revision, and the latest XODK release. Pin the exact revisions we build and test. At SDK updates and periodically between them, revisit local fixes. When a fix belongs in NXDK or XODK and could help other projects, prepare a small reproduction and propose it upstream.
+- **Start with Windows Omega.** For shared features, try the flow in stock Windows Kodi with Estuary first and preserve familiar behavior. For an Xbox-specific need, look to Rocky5’s XBMC4Gamers and Nikola Antonić’s XBMC4Xbox Redux. Reuse proven work where it fits and credit its source.
+- **Speak the player’s language.** Use **Games** for the library and **Console** for the system a game came from. Show one cover per game. If several playable versions are installed, offer the choice at launch and remember the selection.
+- **Make browsing feel immediate.** Trigger scrolling should respond as soon as the player presses and stop on release. Applying a filter should show the matching games and their first page of covers together. Measure both controller response and cover display on a full library at 64 MiB, and report expanded-memory results separately.
+- **Show what each filter choice will do.** Keep selections checked as the player moves between fields. Combine values within a field with OR and fields with AND. For example, Action or Racing plus Activision means either genre published by Activision. Offer values compatible with the other fields and show the resulting game count beside each option before the player selects it.
+- **Keep the path from cover to gameplay short.** Show the box art immediately. When a gameplay clip is available, play it after focus settles and stop it when the player moves away. Selecting the game should open it directly. Handle the launcher, emulator, and ROM handoff behind the scenes.
 
 [Contributing to the Xbox port](xbox/CONTRIBUTING.md) · [Working in this repository](AGENTS.md)
 
