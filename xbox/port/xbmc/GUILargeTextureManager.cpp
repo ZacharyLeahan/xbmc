@@ -10,6 +10,10 @@
 
 #include "ServiceBroker.h"
 #include "TextureCache.h"
+#ifdef KODI_XODK_APPLICATION
+#include "messaging/ApplicationMessenger.h"
+#include "peripherals/Peripherals.h"
+#endif
 #include "URL.h"
 #include "commons/ilog.h"
 #include "guilib/GUIComponent.h"
@@ -238,8 +242,32 @@ bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &t
 
   // A page of small local box covers must be ready on the frame that reveals
   // it. The general artwork worker runs at the lowest scheduling priority.
-  if (firstRequest && XboxPosterType(path) != GamePoster::None)
+  bool loadCoverNow = firstRequest && XboxPosterType(path) != GamePoster::None;
+#ifdef KODI_XODK_APPLICATION
+  if (loadCoverNow && CServiceBroker::GetAppMessenger()->IsProcessThread())
   {
+    const auto& pad = CServiceBroker::GetPeripherals();
+    // Even a one-row tap can expose uncached covers. Queue those reads
+    // so decoding cannot delay the next controller poll past key repeat.
+    if (pad.IsTriggerDown())
+      loadCoverNow = false;
+  }
+#endif
+  if (loadCoverNow)
+  {
+    auto shareQueued = [&] {
+      for (const auto& entry : m_queued)
+      {
+        if (entry.second->GetPath() == path)
+        {
+          entry.second->AddRef();
+          return true;
+        }
+      }
+      return false;
+    };
+    if (shareQueued())
+      return true;
     lock.unlock();
     CImageLoader loader(path, false);
     loader.DoWork();
@@ -253,6 +281,8 @@ bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &t
         return texture.size() > 0;
       }
     }
+    if (shareQueued())
+      return true;
     auto* cover = new CLargeTexture(path);
     cover->SetTexture(std::move(loader.m_texture));
     m_allocated.push_back(cover);

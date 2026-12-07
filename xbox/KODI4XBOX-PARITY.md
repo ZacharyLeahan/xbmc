@@ -77,6 +77,18 @@ The XODK Games wall visited eight fixed positions, paused for four seconds at ea
 
 Both completed the second pass. Three early retail stops had less free memory on the repeat. The last stop and Home recovered on both systems. This bounds the observation to two passes. An earlier guest run paired the binary with an older movie-style wall skin and returned to the dashboard before the third sampled wall position. An experimental early cleanup of unused textures also failed with that skin. The successful run used the shipping skin and the existing production memory policy.
 
+### Ten-pass artwork and Home control
+
+Two stock 64 MiB xemu guests used copies of the same disk and the same 480-line diagnostic build. The browsing guest visited eight wall positions in the 966-title library and returned Home ten times. The control stayed Home for the same 90 sampling intervals. The diagnostic summed backed texture storage from the current XODK OpenGL context.
+
+| Screen | Samples | Lowest available RAM | Peak resident GL texture bytes |
+| --- | ---: | ---: | ---: |
+| Games wall | 80 | 3,576 KiB | 9,806,336 |
+| Home after browsing | 10 | 9,080 KiB | 8,249,856 |
+| Home idle throughout | 90 | 13,572 KiB | 6,119,680 |
+
+All ten returns Home had the same resident texture size. At each of the two lowest wall samples, texture storage reached its measured peak. A stock-memory optimization should target peak wall allocation and compare image quality at the same stops.
+
 ### Event wakes and idle synopsis refresh
 
 The [event probe](xodk/check-events.cpp) checks an initial 20 ms timeout and an event signaled before waiting. It then observes a registered waiter before signaling, checks that the thread returns, and checks auto-reset. Both runtimes passed 32/32 blocked-wait trials on each target. The initial timeout measured 20 ms on the physical Xbox for both builds. In 64 MiB xemu it measured 39 ms on NXDK and 21 ms on XODK. The longest observed wake rounded down to 0 ms on each run. The NXDK path uses Kodi’s semaphore-based condition variable. XODK uses the port’s standard-library adapter. These results do not establish the behavior of NXDK’s standard-library condition variable.

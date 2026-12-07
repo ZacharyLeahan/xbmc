@@ -184,6 +184,30 @@ std::string CombineFeatures(std::string general, const std::string& online)
   return general;
 }
 
+std::string ReadFeatures(const TiXmlElement* root)
+{
+  std::vector<std::string> labels;
+  for (const char* field : {"generalfeature", "features_general", "onlinefeature", "features_online"})
+  {
+    for (const auto* node = root->FirstChildElement(field); node; node = node->NextSiblingElement(field))
+    {
+      if (!node->GetText())
+        continue;
+      std::string text(node->GetText());
+      StringUtils::Replace(text, " / ", ",");
+      for (auto value : StringUtils::Split(text, ","))
+      {
+        StringUtils::Trim(value);
+        if (!value.empty() && std::none_of(labels.begin(), labels.end(), [&](const auto& existing) {
+              return StringUtils::EqualsNoCase(value, existing);
+            }))
+          labels.emplace_back(std::move(value));
+      }
+    }
+  }
+  return StringUtils::Join(labels, " / ");
+}
+
 std::string FindGameIcon(const std::string& launcher, uint32_t titleId)
 {
   if (titleId)
@@ -379,8 +403,7 @@ XboxGameScanResult ScanXboxGameMetadata(CGUIDialogProgress& progress)
     CXBMCTinyXML document;
     const bool hasDescription = LoadGameDescription(path, document);
     const auto features = hasDescription
-        ? CombineFeatures(ReadValues(document.RootElement(), "generalfeature", " / "),
-                          ReadValues(document.RootElement(), "onlinefeature", " / "))
+        ? ReadFeatures(document.RootElement())
         : std::string{};
     auto* featureQuery = features.empty() ? clearFeatures.get() : writeFeatures.get();
     sqlite3_bind_text(featureQuery, 1, path.c_str(), -1, SQLITE_TRANSIENT);

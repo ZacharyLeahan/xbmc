@@ -60,7 +60,7 @@ private:
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
   CGamePreview m_preview;
 #endif
-  using GameFilters = std::array<std::vector<std::string>, 9>;
+  using GameFilters = std::array<std::vector<std::string>, 10>;
   unsigned int m_libraryRevision{};
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};

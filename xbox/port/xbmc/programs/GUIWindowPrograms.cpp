@@ -196,12 +196,17 @@ void CGUIWindowPrograms::FrameMove()
 
 namespace
 {
-enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FIELD_COUNT };
-constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336};
+enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FEATURE, FIELD_COUNT };
+constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336, 39443};
 constexpr const char* fieldProperties[] = {"", "game.genre", "game.publisher", "game.developer",
-                                           "game.year", "game.platform", "game.method", "game.year", "game.year"};
+                                           "game.year", "game.platform", "game.method", "game.year", "game.year", "game.features"};
 // An empty string represents any value. This internal key represents missing metadata.
 const std::string missing = "\x01";
+
+bool IsYearRange(int field)
+{
+  return field == FROM_YEAR || field == TO_YEAR;
+}
 
 std::string GameFilterLabel(int field)
 {
@@ -215,9 +220,9 @@ std::vector<std::string> Values(const CFileItem& item, int field)
   if (field == TITLE)
     return {item.GetLabel()};
   auto raw = item.GetProperty(fieldProperties[field]).asString();
-  if (field == GENRE)
+  if (field == GENRE || field == FEATURE)
     StringUtils::Replace(raw, " / ", ",");
-  auto values = StringUtils::Split(raw, field == GENRE ? "," : " / ");
+  auto values = StringUtils::Split(raw, (field == GENRE || field == FEATURE) ? "," : " / ");
   for (auto& value : values)
     StringUtils::Trim(value);
   values.erase(std::remove(values.begin(), values.end(), std::string{}), values.end());
@@ -238,7 +243,7 @@ bool Accepts(const Selections& values, int field, const std::string& choice)
       if (StringUtils::ToLower(value).find(StringUtils::ToLower(choice)) != std::string::npos)
         return true;
     }
-    else if (field >= FROM_YEAR && choice != missing)
+    else if (IsYearRange(field) && choice != missing)
     {
       if (value != missing && (field == FROM_YEAR ? value >= choice : value <= choice))
         return true;
@@ -296,7 +301,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
         if (ids.empty() || ids.back() != rowCount)
           ids.push_back(rowCount);
       }
-    if (field == TITLE || field >= FROM_YEAR)
+    if (field == TITLE || IsYearRange(field))
       rows.push_back(std::move(values));
     ++rowCount;
   }
@@ -309,7 +314,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
   };
   for (const auto& choice : selected)
     members.try_emplace(choice);
-  if (field >= FROM_YEAR || field == TITLE)
+  if (IsYearRange(field) || field == TITLE)
     for (const auto& entry : members)
       indexChoice(entry.first);
 
@@ -343,7 +348,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
       if (checked)
         next = selected.size() == 1 ? rowCount :
                total - std::count_if(ids.begin(), ids.end(), [&](size_t id) { return hits[id] == 1; });
-      else if (field < FROM_YEAR)
+      else if (!IsYearRange(field))
         next = total + std::count_if(ids.begin(), ids.end(), [&](size_t id) { return !hits[id]; });
       options.push_back(value);
       dialog.Add(StringUtils::Format("{}{} ({})", checked ? "[x] " : "", DisplayValue(value), next));
@@ -386,7 +391,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
     });
     if (it != selected.end())
       selected.erase(it);
-    else if (field >= FROM_YEAR)
+    else if (IsYearRange(field))
       selected = {value};
     else
       selected.push_back(value);
