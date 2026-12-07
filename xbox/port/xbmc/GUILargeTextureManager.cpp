@@ -45,7 +45,8 @@ GamePoster XboxPosterType(const std::string& path)
       StringUtils::EndsWithNoCase(dir, "\\marquees\\") ||
       StringUtils::EndsWithNoCase(dir, "\\nes-covers\\") ||
       StringUtils::EndsWithNoCase(dir, "\\Media\\Cbagys3DArt\\") ||
-      StringUtils::EndsWithNoCase(dir, "\\Snes\\artwork\\boxart\\"))
+      StringUtils::EndsWithNoCase(dir, "\\matched-covers\\") ||
+      StringUtils::EndsWithNoCase(dir, "\\boxart\\"))
     return GamePoster::Full;
   if (!StringUtils::EndsWithNoCase(dir, "\\_resources\\artwork\\")) return GamePoster::None;
   auto stem = URIUtils::GetFileName(path);
