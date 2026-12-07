@@ -35,14 +35,22 @@ The Xbox sources come from Nikola Antonić’s separately maintained NXDK port a
 
 ## XODK application
 
-The Xbox fork also builds the full Kodi Omega application with XODK 0.1.8,
+The Xbox fork also builds the full Kodi Omega application with XODK 0.1.11,
 SDL3 and its OpenGL implementation. Use LLVM 21.1.8, NASM, GNU patch, the matching SDK source
-checkout with its lwIP submodule initialized, and a clean FFmpeg n9.2 source tree.
+checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tree.
 
+    # Extract the v0.1.11 release archive, then fetch its matching source.
+    git clone --branch v0.1.11 --depth 1 https://github.com/kooscode/xodk.git /absolute/path/to/xodk-sources
+    git -C /absolute/path/to/xodk-sources submodule update --init third_party/lwip
     export XODK_SDK=/absolute/path/to/installed/xodk
     export XODK_SOURCE=/absolute/path/to/xodk-sources
     bash xbox/xodk/player/build-ffmpeg.sh /absolute/path/to/FFmpeg
     bash xbox/xodk/application/build.sh
+
+With the [v0.1.11 release](https://github.com/kooscode/xodk/releases/tag/v0.1.11),
+the retail Xbox opened the 6,760-title Games wall, served FTP and played a local
+movie with sound over HDMI. Stop returned to the movie library. The standalone
+event check passed all 32 blocked-wait trials in 64 MiB xemu.
 
 Copy the contents of xbox/build/omega-xodk/xiso to a separate application
 directory on the console. The NXDK package has its own build directory.

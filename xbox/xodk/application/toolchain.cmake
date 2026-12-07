@@ -1,4 +1,4 @@
-# XODK 0.1.8 uses the i686 GNU C++ ABI and LLVM's PE linker.
+# XODK 0.1.11 uses the i686 GNU C++ ABI and LLVM's PE linker.
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR i686)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
