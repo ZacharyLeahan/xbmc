@@ -2,6 +2,10 @@
 
 Open Xbox pull requests against `codex/omega-original-xbox` in `ZacharyLeahan/xbmc-nxdk`. Describe the user-visible problem and how a reviewer can exercise the change. The [source layout](README.md#source-layout) shows where Xbox code and assets live. Team Kodi’s [contribution guide](../docs/CONTRIBUTING.md) covers coding conventions and contributions intended for upstream Kodi.
 
+## Choosing a design reference
+
+Use Windows Kodi Omega with Estuary for the controller gesture, menu placement and dialog. Study ES-DE on Windows for how a player discovers a game or maintains its library entry. Check XBMC4Xbox Redux, Rocky5’s XBMC4Gamers and Rocky5’s XBMC-Emustation for original-Xbox media layouts and launch behavior. Record the reference for each decision and verify responsiveness on the physical console. [Project intent](../README.md#project-intent) · [Preview repair example](ES-DE-PARITY.md#repair-a-gameplay-preview)
+
 ## Show what you tested
 
 Name the SDK and revision, the target (xemu or a physical Xbox), and its RAM size. Describe the starting state, the actions you took, and the observed result. An xemu-only result is useful. If hardware behavior is still unknown, say which check remains. For a physical test, install the build in a separate application directory alongside the working dashboard.
