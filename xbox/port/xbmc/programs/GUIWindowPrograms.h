@@ -61,6 +61,8 @@ private:
   CGamePreview m_preview;
 #endif
   using GameFilters = std::array<std::vector<std::string>, 9>;
+  unsigned int m_libraryRevision{};
+  std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};
   GameFilters m_snesFilters{};
   void EditGameFilters();

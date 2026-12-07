@@ -27,6 +27,7 @@
 #include <map>
 #include <set>
 #include <utility>
+#include <unordered_set>
 
 namespace
 {
@@ -258,6 +259,18 @@ void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item
       for (const auto* type : {"poster", "boxfront", "thumb", "icon"})
         tile->SetArt(type, item->GetArt("poster"));
     }
+    // A generated Surreal64 entry may resolve to the very cartridge and core
+    // already found by the standalone scan. Keep its art and a single launch.
+    if (platform == "Nintendo 64" && item->GetProperty("game.launchmode").asString() == "surreal64" &&
+        StringUtils::EqualsNoCase(tile->GetPath(), item->GetPath()) &&
+        StringUtils::EqualsNoCase(tile->GetProperty("snes.emulator").asString(),
+                                  item->GetProperty("snes.emulator").asString()) &&
+        StringUtils::EqualsNoCase(tile->GetProperty("n64.crc").asString(),
+                                  item->GetProperty("n64.crc").asString()))
+    {
+      tile->SetProperty("game.launchmode", "surreal64");
+      return;
+    }
     auto variants = tile->GetProperty("game.other");
     CVariant version(CVariant::VariantTypeObject);
     version["path"] = item->GetPath();
@@ -419,7 +432,7 @@ void AddCartridges(GameMap& games, const History& history, bool recent)
 
 // Import the compact catalog in a sequential read. Enumerating thousands of
 // files or checking their artwork belongs to indexing, outside of the wall.
-void AddIndexedEmulators(GameMap& games, const History& history, bool recent)
+void AddIndexedEmulators(GameMap& games, const History& history, bool recent, const std::string& wanted)
 {
   const auto catalog = CSpecialProtocol::TranslatePath("special://profile/emulators.tsv");
   std::unique_ptr<FILE, decltype(&fclose)> file(fopen(catalog.c_str(), "rb"), fclose);
@@ -427,6 +440,8 @@ void AddIndexedEmulators(GameMap& games, const History& history, bool recent)
   char line[4096];
   while (fgets(line, sizeof(line), file.get()))
   {
+    if (!wanted.empty() && (strncmp(line, wanted.c_str(), wanted.size()) != 0 || line[wanted.size()] != '\t'))
+      continue;
     std::string row(line);
     StringUtils::TrimRight(row, "\r\n");
     const auto fields = StringUtils::Split(row, "\t");
@@ -480,7 +495,49 @@ std::chrono::steady_clock::time_point platformsRead;
 std::vector<std::string> warmCovers;
 std::chrono::steady_clock::time_point preparedAt;
 
+// Keep just the last collection while Programs is open. The picker can return
+// to it without rebuilding every CFileItem. Source locks and scans participate
+// in CacheContext; also check the profile files used by the mixed catalog.
+std::string collectionPath, collectionContext;
+std::unique_ptr<CFileItemList> collectionItems;
+std::chrono::steady_clock::time_point collectionRead;
 
+std::string CollectionContext()
+{
+  auto context = XFILE::CXboxGamesDirectory::CacheContext();
+  for (const auto* name : {"emulators.tsv", "cartridge-art.tsv", "game-ports.xml"})
+  {
+    struct __stat64 st{};
+    if (XFILE::CFile::Stat(std::string("special://profile/") + name, &st) == 0)
+      context += StringUtils::Format("|{}:{}:{}", name, st.st_size, st.st_mtime);
+  }
+  return context;
+}
+
+
+
+}
+
+void ClearGameCollectionSnapshot()
+{
+  std::lock_guard<std::mutex> lock(wallMutex);
+  collectionItems.reset();
+  collectionPath.clear();
+  collectionContext.clear();
+}
+
+// Keep Kodi's sort description together with the exact order it describes.
+void RememberGameCollectionOrder(const CFileItemList& displayed)
+{
+  std::lock_guard<std::mutex> lock(wallMutex);
+  if (!collectionItems || collectionPath != displayed.GetPath() ||
+      collectionItems->Size() != displayed.Size())
+    return;
+  std::unordered_set<const CFileItem*> members;
+  for (const auto& item : *collectionItems) members.insert(item.get());
+  for (const auto& item : displayed)
+    if (!members.erase(item.get())) return;
+  collectionItems->Assign(displayed);
 }
 
 bool IsGameCollection(const std::string& path)
@@ -502,6 +559,11 @@ std::string GameReturnFolder()
 
 bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& items)
 {
+  return ReadDirectory(url, items, {});
+}
+
+bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted)
+{
   if (url.GetHostName() == "platforms")
   {
     items.SetPath(url.Get());
@@ -522,15 +584,46 @@ bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& item
       for (const auto& game : preparedWall)
         platforms.insert(game->GetProperty("game.platform").asString());
     }
-    if (!picker || platforms.empty())
+    bool reuse = false;
+    std::string context;
+    if (!picker)
+    {
+      context = CollectionContext();
+      std::lock_guard<std::mutex> lock(wallMutex);
+      reuse = collectionItems && collectionPath == url.Get() && collectionContext == context &&
+              std::chrono::steady_clock::now() - collectionRead < std::chrono::minutes(2);
+      if (reuse)
+        items.Assign(*collectionItems);
+      else
+      {
+        collectionItems.reset();
+        collectionPath.clear();
+      }
+    }
+    if (!reuse && (!picker || platforms.empty()))
     {
       CFileItemList library;
-      if (!GetDirectory(CURL("consoles://library/"), library)) return false;
+      if (!ReadDirectory(CURL("consoles://library/"), library, platform)) return false;
       for (const auto& game : library)
       {
         const auto& origin = game->GetProperty("game.platform").asString();
         if (picker) platforms.insert(origin);
         else if (all || platform == origin) items.Add(game);
+      }
+      if (!picker)
+      {
+        KODI::MEMORY::MemoryStatus memory{};
+        KODI::MEMORY::GetMemoryStatus(&memory);
+        std::lock_guard<std::mutex> lock(wallMutex);
+        collectionPath.clear();
+        if (memory.availPhys > 16 * 1024 * 1024)
+        {
+          collectionItems = std::make_unique<CFileItemList>();
+          collectionItems->Assign(items);
+          collectionPath = url.Get();
+          collectionContext = context;
+          collectionRead = std::chrono::steady_clock::now();
+        }
       }
     }
     items.SetLabel(picker ? "Platforms" : all ? "All games" : platform);
@@ -603,19 +696,20 @@ bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& item
     }
     const auto history = ReadGameLaunchTimes();
     GameMap games;
-    AddCartridges(games, history, previewOnly);
-    if (!previewOnly || std::any_of(history.begin(), history.end(), [](const auto& launch) {
+    if (wanted.empty() || wanted == "Nintendo 64")
+      AddCartridges(games, history, previewOnly);
+    if ((wanted.empty() || wanted == NesPlatform) && (!previewOnly || std::any_of(history.begin(), history.end(), [](const auto& launch) {
       return launch.first.find("\\nes_") != std::string::npos;
-    }))
+    })))
     {
       CFileItemList nes;
       ReadNesGames(nes);
       for (const auto& item : nes)
         AddVersion(games, TitleKey(NesPlatform, item->GetLabel()), item, NesPlatform, "Emulated", history);
     }
-    if (!previewOnly || std::any_of(history.begin(), history.end(), [](const auto& entry) {
+    if ((wanted.empty() || wanted == "Super Nintendo") && (!previewOnly || std::any_of(history.begin(), history.end(), [](const auto& entry) {
       return entry.first.find("\\snesroms\\") != std::string::npos;
-    }))
+    })))
     {
       CFileItemList snes;
       GetDirectory(CURL("consoles://library/snes/"), snes);
@@ -626,7 +720,7 @@ bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& item
         AddVersion(games, "snes/" + Key(item->GetLabel()), item, "Super Nintendo", "Emulated", history);
       }
     }
-    AddIndexedEmulators(games, history, previewOnly);
+    AddIndexedEmulators(games, history, previewOnly, wanted);
     CFileItemList native;
     CXboxGamesDirectory().GetDirectory(CURL(previewOnly ? "xboxgames://preview/" : "xboxgames://installed/"), native);
     const auto ports = InstalledPorts();

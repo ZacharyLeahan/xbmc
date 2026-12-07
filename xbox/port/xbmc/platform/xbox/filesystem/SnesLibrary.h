@@ -16,10 +16,14 @@ public:
   bool GetDirectory(const CURL& url, CFileItemList& items) override;
   bool AllowAll() const override { return true; } // The index contains only supported ROM files.
   DIR_CACHE_TYPE GetCacheType(const CURL&) const override { return DIR_CACHE_NEVER; }
+private:
+  bool ReadDirectory(const CURL& url, CFileItemList& items, const std::string& wanted);
 };
 }
 std::string ReadSnesOverview(const std::string& path);
 
 inline constexpr char GameSystemsPath[] = "consoles://platforms/";
+void ClearGameCollectionSnapshot();
+void RememberGameCollectionOrder(const CFileItemList& displayed);
 bool IsGameCollection(const std::string& path);
 std::string GameReturnFolder();

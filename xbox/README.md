@@ -8,6 +8,8 @@ The current hardware-tested application uses [XODK](#xodk-application). The NXDK
 
 ## Build the Xbox application
 
+Both Xbox build scripts use Python and Pillow (9.2 or newer) to stamp the boot splash with the upstream Omega version and the checked-out fork commit. Install Pillow in the Python environment used by the build (`python3 -m pip install "Pillow>=9.2"`).
+
 From the repository root on an NXDK build host:
 
     bash xbox/build.sh
@@ -35,7 +37,7 @@ The Xbox sources come from Nikola Antonić’s separately maintained NXDK port a
 
 The Xbox fork also builds the full Kodi Omega application with XODK 0.1.8,
 SDL3 and its OpenGL implementation. Use LLVM 21.1.8, NASM, GNU patch, the matching SDK source
-checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tree.
+checkout with its lwIP submodule initialized, and a clean FFmpeg n9.2 source tree.
 
     export XODK_SDK=/absolute/path/to/installed/xodk
     export XODK_SOURCE=/absolute/path/to/xodk-sources
