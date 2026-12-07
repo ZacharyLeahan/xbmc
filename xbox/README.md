@@ -152,3 +152,29 @@ selected track and subtitle settings for the library file.
 
 The XODK MPEG-2 player accepts progressive 4:2:0 MPEG-2 video with stereo MP2 audio in an
 MPEG program stream. It sizes its picture queue for the memory available when playback starts.
+
+### Xbox drive information
+
+Settings → System information → Storage reads the disk identity and ATA security state and shows free and total space on mounted data partitions. Summary shows free space on the volumes containing the current profile’s Games folders. Opening the screen performs read-only queries. Password protection can be enabled while the drive is unlocked for this boot.
+
+The presentation was informed by [Darkone83’s XbDiag](https://github.com/Darkone83/XbDiag). The original Xbox IDE pass-through layout was checked against [Team Assembly’s XKHDD in Antonic901’s XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/platform/xbox/XKHDD.cpp). The Xbox port supplies the Omega UI integration and ATA decoding.
+
+### Xbox video and cooling information
+
+In Settings → System information, Video shows the GUI dimensions. On XODK it also shows the selected Xbox output timing and detected AV pack. The encoder row identifies the responding chip over SMBus. Hardware samples cooling every two seconds while the page is visible. The XODK board sensor measures temperature near the GPU. Fan duty is the controller’s percentage readback. The sample time advances even when the temperature holds steady.
+
+The read-only encoder and fan queries follow the hardware conventions in [XBMC4Xbox Redux’s encoder detection](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/utils/SystemInfo.cpp) and [fan controller](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/platform/xbox/utils/FanController.cpp). Output timing and board temperature use the pinned [XODK video](https://github.com/kooscode/xodk/blob/v0.1.11/src/graphics/video/video_modes.cpp) and [sensor](https://github.com/kooscode/xodk/blob/v0.1.11/src/console/system/temperatures.cpp) implementations. [Licenses and attribution](LICENSE-CREDITS.md)
+
+### Console identity and dashboard diagnostics
+
+Hardware shows the console serial returned by the kernel, the production week, factory and line encoded in a valid retail serial, and an encoder-based motherboard family estimate. The exact assembly date is printed on the chassis label. A replacement board or edited EEPROM can disagree with that label. GPU and MCP revision values come from the running kernel. [XboxDevWiki serial number layout](https://xboxdevwiki.net/Xbox_Manufacturing_Process#Serial_Number)
+
+Video distinguishes the onboard analog encoder and the console’s AV mode from an installed digital HDMI board. To identify an installation from your own records, set the optional attributes in your profile’s `console-hardware.xml`. For example:
+
+```xml
+<hardware modchip="MakeMHz Project Stellar" hdmi="MakeMHz Stellar XboxHD+" />
+```
+
+The two names appear with an **owner profile** label. The HDMI firmware row reads the three version registers used by the MakeMHz utility. An all-zero reply is ambiguous on newer hardware. The Xbox kernel build in Summary identifies the running Xbox kernel. StellarOS and HDMI-board firmware are separate versions.
+
+Summary adds the console game region, dashboard language and configured speaker/digital audio modes. Network reports negotiated Ethernet speed and duplex. Video shows the console TV standard alongside the current scanout. Storage reports drive type or nominal RPM where available, active Ultra DMA mode, SMART capability or enablement, and allocation-unit size on each mounted data volume. SMART enablement alone conveys no drive-health result. [Dashboard source audit and licenses](LICENSE-CREDITS.md#system-information-source-audit)

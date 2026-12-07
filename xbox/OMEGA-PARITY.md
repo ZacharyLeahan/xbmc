@@ -47,3 +47,7 @@ The mixed Games browser is an Xbox dashboard feature. Its retail results establi
 The Xbox-specific Games wall in [PR #10](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/10) imports Emustation libraries and remembers the selected emulator. The December 7 test confirmed that preference after restarting the physical Xbox. The Windows comparison above covers Estuary and the movie library; the [Redux dashboard comparison](REDUX-PARITY.md) tracks Xbox emulator launches.
 
 Compare the original NXDK port’s [roadmap and open issues](KODI4XBOX-PARITY.md).
+
+### System information on Xbox
+
+🟡 The XODK Video page showed 720×480i at 60 Hz in a 64 MiB xemu guest and 1280×720p at 60 Hz in an HD-enabled 128 MiB guest. Both reported component and Conexant. The Hardware sample timestamp advanced without input on the 64 MiB guest. On a 128 MiB physical Xbox the SD retest showed a 720×480 GUI, 480p/60 output, a component pack and a Focus encoder. The Cam Link delivered 720×480 at 60 fps. CPU and board read 142°F and 122°F, fan duty read 40%, and the sample time advanced from 02:34:22 to 02:34:30 with the controller idle. A later physical test showed 1280×720p at 60 Hz in Video and 1280×720 at 60 fps at the Cam Link. All five panels displayed during a continuous one-minute controller walkthrough. The serial-derived production week, GPU/MCP revisions, HDMI-board profile, Ethernet PHY link, active UDMA mode and cluster sizes were visible. The digital board returned an all-zero firmware version. [Fields and source credits](README.md#xbox-video-and-cooling-information)

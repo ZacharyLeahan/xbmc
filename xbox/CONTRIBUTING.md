@@ -13,3 +13,5 @@ For a performance change, compare the same workload before and after. For a Game
 When adapting code, name the author or project, link to the source revision, and preserve its license and copyright notices. For artwork, record the creator, source, and license or permission alongside the existing asset credits. [Project credits](../README.md#project-credits) · [Console logo credits](GAME-LOGO-CREDITS.md)
 
 If a change closes or narrows a documented gap, update the relevant parity row with its status icon, the tested workflow, and any remaining check. Use generic game or movie descriptions where the title is incidental. [Parity reports](../README.md#feature-comparisons)
+
+For independently authored tools that you have the right to release under MIT, include your copyright notice and an MIT SPDX identifier. For adaptations, retain the source notices and record the applicable license in the [Xbox license credits](LICENSE-CREDITS.md).

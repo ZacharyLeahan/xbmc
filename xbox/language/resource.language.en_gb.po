@@ -70,3 +70,175 @@ msgstr ""
 msgctxt "#39337"
 msgid "Show games ({})"
 msgstr ""
+
+msgctxt "#39400"
+msgid "Games free space  {}"
+msgstr ""
+
+msgctxt "#39401"
+msgid "Unavailable"
+msgstr ""
+
+msgctxt "#39402"
+msgid "Drive model"
+msgstr ""
+
+msgctxt "#39403"
+msgid "Firmware"
+msgstr ""
+
+msgctxt "#39404"
+msgid "Drive capacity"
+msgstr ""
+
+msgctxt "#39405"
+msgid "Password protection"
+msgstr ""
+
+msgctxt "#39406"
+msgid "Current lock state"
+msgstr ""
+
+msgctxt "#39407"
+msgid "Unsupported"
+msgstr ""
+
+msgctxt "#39408"
+msgid "Enabled"
+msgstr ""
+
+msgctxt "#39409"
+msgid "Disabled"
+msgstr ""
+
+msgctxt "#39410"
+msgid "Locked"
+msgstr ""
+
+msgctxt "#39411"
+msgid "Unlocked"
+msgstr ""
+
+msgctxt "#39412"
+msgid "{}:  {} free of {}"
+msgstr ""
+
+msgctxt "#39413"
+msgid "Kodi GUI resolution"
+msgstr ""
+
+msgctxt "#39414"
+msgid "Xbox output"
+msgstr ""
+
+msgctxt "#39415"
+msgid "AV pack (Xbox mode)"
+msgstr ""
+
+msgctxt "#39416"
+msgid "Onboard video encoder"
+msgstr ""
+
+msgctxt "#39417"
+msgid "CPU temperature"
+msgstr ""
+
+msgctxt "#39418"
+msgid "Board temperature"
+msgstr ""
+
+msgctxt "#39419"
+msgid "Fan duty"
+msgstr ""
+
+msgctxt "#39420"
+msgid "Sensor reading at"
+msgstr ""
+
+msgctxt "#39421"
+msgid "HDMI board (owner profile)"
+msgstr ""
+
+msgctxt "#39422"
+msgid "MakeMHz HDMI firmware"
+msgstr ""
+
+msgctxt "#39423"
+msgid "Motherboard (encoder estimate)"
+msgstr ""
+
+msgctxt "#39424"
+msgid "Console serial"
+msgstr ""
+
+msgctxt "#39425"
+msgid "Production (serial estimate)"
+msgstr ""
+
+msgctxt "#39426"
+msgid "Factory / line"
+msgstr ""
+
+msgctxt "#39427"
+msgid "{} · week {:02}"
+msgstr ""
+
+msgctxt "#39428"
+msgid "{} · line {}"
+msgstr ""
+
+msgctxt "#39429"
+msgid "Modchip (owner profile)"
+msgstr ""
+
+msgctxt "#39430"
+msgid "Version not reported (0.0.0)"
+msgstr ""
+
+msgctxt "#39431"
+msgid "Console game region"
+msgstr ""
+
+msgctxt "#39432"
+msgid "Dashboard language"
+msgstr ""
+
+msgctxt "#39433"
+msgid "Dashboard audio settings"
+msgstr ""
+
+msgctxt "#39434"
+msgid "Ethernet link"
+msgstr ""
+
+msgctxt "#39435"
+msgid "full duplex"
+msgstr ""
+
+msgctxt "#39436"
+msgid "half duplex"
+msgstr ""
+
+msgctxt "#39437"
+msgid "Console TV standard"
+msgstr ""
+
+msgctxt "#39438"
+msgid "GPU / MCP revision"
+msgstr ""
+
+msgctxt "#39439"
+msgid "Active transfer mode"
+msgstr ""
+
+msgctxt "#39440"
+msgid "Drive SMART"
+msgstr ""
+
+msgctxt "#39441"
+msgid "Supported"
+msgstr ""
+
+msgctxt "#39442"
+msgid " · {} KiB clusters"
+msgstr ""

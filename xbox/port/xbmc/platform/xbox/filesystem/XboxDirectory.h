@@ -16,6 +16,7 @@ namespace XFILE
   {
   public:
     bool GetDirectory(const CURL& url, CFileItemList& items) override;
+    static std::vector<std::string> GameRoots();
     static std::string CacheContext();
     static void InvalidateCache();
   };
