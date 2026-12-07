@@ -242,3 +242,43 @@ msgstr ""
 msgctxt "#39442"
 msgid " · {} KiB clusters"
 msgstr ""
+
+msgctxt "#39443"
+msgid "Find missing preview"
+msgstr ""
+
+msgctxt "#39444"
+msgid "Review missing previews"
+msgstr ""
+
+msgctxt "#39445"
+msgid "Refine search"
+msgstr ""
+
+msgctxt "#39446"
+msgid "Browse installed videos"
+msgstr ""
+
+msgctxt "#39447"
+msgid "Missing previews ({})"
+msgstr ""
+
+msgctxt "#39448"
+msgid "Preview already available"
+msgstr ""
+
+msgctxt "#39449"
+msgid "No missing previews in this view"
+msgstr ""
+
+msgctxt "#39450"
+msgid "This clip could not be decoded."
+msgstr ""
+
+msgctxt "#39451"
+msgid "Could not save the preview choice."
+msgstr ""
+
+msgctxt "#39452"
+msgid "Use this preview?"
+msgstr ""

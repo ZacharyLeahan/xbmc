@@ -49,3 +49,6 @@ std::string GetXboxGameOverview(const std::string& path);
 void RememberXboxGameLaunch(const std::string& path);
 
 std::map<std::string, std::string> ReadGameLaunchTimes();
+
+std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games = {});
+bool SavePreviewChoice(const std::string& game, const std::string& clip);

@@ -489,6 +489,46 @@ std::string GetRomOverview(const std::string& platform, const std::string& title
                       "SELECT body FROM names JOIN descriptions USING(id) WHERE name=?", key);
 }
 
+std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games)
+{
+  std::map<std::string, std::string> choices;
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
+  if (!db) return choices;
+  if (!games.empty())
+  {
+    auto query = Prepare(db.get(), "SELECT clip FROM choices WHERE game=?");
+    if (!query) return choices;
+    for (const auto& game : games)
+    {
+      const auto key = StringUtils::ToLower(game);
+      sqlite3_bind_text(query.get(), 1, key.c_str(), -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(query.get()) == SQLITE_ROW) choices.emplace(key, Text(query.get(), 0));
+      sqlite3_reset(query.get());
+    }
+  }
+  else
+  {
+    auto query = Prepare(db.get(), "SELECT game, clip FROM choices");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      choices.emplace(Text(query.get(), 0), Text(query.get(), 1));
+  }
+  return choices;
+}
+
+bool SavePreviewChoice(const std::string& game, const std::string& clip)
+{
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+  if (!db || sqlite3_exec(db.get(), "CREATE TABLE IF NOT EXISTS choices "
+                         "(game TEXT PRIMARY KEY, clip TEXT NOT NULL)", nullptr, nullptr, nullptr) != SQLITE_OK)
+    return false;
+  auto query = Prepare(db.get(), "INSERT OR REPLACE INTO choices(game, clip) VALUES (?,?)");
+  if (!query) return false;
+  auto key = StringUtils::ToLower(game);
+  sqlite3_bind_text(query.get(), 1, key.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_text(query.get(), 2, clip.c_str(), -1, SQLITE_TRANSIENT);
+  return sqlite3_step(query.get()) == SQLITE_DONE;
+}
+
 std::string FindEmustationXboxPreview(const std::string& path)
 {
   CXBMCTinyXML doc;

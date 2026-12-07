@@ -47,6 +47,9 @@
 #ifdef KODI_XODK_APPLICATION
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
+#ifdef KODI_XBOX_FFMPEG
+#include "programs/GamePreviewRepair.h"
+#endif
 #include "input/actions/Action.h"
 #include "utils/TimeUtils.h"
 #include <xodk/title/title.hpp>
@@ -686,6 +689,13 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
   CFileItemPtr item = m_vecItems->Get(itemNumber);
   if (item)
   {
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+    if (IsGameCollection(m_vecItems->GetPath()) && !item->m_bIsFolder)
+    {
+      buttons.Add(CONTEXT_BUTTON_SET_ART, 39443);
+      buttons.Add(CONTEXT_BUTTON_REFRESH_THUMBS, 39444);
+    }
+#endif
 #ifdef _XBOX
     if ((URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")) && !item->m_bIsFolder)
     {
@@ -706,6 +716,16 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
   CFileItemPtr item = (itemNumber >= 0 && itemNumber < m_vecItems->Size()) ? m_vecItems->Get(itemNumber) : CFileItemPtr();
 
 #ifdef _XBOX
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (item && !item->m_bIsFolder && IsGameCollection(m_vecItems->GetPath()) &&
+      (button == CONTEXT_BUTTON_SET_ART || button == CONTEXT_BUTTON_REFRESH_THUMBS))
+  {
+    m_preview.Clear();
+    RepairGamePreviews(*item, *m_vecItems, button == CONTEXT_BUTTON_REFRESH_THUMBS);
+    m_preview.Clear();
+    return true;
+  }
+#endif
   if (button == CONTEXT_BUTTON_NAVIGATE && item && !item->m_bIsFolder &&
       (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")))
   {
