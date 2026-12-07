@@ -13,7 +13,9 @@ To add an Xbox game, copy its folder to a configured Games source over FTP and c
 | Build | SDK version | Upstream commit |
 | --- | --- | --- |
 | Hardware-tested Kodi player | Koos’s [XODK v0.1.11](https://github.com/kooscode/xodk/releases/tag/v0.1.11) | [`384362beb7613fea3a4dabc43f4b5b6ab648748e`](https://github.com/kooscode/xodk/commit/384362beb7613fea3a4dabc43f4b5b6ab648748e) |
-| NXDK comparison build | XboxDev/nxdk, pinned by commit, plus local runtime and library patches | [`119ab2f7b04a92a8ac4f4f35e61e0901224656a1`](https://github.com/XboxDev/nxdk/commit/119ab2f7b04a92a8ac4f4f35e61e0901224656a1) |
+| NXDK comparison build | XboxDev/nxdk, pinned by commit, plus local runtime and library patches | [`848bc0e9b4cfbc07905b95acd63d7a08f82f89dc`](https://github.com/XboxDev/nxdk/commit/848bc0e9b4cfbc07905b95acd63d7a08f82f89dc) |
+
+The pinned NXDK runtime passed all 12 exception, RTTI and library checks in xemu. [Runtime validation](xbox/port/tools/nxdk/VALIDATION.md)
 
 The NXDK comparison build requires patches for C++ exceptions and RTTI, among other compatibility changes. [NXDK patch provenance](xbox/port/tools/nxdk/README.md)
 

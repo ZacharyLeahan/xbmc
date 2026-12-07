@@ -991,7 +991,7 @@ index 0000000..d4dd0dc
 + * @param TargetType Intended result of cast
 + * @param isReference true if input is reference, else if input is pointer
 +*/
-+extern "C" __cdecl PVOID __RTDynamicCast (PVOID inptr, LONG VfDelta, PVOID SrcType, PVOID TargetType, BOOL isReference) throw (...)
++extern "C" __cdecl PVOID __RTDynamicCast (PVOID inptr, LONG VfDelta, PVOID SrcType, PVOID TargetType, BOOL isReference) noexcept(false)
 +{
 +    if (inptr == nullptr) {
 +        return nullptr;
@@ -1056,7 +1056,7 @@ index 0000000..d4dd0dc
 +    return offset;
 +}
 +
-+extern "C" __cdecl PVOID __RTtypeid (PVOID objptr) throw (...)
++extern "C" __cdecl PVOID __RTtypeid (PVOID objptr) noexcept(false)
 +{
 +    if (objptr == nullptr) {
 +        throw std::bad_typeid();

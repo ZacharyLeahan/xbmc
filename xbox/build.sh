@@ -2,8 +2,9 @@
 set -euo pipefail
 xbox=$(cd "$(dirname "$0")" && pwd)
 src=$(python3 "$xbox/prepare.py")
-export NXDK_DIR="${NXDK_DIR:-$xbox/build/nxdk}"
-if [[ ! -d "$NXDK_DIR" ]]; then
+revision=$(python3 "$src/scripts/bootstrap-nxdk.py" --print-revision)
+export NXDK_DIR="${NXDK_DIR:-$xbox/build/nxdk-${revision:0:8}}"
+if [[ ! -d "$NXDK_DIR" || -f "$NXDK_DIR/.kodi-toolchain.json" ]]; then
   python3 "$src/scripts/bootstrap-nxdk.py" --directory "$NXDK_DIR"
 fi
 export PATH="$NXDK_DIR/bin:$PATH"
@@ -14,7 +15,7 @@ if [[ ! -x "$NXDK_DIR/tools/cxbe/cxbe" || ! -x "$NXDK_DIR/tools/extract-xiso/bui
   make -C "$NXDK_DIR" tools -j"${JOBS:-4}"
 fi
 export MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:+$MSYS2_ARG_CONV_EXCL;}/safeseh:"
-build="$xbox/build/$(basename "$src")-nxdk"
+build="$xbox/build/$(basename "$src")-nxdk-${revision:0:8}"
 options=()
 if [[ "$(uname -s)" = MSYS* ]]; then
   # Clang emits drive-letter paths in depfiles; MSYS make parses the colon as a target.

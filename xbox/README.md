@@ -20,7 +20,7 @@ To enable the FFmpeg movie formats, supply the Xbox FFmpeg installation:
 
 The script stages sources under xbox/build, uses the NXDK selected by NXDK_DIR,
 and generates default.xbe, its companion xiso directory and Kodi.iso in the
-corresponding *-nxdk build directory. The [port notes](port/docs/README.NXDK.md)
+corresponding revision-specific build directory. The default SDK and CMake build directories include the NXDK revision so existing comparison packages remain available. The [port notes](port/docs/README.NXDK.md)
 give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
 ## Source layout
