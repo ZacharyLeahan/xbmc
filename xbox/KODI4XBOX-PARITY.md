@@ -38,16 +38,16 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 
 | Status | Report or concern | What the evidence supports | Most useful next check |
 | --- | --- | --- | --- |
-| **✅ Covered for the two reported routes on XODK · 🟡 Partial for Games** | [#34 · GUI memory growth](https://github.com/xbmc4xbox/kodi4xbox/issues/34) | A 64 MiB xemu guest and a 128 MiB retail Xbox each completed 50 File manager → Add source → cancel cycles and 50 Settings → Home cycles. Available memory leveled off on both routes. The full Games library behaved differently. [Measurements below](#repeated-window-transitions) | Repeat on the comparison NXDK runtime and check longer Games sessions with different artwork. |
-| **✅ Covered for event wake/reset and the XODK Games synopsis · 🟡 Partial for other jobs** | [#33 · Event waits, slow jobs and stale UI](https://github.com/xbmc4xbox/kodi4xbox/issues/33) | The port’s NXDK and XODK event implementations each woke an already-blocked waiter and reset in 32/32 trials in xemu and on retail hardware. Three XODK synopsis lookups reached the retail screen with the controller idle. [Event and UI measurements](#event-wakes-and-idle-synopsis-refresh) | Repeat the original Videos loading-spinner and System Information label tests from a cold launch, with the controller idle. |
+| **✅ Covered for the two reported routes on XODK · 🟡 Partial for Games** | [#34 · GUI memory growth](https://github.com/xbmc4xbox/kodi4xbox/issues/34) | A 64 MiB xemu guest and a 128 MiB retail Xbox each completed 50 File manager → Add source → cancel cycles and 50 Settings → Home cycles. Available memory leveled off on both routes. The full Games library behaved differently. [Measurements below](#repeated-window-transitions) | The XODK 64 MiB guest completed ten passes over the same artwork. The paired idle control and comparison NXDK run remain open. [Longer Games test](#ten-passes-on-the-64-mib-guest) |
+| **✅ Covered for the tested XODK idle-refresh routes · 🟡 Partial on NXDK** | [#33 · Event waits, slow jobs and stale UI](https://github.com/xbmc4xbox/kodi4xbox/issues/33) | The port’s NXDK and XODK event implementations each woke an already-blocked waiter and reset in 32/32 trials in xemu and on retail hardware. Three XODK synopsis lookups reached the retail screen with the controller idle. [Event and UI measurements](#event-wakes-and-idle-synopsis-refresh) | The three Videos widgets and the System Information uptime label refreshed without input in 64 MiB xemu. Repeat the application tests on the comparison NXDK build. [Cold-start timings](#idle-refresh-in-videos-and-system-information) |
 | **🟡 Partial** | [#31 · SDL footprint and controller hot-plug](https://github.com/xbmc4xbox/kodi4xbox/issues/31) | On XODK v0.1.11 in xemu, two controllers were present at startup. Removing and restoring player one, removing both pads, and reconnecting each in turn produced six verified USB transitions. Kodi answered FTP after each transition and logged all three reattachments. The build still uses SDL3. | Boot with no pad, navigate after reconnect, and verify that unplugging during a trigger hold clears the held input. Repeat on retail hardware with a host-visible USB detach. |
 | **🟡 Partial** | Compressed GPU textures and renderer memory | Poster rendering works, and the XODK HD option requests two color buffers. The DXT upload branch in the port’s texture implementation excludes Xbox. Native compressed-texture residency remains open. [Texture upload](port/xbmc/guilib/TextureGL.cpp) | Load a known compressed asset and measure both display correctness and resident bytes. |
 | **🟡 Partial** | Main-dashboard stability | The current retail HD build passed five movie stop/resume cycles. Exit returned to Redux with an idle FTP connection and during a download. [Movie timings](OMEGA-PARITY.md#movies) · [FTP tests](REDUX-PARITY.md) | Tests launched Omega as a separate application. Direct boot and long-running dashboard stability remain unverified. |
 
 ### Next checks against the original port
 
-1. **🟡 Issue #33, idle refresh.** Cold-launch System Information and observe a background-loaded label with the controller untouched. Repeat in Videos using a test profile with that window accessible. Record the time from job completion to the first changed frame, and whether a button press is needed to clear a spinner. Run on XODK first and repeat on the comparison NXDK application once it boots.
-2. **🟡 Issue #34, Games memory.** Repeat the same artwork route in the 64 MiB guest until the warm readings settle or keep falling. Sample free memory at identical wall positions and after returning Home, then compare with the retail route. The earlier two-pass test reached 3,792 KiB free on the guest.
+1. **🟡 Issue #33, compare the SDKs.** Repeat the [XODK idle-refresh tests](#idle-refresh-in-videos-and-system-information) on the comparison NXDK application. Capture both the job completion and the rendered result for the same sources and playlist fixture.
+2. **🟡 Issue #34, memory attribution.** Compare the [ten-pass Games result](#ten-passes-on-the-64-mib-guest) with Home left idle for the same duration. Record live texture bytes and heap allocations at the same checkpoints to identify what accounts for the late change in available memory.
 3. **🟡 Issue #31, controller recovery.** After removing the last pad during a trigger hold, reconnect one and use it to move exactly one row. Verify idle input, the selected row and continued rendering. A physical KVM test requires a dongle command that detaches its USB device from the Xbox.
 
 ### NXDK comparison build
@@ -77,11 +77,44 @@ The XODK Games wall visited eight fixed positions, paused for four seconds at ea
 
 Both completed the second pass. Three early retail stops had less free memory on the repeat. The last stop and Home recovered on both systems. This bounds the observation to two passes. An earlier guest run paired the binary with an older movie-style wall skin and returned to the dashboard before the third sampled wall position. An experimental early cleanup of unused textures also failed with that skin. The successful run used the shipping skin and the existing production memory policy.
 
+### Ten passes on the 64 MiB guest
+
+The XODK v0.1.11 diagnostic build used the shipping Games wall and 966 fixture entries at 720×480. Each pass visited indices 0, 40, 120, 250, 410, 570, 740 and 920, then returned Home. The route allowed four seconds per stop and recorded the active window and selected index with each memory sample. All 90 samples matched their intended locations. Units below are KiB of available physical memory. [All samples with guest timestamps](port/docs/games-memory-xemu-64m.csv)
+
+| Pass | Lowest wall reading | Median wall reading | Wall at index 920 | Home |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 4,812 | 6,156 | 6,348 | 9,420 |
+| 2 | 4,936 | 5,960 | 5,960 | 9,032 |
+| 3 | 4,808 | 5,832 | 5,832 | 8,904 |
+| 4 | 4,808 | 5,832 | 5,832 | 8,904 |
+| 5 | 4,808 | 5,832 | 5,832 | 8,904 |
+| 6 | 4,808 | 5,832 | 5,832 | 8,904 |
+| 7 | 4,680 | 5,768 | 5,704 | 8,776 |
+| 8 | 4,680 | 5,704 | 5,704 | 8,776 |
+| 9 | 4,680 | 5,704 | 5,704 | 8,776 |
+| 10 | 4,680 | 5,704 | 5,704 | 8,776 |
+
+Home ended 644 KiB below the first pass. Passes 3–6 each ended at 8,904 KiB. The readings fell again during pass 7. This measures the guest's available memory across repeated visits to the same assets. It cannot distinguish retained allocations from changes in caches or allocator behavior. The earlier 128 MiB retail route covered two passes over a different library.
+
 ### Event wakes and idle synopsis refresh
 
 The [event probe](xodk/check-events.cpp) checks an initial 20 ms timeout and an event signaled before waiting. It then observes a registered waiter before signaling, checks that the thread returns, and checks auto-reset. Both runtimes passed 32/32 blocked-wait trials on each target. The initial timeout measured 20 ms on the physical Xbox for both builds. In 64 MiB xemu it measured 39 ms on NXDK and 21 ms on XODK. The longest observed wake rounded down to 0 ms on each run. The NXDK path uses Kodi’s semaphore-based condition variable. XODK uses the port’s standard-library adapter. These results do not establish the behavior of NXDK’s standard-library condition variable.
 
 In the XODK list view, three selected entries produced nonempty descriptions. Worker completion to UI property update took 5, 21 and 21 ms. The Cam Link recording independently showed the descriptions appearing while the controller was idle (six captured frames per second). One earlier lookup finished after selection had moved and its result was discarded. These timings describe the Games synopsis path. Other background jobs and the original reference binary need separate coverage.
+
+### Idle refresh in Videos and System Information
+
+A diagnostic XODK v0.1.11 build cold-launched each screen separately in a 64 MiB xemu guest. A private Estuary profile exposed Videos as the initial Home selection and supplied a local video source and a playlist. The application received no navigation input after opening the screen. The table measures guest milliseconds from the background completion callback to the first render of the corresponding panel item or label. These timings include any intervening layout and opening animation.
+
+| Visible content | Result | Completion to render |
+| --- | --- | ---: |
+| Videos categories | 4 entries | 438 ms |
+| Videos media sources | 2 entries | 549 ms |
+| Videos playlists | 1 entry | 489 ms |
+| System Information uptime on cold open | 0 minutes, two runs | 75 and 87 ms |
+| System Information uptime on the next minute | Changed from 0 to 1 minute | 8 ms |
+
+All three Videos panels rendered within 2.12 seconds of Home initialization in the timed run. An independent framebuffer capture showed the populated panels. The System Information framebuffer also showed the updated minute value. These measurements cover local data on XODK in xemu. Retail timings and the NXDK application on its current pin remain unverified.
 
 The tracker also contains closed reports on [event waits during startup (#21)](https://github.com/xbmc4xbox/kodi4xbox/issues/21), [pbGL texture-unit reporting (#22)](https://github.com/xbmc4xbox/kodi4xbox/issues/22) and [Home XML load time (#28)](https://github.com/xbmc4xbox/kodi4xbox/issues/28). They remain useful regression cases when comparing the two SDK builds.
 
