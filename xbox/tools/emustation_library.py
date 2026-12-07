@@ -2,6 +2,7 @@
 import io
 import re
 
+from ftplib import error_perm
 from functools import lru_cache
 from pathlib import PureWindowsPath
 from xml.sax.saxutils import unescape
@@ -21,6 +22,36 @@ SYSTEMS = {
 LAUNCH = re.compile(r"RunScript\(special://emustation_scripts/launcher\.py,([^,]+),(.+),,\d+\)", re.I)
 
 
+def surreal_ready(ftp, emulator_dir, rom_dir):
+    # Surreal64CE shares its active directory with standalone installations.
+    # Importing a library must never redirect another emulator's profile.
+    def xbox_path(directory):
+        drive, *parts = directory.strip("/").split("/")
+        return PureWindowsPath(drive + ":/", *parts)
+
+    for folder, filename, key in ((emulator_dir, "surreal.ini", "rom path"),
+                                  ("/E/TDATA/64ce64ce", "surreal-ce.ini", "pathroms")):
+        data = io.BytesIO()
+        try:
+            ftp.cwd(folder)
+            ftp.retrbinary("RETR " + filename, data.write)
+        except error_perm as exc:
+            if str(exc).startswith(("550", "553")):
+                return False
+            raise
+        values = []
+        for line in data.getvalue().decode("latin1").splitlines():
+            name, sep, value = line.partition("=")
+            if sep and name.strip().lower() == key:
+                path = PureWindowsPath(value.strip())
+                if path.drive.upper() == "D:":
+                    path = xbox_path(emulator_dir).joinpath(*path.parts[1:])
+                values.append(path)
+        if values != [xbox_path(rom_dir)]:
+            return False
+    return True
+
+
 def import_lists(ftp, names, root, emulator_root, rom_root):
     @lru_cache(None)
     def entries(directory):
@@ -38,6 +69,9 @@ def import_lists(ftp, names, root, emulator_root, rom_root):
     for system in names(root + "/gamelists"):
         platform = SYSTEMS.get(system.lower())
         if not platform:
+            continue
+        if system.lower() == "n64" and not surreal_ready(ftp, emulator_root + "/" + system,
+                                                         rom_root + "/" + system):
             continue
         folder = root + "/gamelists/" + system
         if "gamelist.xml" not in {n.lower() for n in names(folder)}:

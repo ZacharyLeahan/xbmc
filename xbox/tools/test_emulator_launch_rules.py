@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from emustation_library import import_lists
+from emustation_library import import_lists, surreal_ready
 
 disc_payload = runpy.run_path(str(Path(__file__).with_name("index-emulators.py")))["disc_payload"]
 
@@ -41,12 +41,19 @@ class LaunchRules(unittest.TestCase):
                       "/app/gamelists/n64/gamelist.xml": (item("Good", "game.zip-CRC-FE001234") +
                                                          item("Bad CRC", "game.zip-CRC-xxxx")).encode(),
                       "/E/emu/snes/Core.xbe": b"", "/G/media/snes/A,B.zip": b"",
+                      "/E/emu/n64/surreal.ini": b"Rom Path=G:/MEDIA/n64",
+                      "/E/TDATA/64ce64ce/surreal-ce.ini": b"PathRoms=G:/media/n64/",
                       "/E/emu/n64/core.xbe": b"", "/G/media/n64/game.zip": b""})
         rows = list(import_lists(data, data.names, "/app", "/E/emu", "/G/media"))
         self.assertCountEqual(rows, [("Super Nintendo", "A & B", "/G/media/snes/A,B.zip",
                                       "/E/emu/snes/Core.xbe", "absolute"),
                                      ("Nintendo 64", "Good", "/G/media/n64/game.zip",
                                       "/E/emu/n64/core.xbe", "surreal64:fe001234")])
+
+        data.files["/E/TDATA/64ce64ce/surreal-ce.ini"] = b"PathRoms=D:/Roms/"
+        self.assertFalse(surreal_ready(data, "/E/emu/n64", "/G/media/n64"))
+        self.assertEqual([r[0] for r in import_lists(data, data.names, "/app", "/E/emu", "/G/media")],
+                         ["Super Nintendo"])
 
     def test_disc_media_and_fallbacks(self):
         base = "/F/Emu"

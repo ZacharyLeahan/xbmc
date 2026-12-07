@@ -17,6 +17,8 @@ Run `python xbox/tools/index-emulators.py XBOX_IP emulators.tsv` from the fork. 
 
 For supported systems, Omega reads the emulator executable and game path already selected by the Emustation scanner. It includes an entry only when it can find both files. The indexer reads launch actions as data. It supports ordinary ROM paths and Surreal64 entries with a cartridge checksum. MAME autoboot staging, Final Burn set identifiers and ScummVM loader scripts use separate conventions. Existing Omega and CoinOPS routes remain available alongside imported versions.
 
+For Nintendo 64, the importer checks both the emulator's `surreal.ini` (`Rom Path`) and the shared `E:\TDATA\64ce64ce\surreal-ce.ini` (`PathRoms`). Both must resolve to the Emustation N64 ROM folder. If they disagree, Omega skips the imported N64 entries and keeps its existing routes. On the test Xbox, a mismatched directory opened the Surreal64 folder picker. Temporarily matching the paths took *Airboarder 64* to its title screen. The indexer reads these settings without modifying them.
+
 When a game has several versions, select the one you want. Omega remembers the confirmed ROM and emulator pair in the current profile and highlights it the next time the chooser opens. You can still switch versions. A remembered selection records your preference; it does not certify that the game reached gameplay.
 
 For recognized CoinOPS Mega CD and PC Engine CD builds, the scanner checks whether a small ZIP is an empty menu marker. It looks in the sibling game folder for a single ISO (Mega CD) or a single CUE with installed tracks (PC Engine CD). An ambiguous match, missing track, unknown core or path beyond the core's length limit keeps the original route.
