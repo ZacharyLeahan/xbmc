@@ -2,7 +2,14 @@
 
 XBMC4Xbox Redux is the reference for using the console from the couch. The default-branch tests include [the 32X launch fix](https://github.com/ZacharyLeahan/xbmc/pull/8). The emulator rows also include physical Xbox tests of [PR #10](https://github.com/ZacharyLeahan/xbmc/pull/10) on December 7, 2026. A physical test used a separate application folder and a copy of the library. The existing dashboard remained the boot dashboard. [Redux source at the comparison revision](https://github.com/antonic901/xbmc4xbox-redux/tree/8d587df1f0df297c991e298893198197a4cf5c1e)
 
-✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+
+## What this fork adds beyond XBMC4Xbox Redux
+
+| Status | Addition | Reference and evidence |
+| --- | --- | --- |
+| **➕ Fork addition** | Import an existing Emustation game list | Redux already remembers the emulator selected for a ROM. Its automatic lookup checks four system and extension mappings. Omega additionally reads the executable and ROM pair from Emustation’s generated lists. The final scan imported 10,945 entries across 23 systems. [Redux ROM launcher](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/programs/launchers/ROMLauncher.cpp) · [Games launcher and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library) |
+| **➕ Fork addition** | Resolve CoinOPS disc markers during indexing | For recognized cores, Omega can follow an empty menu ZIP to the sibling game folder and select a matching disc image or track sheet. The tested Gain Ground SX entry reached the PC Engine CD BIOS. This extends the discovery logic in the reviewed Redux ROM launcher. [Redux ROM launcher](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/programs/launchers/ROMLauncher.cpp) · [Omega indexer](tools/index-emulators.py) |
 
 | Status | Redux workflow | Where Omega stands | Remaining work |
 | --- | --- | --- | --- |

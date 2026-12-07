@@ -2,7 +2,14 @@
 
 The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the same upstream source tree, an Xbox-specific player and a copied movie library. The comparison follows one movie from its poster to the first picture after Resume. [Upstream release source](https://github.com/xbmc/xbmc/tree/21.3-Omega)
 
-✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+
+## What this fork adds beyond stock Windows Kodi 21.3
+
+| Status | Addition | Reference and evidence |
+| --- | --- | --- |
+| **➕ Fork addition** | Launch original Xbox games and ports from Estuary | The Games wall launches installed XBE files on the original console and can group a native port and an emulated version under one cover. Stock Windows Omega provides its own game subsystem. The original-Xbox executable launcher is part of this fork. [Windows reference](https://github.com/xbmc/xbmc/tree/21.3-Omega/xbmc/games) · [Xbox launcher](port/xbmc/programs/GUIWindowPrograms.cpp) |
+| **➕ Fork addition** | Transfer files to Xbox drives while Kodi is running | The fork ships an opt-in incoming FTP server. Physical tests covered uploads, renames and resumed downloads beyond 2 GiB. [Upstream network services](https://github.com/xbmc/xbmc/tree/21.3-Omega/xbmc/network) · [Xbox FTP server](xodk/application/ftp/ftp_server.cpp) |
 
 ## Movies
 

@@ -4,7 +4,14 @@ Rocky5 built XBMC4Gamers so several people could share an original Xbox and keep
 
 Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega comparison at `22841fe409`](https://github.com/ZacharyLeahan/xbmc/tree/22841fe409) and later [retail Games artwork results](https://github.com/ZacharyLeahan/xbmc/pull/5). The XBMC4Gamers column comes from its repository and published example. The Omega column identifies source inspection, emulator checks and earlier physical Xbox results. A matched two-dashboard hardware run remains open.
 
-✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+
+## What this fork adds beyond XBMC4Gamers
+
+| Status | Addition | Reference and evidence |
+| --- | --- | --- |
+| **➕ Fork addition** | Bring an Emustation library into the same Games wall as Xbox titles | Omega imports the pairs from Rocky5’s separate XBMC-Emustation project. The reviewed XBMC4Gamers distribution provides game browsing and artwork tools; its shipped tree has no corresponding Emustation list importer. On Xbox, the imported Aero Blasters entry reached its cartridge intro. [XBMC4Gamers reference tree](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de56e861adc1c1eaec77f4bbb076b110e95) · [Games launcher and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library) |
+| **➕ Fork addition** | Resolve CoinOPS disc markers for that library | Omega’s indexer recognized 17 Mega CD and five PC Engine CD markers in the test library. The reviewed XBMC4Gamers tree has no matching catalog rule. These counts describe resolved media paths; gameplay coverage is tracked separately. [XBMC4Gamers reference tree](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de56e861adc1c1eaec77f4bbb076b110e95) · [Omega indexer](tools/index-emulators.py) |
 
 | Status | XBMC4Gamers workflow | What an Omega user can do today | Evidence or next check |
 | --- | --- | --- | --- |

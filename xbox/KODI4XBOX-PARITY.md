@@ -4,7 +4,14 @@ Nikola Antonić (antonic901) and the Kodi4Xbox contributors brought Kodi’s GUI
 
 The left side below follows the original project's published checklist, including its completed items. The original roadmap review used `56147500f5`. The Games and controller results below include later retail XODK tests through [the Sega 32X fix](https://github.com/ZacharyLeahan/xbmc/pull/8). An XODK result only establishes behavior on that SDK path. The December 7 launcher review also covers [PR #10](https://github.com/ZacharyLeahan/xbmc/pull/10). [Original port status](https://github.com/xbmc4xbox/kodi4xbox/blob/a3c61bf10581abd8134e575171d55220882ef0c4/README.md#current-status) · [Original milestones and checkboxes](https://github.com/xbmc4xbox/kodi4xbox/blob/a3c61bf10581abd8134e575171d55220882ef0c4/docs/roadmap/README.md#milestones) · [Initial Omega review](https://github.com/ZacharyLeahan/xbmc/tree/56147500f5)
 
-✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+
+## What this fork adds beyond the original Kodi4Xbox NXDK port
+
+| Status | Addition | Reference and evidence |
+| --- | --- | --- |
+| **➕ Fork addition** | Play a local movie with stereo sound | The reference lists video and audio playback as missing. This fork’s XODK build played Ex Machina with stereo HDMI audio on a physical Xbox and supports tested MPEG-4 Part 2 and MPEG-2 encodes. [Kodi4Xbox’s published status](https://github.com/xbmc4xbox/kodi4xbox/blob/a3c61bf10581abd8134e575171d55220882ef0c4/README.md#current-status) · [Encoding and playback results](BLURAY-ENCODING.md) |
+| **➕ Fork addition** | Launch ROMs from an indexed Games wall | The fork adds an Emustation list importer and per-game version chooser. On a physical Xbox, Aero Blasters opened through its imported core and that version stayed selected after restarting Omega. [Original port source](https://github.com/xbmc4xbox/kodi4xbox/tree/a3c61bf10581abd8134e575171d55220882ef0c4) · [Games launcher and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library) |
 
 The newer XODK Games launcher reused an installed Emustation pairing to start *Aero Blasters* and remembered the selected version after a restart. This extends the Games workflow on physical hardware. The NXDK roadmap statuses below retain their original scope. [Games setup and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
 
