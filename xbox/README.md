@@ -4,7 +4,7 @@ This branch builds on Team Kodi's 21.3-Omega tag (a3a448d26b). Use the normal
 [Windows build instructions](../docs/README.Windows.md) from the repository root.
 Original Xbox builds start in this directory. See the [Games artwork guide](GAMES-ARTWORK.md) for library setup and verification.
 
-The current hardware-tested application uses [XODK](#xodk-application). The NXDK build below provides a comparison target. See the [Kodi4Xbox NXDK roadmap comparison](KODI4XBOX-PARITY.md), [Redux feature progress](REDUX-PARITY.md), [XBMC4Gamers feature progress](XBMC4GAMERS-PARITY.md), [Windows Omega feature progress](OMEGA-PARITY.md) and [Blu-ray encoding settings](BLURAY-ENCODING.md) for tested workflows and remaining gaps.
+The current hardware-tested application uses [XODK](#xodk-application). The NXDK build below provides a comparison target. The [SDK revisions table](../README.md#xbox-sdk-revisions) lists the release and commit used for each build. See the [Kodi4Xbox NXDK roadmap comparison](KODI4XBOX-PARITY.md), [Redux feature progress](REDUX-PARITY.md), [XBMC4Gamers feature progress](XBMC4GAMERS-PARITY.md), [Windows Omega feature progress](OMEGA-PARITY.md) and [Blu-ray encoding settings](BLURAY-ENCODING.md) for tested workflows and remaining gaps.
 
 ## Build the Xbox application
 
