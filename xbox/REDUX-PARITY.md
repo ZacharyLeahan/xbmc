@@ -31,3 +31,7 @@ XBMC4Xbox Redux is the reference for using the console from the couch. Retail te
 For controller navigation and setup, see the [Xbox guide](README.md). The [Redux ROM launcher](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/programs/launchers/ROMLauncher.cpp), [per-game launcher](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/programs/launchers/XBELauncher.cpp) and [Omega storage provider](port/xbmc/platform/xbox/storage/XboxStorageProvider.cpp) show the implementation boundaries.
 
 Compare the original NXDK port’s [roadmap and open issues](KODI4XBOX-PARITY.md). For per-profile saves and game artwork compatibility, see [XBMC4Gamers parity](XBMC4GAMERS-PARITY.md).
+
+### Drive information
+
+✅ Verified on a 128 MiB physical Xbox with XODK. From Home, Settings → System information → Storage showed the installed SATA SSD model and firmware, 3726.0 GiB capacity, disabled password protection, an unlocked session, and free/total space for C, E and F. Summary agreed with Storage on the Games volume. This run exercised a drive with protection disabled. Protected drives and controllers that omit ATA identity data still need hardware coverage. [Implementation and credits](README.md#xbox-drive-information)

@@ -3194,4 +3194,3 @@ xbmc/windows/GUIWindowSplash.cpp
 xbmc/windows/GUIWindowSplash.h
 xbmc/windows/GUIWindowStartup.cpp
 xbmc/windows/GUIWindowStartup.h
-xbmc/windows/GUIWindowSystemInfo.h

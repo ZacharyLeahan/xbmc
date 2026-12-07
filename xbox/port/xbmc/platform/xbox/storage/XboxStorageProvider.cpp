@@ -16,6 +16,11 @@
 
 #include "platform/win32/CharsetConverter.h"
 
+#include "platform/xbox/filesystem/XboxDirectory.h"
+#include "utils/URIUtils.h"
+
+#include <array>
+#include <set>
 #include <windows.h>
 #ifdef XODK
 #include <xodk/console/storage.h>
@@ -147,23 +152,131 @@ bool CXboxStorageProvider::Eject(const std::string& mountpath)
   return false;
 }
 
-std::vector<std::string> CXboxStorageProvider::GetDiskUsage()
+namespace
 {
-  std::vector<std::string> result;
-  ULARGE_INTEGER ULTotal = { { 0 } };
-  ULARGE_INTEGER ULTotalFree = { { 0 } };
+using IdentifySector = std::array<uint16_t, 256>;
 
-  for (const HddDrive& drive : drives)
+bool ReadIdentify(IdentifySector& sector)
+{
+  // Original Xbox IDE pass-through ABI, as documented in Team Assembly's XKHDD.
+  // Submit only ATA IDENTIFY DEVICE, with a device-to-host data buffer.
+  struct Request
   {
-    std::string strDrive = StringUtils::Format("{}:\\", drive.letter);
-    if (GetDiskFreeSpaceExA( strDrive.c_str(), nullptr, &ULTotal, &ULTotalFree ) )
+    uint8_t registers[8];
+    uint32_t length;
+    void* buffer;
+  } request{};
+  static_assert(sizeof(Request) == 16);
+  request.registers[6] = 0xec;
+  request.length = sizeof(sector);
+  request.buffer = sector.data();
+  ANSI_STRING path;
+  RtlInitAnsiString(&path, "\\Device\\Harddisk0\\Partition0");
+  OBJECT_ATTRIBUTES attributes{};
+  attributes.ObjectName = &path;
+  attributes.Attributes = OBJ_CASE_INSENSITIVE;
+  IO_STATUS_BLOCK io{};
+  HANDLE device;
+  if (!NT_SUCCESS(NtOpenFile(&device, SYNCHRONIZE | GENERIC_READ | GENERIC_WRITE,
+                             &attributes, &io, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                             FILE_SYNCHRONOUS_IO_NONALERT)))
+    return false;
+  constexpr ULONG idePassThrough = 0x4d028;
+  const auto status = NtDeviceIoControlFile(device, nullptr, nullptr, nullptr, &io,
+      idePassThrough, &request, sizeof(request), &request, sizeof(request));
+  NtClose(device);
+  return NT_SUCCESS(status) && NT_SUCCESS(io.Status) && !(request.registers[6] & 0x21) &&
+         sector[0] != 0 && sector[0] != 0xffff;
+}
+
+std::string IdentifyText(const IdentifySector& sector, unsigned start, unsigned count)
+{
+  std::string text;
+  for (unsigned i = start; i < start + count; ++i)
+  {
+    for (char c : {static_cast<char>(sector[i] >> 8), static_cast<char>(sector[i])})
     {
-      std::string strRet = StringUtils::Format("{} {} MB {}", drive.letter, int(ULTotalFree.QuadPart / (1024 * 1024)), g_localizeStrings.Get(160));
-      result.push_back(strRet);
+      if (!c)
+        break;
+      if (c < 32 || c > 126)
+        return {};
+      text += c;
     }
   }
-  return result;
+  StringUtils::Trim(text);
+  return text;
 }
+
+uint64_t Capacity(const IdentifySector& words)
+{
+  uint64_t sectors = 0;
+  if ((words[83] & 0xc400) == 0x4400)
+    for (int i = 103; i >= 100; --i)
+      sectors = (sectors << 16) | words[i];
+  if (!sectors && (words[49] & 0x0200))
+    sectors = words[60] | (uint32_t(words[61]) << 16);
+  uint64_t bytesPerSector = 512;
+  if ((words[106] & 0xd000) == 0x5000)
+    bytesPerSector = 2ull * (words[117] | (uint32_t(words[118]) << 16));
+  return bytesPerSector >= 512 && sectors <= UINT64_MAX / bytesPerSector ? sectors * bytesPerSector : 0;
+}
+
+std::string Size(uint64_t bytes)
+{
+  if (bytes < (1ull << 30))
+    return StringUtils::Format("{:.0f} MiB", bytes / 1048576.0);
+  return StringUtils::Format("{:.1f} GiB", bytes / 1073741824.0);
+}
+}
+
+std::string CXboxStorageProvider::GamesSpace()
+{
+  std::set<char> seen;
+  std::vector<std::string> volumes;
+  for (const auto& path : XFILE::CXboxGamesDirectory::GameRoots())
+  {
+    if (!URIUtils::IsDOSPath(path) || GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+      continue;
+    const char letter = static_cast<char>(std::toupper(static_cast<unsigned char>(path[0])));
+    ULARGE_INTEGER available{};
+    if (seen.insert(letter).second && GetDiskFreeSpaceExA(path.c_str(), &available, nullptr, nullptr))
+      volumes.push_back(StringUtils::Format("{}: {}", letter, Size(available.QuadPart)));
+  }
+  return volumes.empty() ? std::string() :
+      StringUtils::Format(g_localizeStrings.Get(39400), StringUtils::Join(volumes, "   "));
+}
+
+std::vector<std::string> CXboxStorageProvider::GetDiskUsage()
+{
+  IdentifySector sector{};
+  const bool read = ReadIdentify(sector);
+  const auto unknown = g_localizeStrings.Get(39401);
+  std::vector<std::string> rows;
+  auto add = [&](int label, const std::string& value)
+  {
+    rows.push_back(StringUtils::Format("{}: {}", g_localizeStrings.Get(label), value.empty() ? unknown : value));
+  };
+  add(39402, read ? IdentifyText(sector, 27, 20) : unknown);
+  add(39403, read ? IdentifyText(sector, 23, 4) : unknown);
+  const auto capacity = read ? Capacity(sector) : 0;
+  add(39404, capacity ? Size(capacity) : unknown);
+  const auto security = sector[128];
+  const bool reported = read && security != 0xffff;
+  const bool supported = (security & 1) != 0;
+  add(39405, !reported ? unknown : g_localizeStrings.Get(!supported ? 39407 : (security & 2) ? 39408 : 39409));
+  add(39406, !reported ? unknown : g_localizeStrings.Get(!supported ? 39407 : (security & 4) ? 39410 : 39411));
+  for (const auto& drive : drives)
+  {
+    if (drive.letter == 'X' || drive.letter == 'Y' || drive.letter == 'Z')
+      continue;
+    ULARGE_INTEGER total{}, free{};
+    const auto root = StringUtils::Format("{}:\\", drive.letter);
+    if (GetDiskFreeSpaceExA(root.c_str(), nullptr, &total, &free))
+      rows.push_back(StringUtils::Format(g_localizeStrings.Get(39412), drive.letter, Size(free.QuadPart), Size(total.QuadPart)));
+  }
+  return rows;
+}
+
 
 bool CXboxStorageProvider::PumpDriveChangeEvents(IStorageEventsCallback *callback)
 {

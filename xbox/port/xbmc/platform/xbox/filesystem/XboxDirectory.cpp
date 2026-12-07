@@ -154,22 +154,7 @@ std::string VisitGameFolders(Visitor&& visit)
 {
   std::string scope = CSpecialProtocol::TranslatePath("special://profile/");
   Crc32 membership;
-  std::vector<std::string> roots;
-  bool configured = false;
-  if (const auto* sources = CMediaSourceSettings::GetInstance().GetSources("programs"))
-  {
-    for (const auto& source : *sources)
-    {
-      if (!IsGamesSource(source.strName))
-        continue;
-      configured = true;
-      if (source.m_iHasLock != LOCK_STATE_LOCKED)
-        roots.insert(roots.end(), source.vecPaths.begin(), source.vecPaths.end());
-    }
-  }
-  if (!configured)
-    roots = {"E:\\Games\\", "F:\\Games\\", "G:\\Games\\"};
-
+  const auto roots = CXboxGamesDirectory::GameRoots();
   std::set<std::string> scanned;
   for (const auto& root : roots)
   {
@@ -222,6 +207,27 @@ bool InspectXboxInstall(const std::string& folder, XboxInstallArt& art)
   else
     art.thumbnail = files.thumbnail;
   return true;
+}
+
+std::vector<std::string> CXboxGamesDirectory::GameRoots()
+{
+  std::vector<std::string> roots;
+  bool configured = false;
+  if (const auto* sources = CMediaSourceSettings::GetInstance().GetSources("programs"))
+  {
+    for (const auto& source : *sources)
+    {
+      if (!IsGamesSource(source.strName))
+        continue;
+      configured = true;
+      if (source.m_iHasLock != LOCK_STATE_LOCKED)
+        roots.insert(roots.end(), source.vecPaths.begin(), source.vecPaths.end());
+    }
+  }
+  if (!configured)
+    roots = {"E:\\Games\\", "F:\\Games\\", "G:\\Games\\"};
+
+  return roots;
 }
 
 std::string CXboxGamesDirectory::CacheContext()

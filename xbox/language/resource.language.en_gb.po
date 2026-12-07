@@ -70,3 +70,55 @@ msgstr ""
 msgctxt "#39337"
 msgid "Show games ({})"
 msgstr ""
+
+msgctxt "#39400"
+msgid "Games free space  {}"
+msgstr ""
+
+msgctxt "#39401"
+msgid "Unavailable"
+msgstr ""
+
+msgctxt "#39402"
+msgid "Drive model"
+msgstr ""
+
+msgctxt "#39403"
+msgid "Firmware"
+msgstr ""
+
+msgctxt "#39404"
+msgid "Drive capacity"
+msgstr ""
+
+msgctxt "#39405"
+msgid "Password protection"
+msgstr ""
+
+msgctxt "#39406"
+msgid "Current lock state"
+msgstr ""
+
+msgctxt "#39407"
+msgid "Unsupported"
+msgstr ""
+
+msgctxt "#39408"
+msgid "Enabled"
+msgstr ""
+
+msgctxt "#39409"
+msgid "Disabled"
+msgstr ""
+
+msgctxt "#39410"
+msgid "Locked"
+msgstr ""
+
+msgctxt "#39411"
+msgid "Unlocked"
+msgstr ""
+
+msgctxt "#39412"
+msgid "{}:  {} free of {}"
+msgstr ""

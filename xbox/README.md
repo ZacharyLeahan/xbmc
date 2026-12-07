@@ -152,3 +152,9 @@ selected track and subtitle settings for the library file.
 
 The XODK MPEG-2 player accepts progressive 4:2:0 MPEG-2 video with stereo MP2 audio in an
 MPEG program stream. It sizes its picture queue for the memory available when playback starts.
+
+### Xbox drive information
+
+Settings → System information → Storage reads the disk identity and ATA security state and shows free and total space on mounted data partitions. Summary shows free space on the volumes containing the current profile’s Games folders. Opening the screen performs read-only queries. Password protection can be enabled while the drive is unlocked for this boot.
+
+The presentation was informed by [Darkone83’s XbDiag](https://github.com/Darkone83/XbDiag). The original Xbox IDE pass-through layout was checked against [Team Assembly’s XKHDD in Antonic901’s XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/platform/xbox/XKHDD.cpp). The Xbox port supplies the Omega UI integration and ATA decoding.
