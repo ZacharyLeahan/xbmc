@@ -657,7 +657,8 @@ bool XFILE::CConsoleDirectory::GetDirectory(const CURL& url, CFileItemList& item
         item->SetLabel(entry.cFileName);
         item->SetLabelPreformatted(true);
         const auto art = root + entry.cFileName + "\\default.tbn";
-        if (XFILE::CFile::Exists(art))
+        struct __stat64 imageStat{};
+        if (XFILE::CFile::Stat(art, &imageStat) == 0 && imageStat.st_size > 0)
           for (const char* type : {"thumb","icon","poster"}) item->SetArt(type, art);
         addNative(item);
       } while (FindNextFileA(search, &entry));
