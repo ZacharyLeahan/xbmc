@@ -5,6 +5,7 @@
     <value>$INFO[ListItem.Icon]</value>
   </variable>
   <variable name="XboxGamePlatformLogo">
+    <value condition="ListItem.Property(game.mamebadge)">special://skin/extras/platforms/mame.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Mega CD)">special://skin/extras/platforms/sega_cd.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Atari XL)">special://skin/extras/platforms/publisher_atari.png</value>
     <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))">special://skin/extras/platforms/nintendo_nes_alt2.png</value>
@@ -66,27 +67,32 @@
     <value condition="String.IsEqual(ListItem.Property(game.platform),X68000)">special://skin/extras/platform-marks/sharp_x68000.png</value>
     <value condition="String.IsEmpty(ListItem.Property(game.platform)) + String.StartsWith(Container.FolderPath,xboxgames://) + !ListItem.IsFolder">special://skin/extras/platform-marks/xbox_original.png</value>
   </variable>
+  <variable name="XboxGameHeaderLabel">
+    <value condition="ListItem.Property(game.mamebadge)">$INFO[ListItem.Property(game.launchername)]</value>
+    <value>$INFO[ListItem.Property(game.platform)]</value>
+  </variable>
   <include name="XboxGamePlatformHeader">
     <control type="group">
-      <visible>!Control.IsVisible(500) + !String.StartsWith(Container.FolderPath,consoles://platforms/system/) + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+      <visible>!Control.IsVisible(500) + [!String.StartsWith(Container.FolderPath,consoles://platforms/system/) | ListItem.Property(game.mamebadge)] + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
       <centerleft>50%</centerleft>
       <top>18</top>
-      <width>190</width>
+      <width>290</width>
       <height>54</height>
       <control type="label">
-        <left>0</left>
+        <centerleft>50%</centerleft>
         <top>0</top>
-        <width>190</width>
+        <width>290</width>
         <height>54</height>
         <font>font27</font>
         <align>center</align>
         <aligny>center</aligny>
-        <label>$INFO[ListItem.Property(game.platform)]</label>
-        <visible>!$EXP[XboxHasPlatformMark]</visible>
+        <label>$VAR[XboxGameHeaderLabel]</label>
+        <visible>!$EXP[XboxHasPlatformMark] | ListItem.Property(game.mamebadge)</visible>
         <textcolor>D9DFEBF1</textcolor>
       </control>
       <control type="image">
-        <left>0</left>
+        <visible>!ListItem.Property(game.mamebadge)</visible>
+        <centerleft>50%</centerleft>
         <top>0</top>
         <width>190</width>
         <height>54</height>
@@ -97,7 +103,7 @@
   </include>
   <include name="XboxGamePlatformTile">
     <control type="group">
-      <visible>String.IsEqual(Container.Property(XboxMixedPlatforms),true) + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+      <visible>[String.IsEqual(Container.Property(XboxMixedPlatforms),true) | ListItem.Property(game.mamebadge)] + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
       <left>99</left>
       <top>380</top>
       <width>156</width>
