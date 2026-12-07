@@ -17,4 +17,6 @@ The Arcade collection groups several launchers. A title available exclusively th
 
 For Sega 32X, the indexer recognizes a tested CoinOPS Sega core by its SHA-256 fingerprint. It sends the cartridge archive path to that core through `game.txt` when the path fits the core's limit. Other core builds retain their existing route. If an older catalog still sends *Primal Rage* to the front end, back it up, rerun the indexer and carry forward any custom artwork or preview paths before installing the updated catalog. The 32X version reached character selection and a fight from the Games wall on a physical Xbox. [32X launch fix](https://github.com/ZacharyLeahan/xbmc/pull/8)
 
+For Master System cartridges, the indexer also recognizes the tested CoinOPS `SMScore.xbe` build. On a physical Xbox, launching *Alex Kidd in Miracle World* through the front end produced an initialization error. Launching the same archive from the Games wall through this core reached gameplay. The indexer keeps the existing route for other core builds and paths too long for the core.
+
 For homebrew or prototypes without published covers, a title screen from the exact build makes a useful alternative. Game covers, screenshots and personal catalogs stay in the user profile. See the [platform logo credits](GAME-LOGO-CREDITS.md) for the marks shipped with the skin.

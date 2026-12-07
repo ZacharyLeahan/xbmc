@@ -28,9 +28,17 @@ STANDALONE = [("gbaroms","Game Boy Advance",{".gba",".zip"}),
               ("psxcds","PlayStation",{".cue",".iso",".chd",".pbp"})]
 ROM_FOLDERS = ("roms","RomsOldCore","roms16BitConsoles","romsConsoles","romsConsoles/Gameboys",
                "romsConsoles/OldComputers","romsConsoles/OldConsoles","romsConsoles/Playstation")
-# These formats and handoffs were tested with this exact CoinOPS Sega core.
-SEGA_CORE_SHA256 = "6941c2b46811475cb6d703cac70d0699dccc464eec5e33a4c8c78d77247847e2"
-SEGA_DIRECT_ROUTES = {("Sega Genesis", ".md", "relative"), ("Sega 32X", ".zip", "id")}
+# Verified game.txt launchers and the catalog formats exercised with each build.
+DIRECT_CORES = {
+    "MEGADRIVEcore.xbe": (
+        "6941c2b46811475cb6d703cac70d0699dccc464eec5e33a4c8c78d77247847e2",
+        [("Sega Genesis", ".md", "relative"), ("Sega 32X", ".zip", "id")],
+    ),
+    "SMScore.xbe": (
+        "7ff25d6aa393f2a211dcad294f6fa0887bc1afa4bd5df262c9df448248441d38",
+        [("Master System", ".zip", "id")],
+    ),
+}
 
 def dos(path):
     return path[1]+":"+path[2:].replace("/","\\")
@@ -51,7 +59,7 @@ def scan(ftp):
     rows = []
     pocket_archives = []
     pocket_cores = []
-    sega_core = None
+    direct_routes = {}
     for drive in ("E","F","G"):
         root = "/"+drive+"/Emulators"
         for folder in names(root):
@@ -59,12 +67,15 @@ def scan(ftp):
             contents = {n.lower() for n in names(base)}
             if "default.xbe" not in contents: continue
             exe = dos(base+"/default.xbe")
-            if not sega_core and "megadrivecore.xbe" in contents:
+            for core, (expected, routes) in DIRECT_CORES.items():
+                if core.lower() not in contents or routes[0] in direct_routes:
+                    continue
                 digest = hashlib.sha256()
                 ftp.cwd(base)
-                ftp.retrbinary("RETR MEGADRIVEcore.xbe", digest.update, 131072)
-                if digest.hexdigest() == SEGA_CORE_SHA256:
-                    sega_core = dos(base+"/MEGADRIVEcore.xbe")
+                ftp.retrbinary("RETR "+core, digest.update, 131072)
+                if digest.hexdigest() == expected:
+                    for route in routes:
+                        direct_routes[route] = dos(base+"/"+core)
             if folder.lower().startswith("mameoxtras") and "mameox.xbe" in contents:
                 # Indices belong to the exact core. MAMEoX sorts its compiled
                 # GameDriver table by description before processing LAUNCH_RUN_GAME.
@@ -139,8 +150,8 @@ def scan(ftp):
         if title.lower().startswith("[bios]"):
             continue
         route = (platform, PureWindowsPath(rom).suffix.lower(), mode)
-        if sega_core and route in SEGA_DIRECT_ROUTES and len(rom.encode("utf-8")) < 99:
-            launcher, mode = sega_core, "pointer"
+        if route in direct_routes and len(rom.encode("utf-8")) < 99:
+            launcher, mode = direct_routes[route], "pointer"
         catalog.append((platform, title, rom, launcher, mode, art, video))
     from catalog_art import resolve
     return resolve(ftp, catalog)[0]
