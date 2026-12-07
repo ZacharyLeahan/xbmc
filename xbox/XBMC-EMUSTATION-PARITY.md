@@ -1,0 +1,74 @@
+# Games across consoles compared with XBMC-Emustation
+
+Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-driven front end for many consoles. Their scanner builds static menus and their launcher carries the selected game into the appropriate emulator. This is Omega’s sister reference for that journey. [XBMC4Gamers parity](XBMC4GAMERS-PARITY.md) covers the native dashboard, profiles, saves and installed Xbox artwork. [Emustation project and contributor credits][ref] · [Reference license, GNU GPL v3][license]
+
+**Revisions reviewed.** [XBMC-Emustation `7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a`][ref] and [Omega default branch `99c2ad3c831d156cc83bbde1c58be87bb670967d`][omega]. Emustation findings below come from source inspection. Omega evidence distinguishes source, xemu and physical Xbox tests. The later local Omega build `e6a9976f7f343bb65564e44f45f90a32852f3341` supplied the [physical Games wall preview results](#physical-xbox-preview-results). Its rendering fix and profile preview index were outside the reviewed default branch.
+
+✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork.
+
+## From choosing a console to playing a game
+
+| Status and workflow | What Emustation does | What Omega does today | Evidence and remaining gap |
+|---|---|---|---|
+| 🟡 Per-console scans | Start opens settings for automatic ROM scanning or updating selected systems. The scanner generates static lists and refreshes the carousel. [Scan instructions][ref] · [Scanner][scan] | Games → Update library scans installed Xbox games. Console-specific readers handle some cartridges. The host FTP indexer discovers supported layouts and imports generated system lists. [Indexer][index] · [Importer][import] | **Physical Xbox:** two N64 scans resolved the same 197 cartridges. That measures repeatability for one collection. A controller-only incremental rescan for a chosen ROM system remains open. [Retail scan results][redux] |
+| 🟡 Custom game and media folders | Settings exposes separate emulator, ROM and media roots. The scanner also reads per-system scan overrides. Changing roots requires a rescan. [Settings][ref] · [Scanner][scan] | Host options set the Emustation, emulator and ROM roots. Omega also accepts explicit cover and video paths in the catalog. [Indexer][index] · [Catalog guide][art] | **Source:** these inputs serve different purposes. A dashboard picker for a custom per-console ROM folder and independent media root, with persistence and rescan, remains open. |
+| 🟡 Cover discovery | The scanner associates entries with the system’s media collection and can use native Xbox resource artwork. [Scanner][scan] | Omega indexes installed box-art packs, cartridge overrides and native posters. The wall can reuse artwork from another installation of a grouped title. [Artwork resolver][covers] · [Version grouping][groups] | **Physical Xbox:** on six warm opens of a 6,760-title mixed wall, all 15 covers appeared in the first changed frame. Imported artwork with custom paths and filename aliases still needs a matched rescan test. [Wall measurements][timing] |
+| 🟡 Gameplay previews | After the configured focus delay, the preview script looks for MP4 or XMV using the selected thumbnail’s basename in the system video folder. Moving the selection stops playback. [Preview script][video] | The Xbox decoder tries indexed media, sibling folders and grouped launch versions. The local test build also accepts a per-installation preview path for standalone and native games. [Default-branch decoder][decoder] · [Physical results](#physical-xbox-preview-results) | **Physical Xbox:** a pass requires moving gameplay visibly replacing the focused cover. The local fix passed direct, grouped, existing-clip and missing-clip checks. The default branch still needs that fix and a repeat of the visible-wall test. |
+| 🟡 Synopsis import | The synopsis maker converts game-list XML into per-game text. The scanner reads per-system synopsis packs and can use their names. [Synopsis maker][syn] · [Scanner][scan] | Omega reads native metadata and supported cartridge synopsis files. A host tool builds the ROM description database from LaunchBox metadata and optional OpenVGDB data. The generated-list importer reads names and launch pairs. [Description index][desc] · [Importer][import] | **Source:** a game appearing after list import establishes its launch entry only. General import of Emustation synopsis packs, including text for duplicate names across consoles, needs a fixture and a retail display check. |
+| 🔍 Cross-console favourites | A profile favourite records a system-qualified name, thumbnail and launcher script arguments. Entries from different systems share one favourites file. [Favourites generator][fav] | Kodi has profile favourites and Omega has mixed recently played games. A ROM launch also needs the emulator and launch mode, and sometimes a checksum or saved version. [Kodi favourites][ofav] · [Games launcher][games] | **Source:** end-to-end preservation of those fields through a favourite is unverified. Add two systems’ games, restart and launch each from Favourites, including a non-default version. |
+| ⬜ Random selection | X in Programs picks a random entry and moves focus. Outside Home the script requires at least ten items. The player can inspect the choice before launching. [Controller map][pad] · [Selection script][random] | Omega offers a letter jump and counted filters. The reviewed Games controls expose no equivalent random pick from the current results. [Games controls][games] | **Source:** a random selection scoped to the current console or mixed filter remains open. Check empty, single-item and larger result sets. |
+| 🟡 Controller navigation | The D-pad navigates, A selects, B goes back, and the analog triggers scroll. Home and Programs add context-specific shortcuts. [Controller map][pad] | Estuary offers a platform picker, mixed wall, list views, letter jump and trigger scrolling. [Games controls][games] | **Physical Xbox:** all 28 platform collections were opened and trigger-scrolled. A long hold continued moving after release in the recorded default-branch comparison. **xemu:** pad reconnection was detected there. Matched stopping-distance and retail reconnection checks remain separate. [Navigation measurements][timing] · [Input tests][redux] |
+| 🟡 Direct launch into the selected game | The generated list identifies the ROM and core. The launcher writes a shortcut and applies system-specific handoffs, including special handling for arcade sets and game IDs. [Scanner][scan] · [Launcher][launch] | Omega imports recognized ROM/core pairs, checks installed paths and implements per-core handoffs. The chooser remembers the last version. [Importer][import] · [Games launcher][games] | **Physical Xbox:** a tested 32X route reached a fight. An imported cartridge reached its intro, a standalone N64 cartridge reached its title screen, and one disc reached BIOS. Only the fight demonstrates gameplay among these examples. Record controller-responsive gameplay for the remaining core/build combinations. [Retail launch evidence][art] · [Redux comparison][redux] |
+
+## Physical Xbox preview results
+
+The local build fixed a wall-specific failure. The decoder could open and decode a clip while the focused image kept showing the cover. The wall creates child controls with parent ID zero. The fix lets an explicitly marked image in a list instantiate the preview control. The underlying paths are visible in the reviewed [list layout][layout], [image factory][factory] and [wall skin][skin].
+
+The catalog was backed up before the two audits. Both counted the same 6,760 visible titles and 7,829 installed versions. Each tile appears once. Direct means its primary installation resolved a clip. Grouped means only another installed version supplied one.
+
+| Physical wall audit | Before | After |
+|---|---:|---:|
+| Direct | 4,963 | 6,105 |
+| Grouped only | 452 | 1 |
+| Unresolved | 1,345 | 654 |
+
+These totals measure file resolution. In the Cam Link walkthrough, recovered Genesis, SNES, NeoGeo Pocket and GBA clips visibly played inside their focused tiles. A grouped Xbox tile and an existing NES preview also played. A homebrew installation with no clip kept its cover and allowed navigation to the next preview. A separate controller-only run on the release executable repeated Genesis, SNES and NES playback. No Emustation hardware timing was taken in this comparison.
+
+## Where Omega goes further
+
+| Status and feature | Comparison and evidence |
+|---|---|
+| ➕ One tile with a version chooser | Emustation’s scanner emits per-system launch entries. Omega groups recognized versions, keeps their paths and methods, and can restore the selected version. **Physical Xbox:** a two-launcher arcade tile exposed both choices, and an imported cartridge retained its selected core and ROM after restart. Title matching and explicit port mappings determine which installations group. [Reference scanner][scan] · [Omega grouping][groups] · [Chooser checks][art] |
+| ➕ Original console and launch method as separate filters | Emustation’s carousel selects a system. Omega can assign an Xbox executable its original platform through a port mapping, then independently match native port or emulated methods. **Source:** both properties feed the Games filter. A paired retail test selecting each method for the same mapped title remains open. [Reference scanner][scan] · [Port mapping][groups] · [Filter implementation][games] |
+| ➕ Multi-select filters with counts before confirmation | Alongside Emustation’s system lists and favourites, Omega can combine genres within one field using OR and intersect different fields using AND. Each option counts the items that would remain after toggling it. **Source:** `Matches` applies the intersection and `EditField` calculates toggle counts on eligible items. **xemu:** a three-installation fixture narrowed from two results to one after adding a publisher. **Physical Xbox:** the later test build narrowed 312 local-multiplayer matches to eight with a publisher filter and showed eight covers across two launches. That check exercises a cross-field intersection. [Games filters][games] · [Existing physical filter evidence][redux] |
+
+## Three gaps to close next
+
+1. **Discover a new game and its media from the couch.** On an original Xbox, configure a non-default game folder and separate media folder for one console. Copy in one game with a cover, synopsis and clip. Rescan only that console. Pass when exactly one tile is added, the synopsis is readable, the cover changes to moving gameplay on focus, and all three assets survive restart. A second scan must add zero duplicates and leave another console’s count unchanged.
+2. **Prove the handoffs that currently stop at an intro or BIOS.** From the physical wall, select one cartridge and one disc for two outstanding core builds. Record the core identity, select the intended version, reach gameplay and demonstrate controller input. Return to Omega, restart and repeat from the same tiles. Count a setup screen, core menu, BIOS or unattended title screen as an incomplete run.
+3. **Return to a favourite across consoles in one selection.** Add a native game and a ROM with two installed versions to Favourites. Choose the second ROM version, restart the Xbox and open each favourite directly. Pass when each reaches the intended playable game, the ROM retains its chosen core, and removing one favourite leaves the other launch intact.
+
+[ref]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/README.md
+[license]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/LICENSE
+[scan]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/create_rom_lists.py
+[video]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/auto_play_preview.py
+[syn]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/synopsis_maker/default.py
+[fav]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/generate_favourites.py
+[pad]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/system/keymaps/gamepad.xml
+[random]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/random_select.py
+[launch]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/launcher.py
+[omega]: https://github.com/ZacharyLeahan/xbmc-nxdk/tree/99c2ad3c831d156cc83bbde1c58be87bb670967d
+[index]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/tools/index-emulators.py
+[import]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/tools/emustation_library.py
+[art]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/GAMES-ARTWORK.md
+[covers]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/tools/catalog_art.py
+[groups]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/port/xbmc/platform/xbox/filesystem/SnesLibrary.cpp
+[timing]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/OMEGA-PARITY.md#games-and-estuary
+[decoder]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/port/xbmc/programs/GamePreview.cpp
+[desc]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/tools/index-rom-descriptions.py
+[ofav]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbmc/favourites/FavouritesService.cpp
+[games]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/port/xbmc/programs/GUIWindowPrograms.cpp
+[redux]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/REDUX-PARITY.md
+[layout]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbmc/guilib/GUIListItemLayout.cpp
+[factory]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/port/xbmc/guilib/GUIControlFactory.cpp
+[skin]: https://github.com/ZacharyLeahan/xbmc-nxdk/blob/99c2ad3c831d156cc83bbde1c58be87bb670967d/xbox/port/addons/skin.estuary/xml/View_500_Wall.xml
