@@ -19,6 +19,8 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 ✅ **Controller navigation sounds.** The Xbox reads the action bindings and WAV files from Team Kodi’s [default Omega sound pack](https://github.com/xbmc/xbmc/tree/21.3-Omega/addons/resource.uisounds.kodi). Six alternating Down and Up presses on a retail Xbox produced six cursor sounds in a Cam Link HDMI audio capture. Window transitions and sound settings during movie playback still need a hardware check.
 
+**🟡 Controller reconnection.** XODK Omega recognized three controller reattachments in xemu, including recovery from an empty USB controller list. Menu navigation after reconnection and a matched Windows controller run remain unverified. [Xbox test sequence](KODI4XBOX-PARITY.md#open-issues-and-the-original-projects-stability-concerns)
+
 ## Movies
 
 | Status | Windows Omega workflow | Original Xbox result | Confidence and next check |
@@ -42,6 +44,6 @@ The mixed Games browser is an Xbox dashboard feature. Its retail results establi
 | **🟡 Partial** | Control scrolling speed and stop on the intended row | On the 6,760-title Xbox wall, a 0.13 s full RT tap moved one row (five games). Holding RT for 1.9 s moved 16 rows at 30% pressure and 60 rows at full pressure. After full release the captured position continued changing and had settled by the 0.95 s check. The right-edge sort letter tracked the selection during scrolling. A matched Windows controller test remains open. [Xbox trigger implementation](port/xbmc/programs/GameTriggerScroll.h) |
 | **🔍 Unverified against Windows** | Games cover sharpness, scrolling and preview responsiveness at matched proportions | On a 128 MiB Xbox at 720p, all 15 covers appeared in the first changed frame on each warm reopen. From the KVM command to the complete page, 6,760 mixed titles took 0.42–0.46 s across six warm opens (previously 1.23–1.27 s). The 973-title Xbox collection took 0.24–0.29 s across three warm opens. The first All Games open after launch took 1.19 s. The first switch into the Xbox collection took 2.21 s. Cam Link was sampled at 30 fps. A prior 12-title genre filter took 0.83 s. A matched Windows capture remains open. |
 
-The Xbox-specific Games wall in [PR #10](https://github.com/ZacharyLeahan/xbmc/pull/10) imports Emustation libraries and remembers the selected emulator. The December 7 test confirmed that preference after restarting the physical Xbox. The Windows comparison above covers Estuary and the movie library; the [Redux dashboard comparison](REDUX-PARITY.md) tracks Xbox emulator launches.
+The Xbox-specific Games wall in [PR #10](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/10) imports Emustation libraries and remembers the selected emulator. The December 7 test confirmed that preference after restarting the physical Xbox. The Windows comparison above covers Estuary and the movie library; the [Redux dashboard comparison](REDUX-PARITY.md) tracks Xbox emulator launches.
 
 Compare the original NXDK port’s [roadmap and open issues](KODI4XBOX-PARITY.md).
