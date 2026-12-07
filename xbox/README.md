@@ -73,7 +73,7 @@ includes the longest observed wake time in whole milliseconds.
 ### FTP and Games
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,
-set the username and password, then enable the service. Fresh profiles start with FTP disabled.
+enable the service to accept connections. The default username is `xbox` and the default password is `xbox`, both lowercase. You can change either in the same settings screen. Fresh profiles start with FTP disabled.
 Choose **Connection details** on the FTP settings screen to see the Xbox's LAN address, port and username. The root lists accessible partitions by letter, the running application under `/Q`, and a readable optical disc under `/D`. Both active and passive clients can transfer and resume files. Plain FTP
 sends credentials and file contents in clear text, so use it on a trusted LAN.
 Before uploading a large movie, a client can issue `AVBL /F` to read the free bytes on F.

@@ -32,7 +32,7 @@ msgid "Connection details"
 msgstr ""
 
 msgctxt "#39328"
-msgid "Enter a username and password, then enable the FTP server to transfer files to this Xbox."
+msgid "Enable FTP to transfer files to this Xbox. The default username and password are both xbox. You can change them here."
 msgstr ""
 
 msgctxt "#39329"

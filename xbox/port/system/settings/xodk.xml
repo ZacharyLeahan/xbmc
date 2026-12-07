@@ -10,7 +10,7 @@
         </setting>
         <setting id="services.ftppassword" type="string" label="733">
           <level>0</level>
-          <default></default>
+          <default>xbox</default>
           <constraints><allowempty>true</allowempty></constraints>
           <control type="edit" format="string"><hidden>true</hidden></control>
         </setting>
