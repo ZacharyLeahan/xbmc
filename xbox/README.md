@@ -64,7 +64,9 @@ sends credentials and file contents in clear text, so use it on a trusted LAN.
 Before uploading a large movie, a client can issue `AVBL /F` to read the free bytes on F.
 When resuming an interrupted upload, use `SIZE` to find the remote file length.
 
-Games looks in the Games folders on E, F and G until you configure a Programs source named
+From Home, choose **Games → All games** for the mixed library, or choose a platform logo to browse that system. Selecting a title with multiple installed versions opens a launcher chooser. See [Games library and artwork setup](GAMES-ARTWORK.md) to index emulator installations.
+
+For native Xbox titles, Omega looks in the Games folders on E, F and G until you configure a Programs source named
 **Games**. To choose a folder with the controller, open the Games wall's left menu and select
 **Manage Sources → Add source → Browse**. Select the folder, name the source **Games** and
 confirm. Kodi also recognizes the numbered names it assigns when you add another Games folder.
@@ -75,7 +77,7 @@ the dashboards are idle. Omega reads this catalog and records new launches in it
 `XboxGameHistory.db`. Covers are loaded from installed game folders. Select a game and
 open Information to read its overview. The home panel orders recently played titles first.
 
-From the Games wall, open the left menu to browse by genre, publisher, or year.
+From the Games wall, press **Left → Filter**. Combine fields such as genre, publisher, developer, year, platform and launch method. Selecting two genres includes either genre. Adding a publisher narrows those results to that publisher. The value counts reflect the other active filters.
 Choose **Jump to letter** to move to the first visible game with that initial.
 The picker includes only initials in the current list. Choose **#** for
 titles beginning with a number, symbol, or letter outside A–Z.

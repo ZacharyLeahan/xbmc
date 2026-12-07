@@ -1,8 +1,10 @@
-# Movie features shared with Kodi 21.3 Omega
+# Original Xbox compared with Windows Kodi 21.3 Omega
 
 The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the same upstream source tree, an Xbox-specific player and a copied movie library. The comparison follows one movie from its poster to the first picture after Resume. [Upstream release source](https://github.com/xbmc/xbmc/tree/21.3-Omega)
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
+
+## Movies
 
 | Status | Windows Omega workflow | Original Xbox result | Confidence and next check |
 | --- | --- | --- | --- |
@@ -14,5 +16,16 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 | **🟡 Partial** | Choose subtitles | The Xbox port discovers adjacent SubRip files and offers track selection and timing adjustment. | Broad desktop subtitle-format parity and a matched Windows/Xbox rendering test remain open. |
 
 HD menu resolution describes the user interface and HDMI output. The decoder still processes the encoded movie dimensions. Xbox menu preferences hide unused home entries while keeping the underlying Estuary views available. See [Xbox build and settings](README.md) and [Redux dashboard features](REDUX-PARITY.md).
+
+## Games and Estuary
+
+The mixed Games browser is an Xbox dashboard feature. Its retail results establish what works on the console. A matched Windows Games test using the same artwork and layout remains open.
+
+| Status | Comparison | Evidence |
+| --- | --- | --- |
+| **✅ Covered on Xbox** | Cover wall and list browsing with a controller | A retail Xbox opened All Games and all 28 platform collections, including an Arcade wall with 2,175 grouped titles. The wall and detail view request different image sizes. [Games artwork guide](GAMES-ARTWORK.md) |
+| **🔍 Unverified against Windows** | Games cover sharpness, scrolling and preview responsiveness at matched proportions | The matched Windows/Xbox layout check above used Movies → Titles. Games needs its own captures and timings before claiming desktop parity. |
+
+For platform filters, MAMEoXtras version selection and direct 32X launch results, see the [Redux dashboard comparison](REDUX-PARITY.md).
 
 Compare the original NXDK port’s [roadmap and open issues](KODI4XBOX-PARITY.md).
