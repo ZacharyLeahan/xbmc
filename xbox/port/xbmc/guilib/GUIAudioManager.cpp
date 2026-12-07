@@ -34,6 +34,16 @@
 #include "ServiceBroker.h"
 
 #include <mutex>
+#ifdef KODI_XODK_APPLICATION
+#include <SDL3/SDL.h>
+#include "utils/ComponentContainer.h"
+#include "application/ApplicationPlayer.h"
+#include "application/ApplicationVolumeHandling.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
+#include "filesystem/File.h"
+
+#endif
 
 using namespace std;
 using namespace XFILE;
@@ -45,6 +55,9 @@ CGUIAudioManager::CGUIAudioManager()
 
 CGUIAudioManager::~CGUIAudioManager()
 {
+#ifdef KODI_XODK_APPLICATION
+  Stop();
+#endif
 
 }
 
@@ -74,6 +87,15 @@ void CGUIAudioManager::DeInitialize(int iDevice)
 void CGUIAudioManager::Stop()
 {
   std::unique_lock<CCriticalSection> lock(m_cs);
+#ifdef KODI_XODK_APPLICATION
+  if (m_menuStream)
+  {
+    SDL_DestroyAudioStream(m_menuStream);
+    m_menuStream = nullptr;
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+  }
+  m_menuSamples.clear();
+#endif
   if (m_actionSound)
   {
     delete m_actionSound;
@@ -140,6 +162,69 @@ void CGUIAudioManager::FreeUnused()
   }
 }
 
+#ifdef KODI_XODK_APPLICATION
+void CGUIAudioManager::PlaySkinSound(const std::string& name)
+{
+  if (!m_bEnabled || name.empty())
+    return;
+  const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+  const int mode = settings->GetInt(CSettings::SETTING_AUDIOOUTPUT_GUISOUNDMODE);
+  static bool first = true;
+  if (first) { CLog::Log(LOGNOTICE, "First menu sound {} mode {}", name, mode); first = false; }
+  if (mode == 0 /* Off */ || (mode == 1 /* Only when playback is idle */ &&
+      CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>()->IsPlaying()))
+    return;
+  const auto volume = CServiceBroker::GetAppComponents().GetComponent<CApplicationVolumeHandling>();
+  const float gain = volume->GetVolumeRatio() * settings->GetInt(CSettings::SETTING_AUDIOOUTPUT_GUISOUNDVOLUME) / 100.0f;
+  if (volume->IsMuted() || gain <= 0.0f)
+    return;
+
+  const SDL_AudioSpec output{SDL_AUDIO_S16, 2, 48000};
+  if (!m_menuStream)
+  {
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+      return;
+    m_menuStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &output, nullptr, nullptr);
+    if (!m_menuStream)
+    {
+      CLog::Log(LOGERROR, "Menu audio device: {}", SDL_GetError());
+      SDL_QuitSubSystem(SDL_INIT_AUDIO);
+      return;
+    }
+  }
+  auto found = m_menuSamples.find(name);
+  if (found == m_menuSamples.end())
+  {
+    std::vector<uint8_t> wav;
+    XFILE::CFile file;
+    if (file.LoadFile(URIUtils::AddFileToFolder(m_strMediaDir, name), wav) <= 0)
+    {
+      CLog::Log(LOGERROR, "Missing menu sound {}", name);
+      return;
+    }
+    SDL_AudioSpec format{};
+    Uint8* samples = nullptr;
+    Uint32 length = 0;
+    if (!SDL_LoadWAV_IO(SDL_IOFromConstMem(wav.data(), wav.size()), true, &format, &samples, &length))
+      return;
+    Uint8* pcm = nullptr;
+    int bytes = 0;
+    const bool converted = SDL_ConvertAudioSamples(&format, samples, length, &output, &pcm, &bytes);
+    SDL_free(samples);
+    if (!converted)
+      return;
+    found = m_menuSamples.emplace(name, std::vector<uint8_t>(pcm, pcm + bytes)).first;
+    SDL_free(pcm);
+    CLog::Log(LOGNOTICE, "Loaded menu sample {} ({} bytes)", name, bytes);
+  }
+  SDL_SetAudioStreamGain(m_menuStream, gain);
+  SDL_ClearAudioStream(m_menuStream);
+  SDL_PutAudioStreamData(m_menuStream, found->second.data(), found->second.size());
+  SDL_FlushAudioStream(m_menuStream);
+  SDL_ResumeAudioStreamDevice(m_menuStream);
+}
+#endif
+
 // \brief Play a sound associated with a CAction
 void CGUIAudioManager::PlayActionSound(const CAction& action)
 {
@@ -153,6 +238,10 @@ void CGUIAudioManager::PlayActionSound(const CAction& action)
   if (it==m_actionSoundMap.end())
     return;
 
+#ifdef KODI_XODK_APPLICATION
+  PlaySkinSound(it->second);
+  return;
+#endif
   if (m_actionSound)
   {
     delete m_actionSound;
@@ -200,6 +289,10 @@ void CGUIAudioManager::PlayWindowSound(int id, WINDOW_SOUND event)
     return;
 
   //  One sound buffer for each window
+#ifdef KODI_XODK_APPLICATION
+  PlaySkinSound(strFile);
+  return;
+#endif
   windowSoundsMap::iterator itsb=m_windowSounds.find(id);
   if (itsb!=m_windowSounds.end())
   {
@@ -259,7 +352,13 @@ std::string GetSoundSkinPath()
 #if 0
   auto setting = static_cast<CSettingString*>(CSettings::GetInstance().GetSetting(CSettings::SETTING_LOOKANDFEEL_SOUNDSKIN));
 #endif
+#ifdef KODI_XODK_APPLICATION
+  const auto value = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(CSettings::SETTING_LOOKANDFEEL_SOUNDSKIN);
+  if (value == "resource.uisounds.kodi")
+    return "special://xbmc/addons/resource.uisounds.kodi/resources";
+#else
   std::string value = "resource.uisounds.kodi";
+#endif
   if (value.empty())
     return "";
 
@@ -278,6 +377,10 @@ std::string GetSoundSkinPath()
 // \brief Load the config file (sounds.xml) for nav sounds
 bool CGUIAudioManager::Load()
 {
+  std::unique_lock<CCriticalSection> lock(m_cs);
+#ifdef KODI_XODK_APPLICATION
+  m_menuSamples.clear();
+#endif
   m_actionSoundMap.clear();
   m_windowSoundMap.clear();
 
@@ -291,7 +394,7 @@ bool CGUIAudioManager::Load()
   //  Load our xml file
   CXBMCTinyXML xmlDoc;
 
-  CLog::Log(LOGINFO, "Loading {}", strSoundsXml.c_str());
+  CLog::Log(LOGNOTICE, "Loading {}", strSoundsXml.c_str());
 
   //  Load the config file
   if (!xmlDoc.LoadFile(strSoundsXml))
@@ -317,12 +420,10 @@ bool CGUIAudioManager::Load()
     while (pAction)
     {
       TiXmlNode* pIdNode = pAction->FirstChild("name");
-      int id = 0;    // action identity
+      unsigned int id = 0;    // action identity
       if (pIdNode && pIdNode->FirstChild())
       {
-#if 0
-        CButtonTranslator::TranslateActionString(pIdNode->FirstChild()->Value(), id);
-#endif
+        KODI::ACTION::CActionTranslator::TranslateString(pIdNode->FirstChild()->Value(), id);
       }
 
       TiXmlNode* pFileNode = pAction->FirstChild("file");
@@ -336,6 +437,8 @@ bool CGUIAudioManager::Load()
       pAction = pAction->NextSibling();
     }
   }
+
+  CLog::Log(LOGNOTICE, "Loaded {} menu sound bindings", m_actionSoundMap.size());
 
   //  Load window specific sounds
   TiXmlElement* pWindows = pRoot->FirstChildElement("windows");
@@ -393,6 +496,7 @@ void CGUIAudioManager::Enable(bool bEnable)
     bEnable = false;
 #endif
 
+  m_bEnabled = bEnable;
   if (bEnable)
     Initialize(CAudioContext::DEFAULT_DEVICE);
   else
