@@ -43,3 +43,7 @@ The Games launcher also builds on Rocky5’s XBMC-Emustation game-list conventio
 * XboxDev and the nxdk community built the open-source SDK. Koos (kooscode) and contributors started XODK as an nxdk fork. This port adapts Koos’s MPEG-2 decoder. [nxdk](https://github.com/XboxDev/nxdk) · [XODK lineage](https://github.com/kooscode/xodk#standing-on-the-shoulders-of-nxdk)
 * Nikola Antonić and the Redux contributors maintain the original-XDK-based dashboard used as the console reference. [XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux)
 * HVR88 created the Monochrome Gaming Logos collection used for the Games platform picker and badges. [Original collection](https://github.com/HVR88/Monochrome-Gaming-Logos) · [Xbox logo credits and individual sources](xbox/GAME-LOGO-CREDITS.md)
+
+## Licensing
+
+Kodi Omega for the original Xbox is free and open-source software under GPL-2.0-or-later. We prefer MIT for independently authored Xbox components that can be offered separately. Look for an explicit MIT notice in the file. [Xbox source and artwork licenses](xbox/LICENSE-CREDITS.md) · [Kodi license](LICENSE.md)
