@@ -242,7 +242,3 @@ msgstr ""
 msgctxt "#39442"
 msgid " · {} KiB clusters"
 msgstr ""
-
-msgctxt "#39443"
-msgid "Game features"
-msgstr ""

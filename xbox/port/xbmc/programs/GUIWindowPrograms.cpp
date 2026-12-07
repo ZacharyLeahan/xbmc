@@ -197,7 +197,7 @@ void CGUIWindowPrograms::FrameMove()
 namespace
 {
 enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FEATURE, FIELD_COUNT };
-constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336, 39443};
+constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336, 39322};
 constexpr const char* fieldProperties[] = {"", "game.genre", "game.publisher", "game.developer",
                                            "game.year", "game.platform", "game.method", "game.year", "game.year", "game.features"};
 // An empty string represents any value. This internal key represents missing metadata.
