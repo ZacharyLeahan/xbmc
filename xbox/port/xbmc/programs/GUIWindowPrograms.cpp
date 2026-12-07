@@ -398,7 +398,16 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
   const bool custom = !items.IsPath(GameSystemsPath) &&
       (items.IsPath("xboxgames://installed/") || URIUtils::IsProtocol(items.GetPath(), "consoles")) &&
       std::any_of(filters.begin(), filters.end(), [](const auto& field) { return !field.empty(); });
-  if (custom)
+  if (custom && m_confirmedMatches && !baseFiltered && filter.empty())
+  {
+    CFileItemList result;
+    for (const auto& item : items)
+      if (item->IsParentFolder()) result.Add(item);
+    result.Append(*m_confirmedMatches);
+    items.ClearItems();
+    items.Append(result);
+  }
+  else if (custom)
   {
     CFileItemList matches;
     for (const auto& item : items)
@@ -443,6 +452,7 @@ void CGUIWindowPrograms::EditGameFilters()
     if (preview)
       preview->obsolete = true;
     preview.reset();
+    const auto revision = m_libraryRevision;
     CFileItemList matches;
     int count = 0;
     const bool prepareCovers = draft != filters && m_guiState && m_viewControl.GetCurrentControl() == 500;
@@ -458,9 +468,9 @@ void CGUIWindowPrograms::EditGameFilters()
       order.sortOrder = m_guiState->GetSortOrder();
       matches.Sort(order);
       std::vector<std::string> paths;
-      for (int i = 0; i < std::min(12, count); ++i)
+      for (int i = 0; i < std::min(15, count); ++i)
       {
-        const auto path = matches[i]->GetArt(matches[i]->HasArt("wall") ? "wall" : "poster");
+        const auto path = matches[i]->GetArt(matches[i]->HasArt("wall") ? "wall" : "icon");
         if (!path.empty())
           paths.push_back(path);
       }
@@ -490,7 +500,13 @@ void CGUIWindowPrograms::EditGameFilters()
     if (focus == FIELD_COUNT)
     {
       filters = draft;
+      if (prepareCovers && revision == m_libraryRevision)
+      {
+        m_confirmedMatches = std::make_unique<CFileItemList>();
+        m_confirmedMatches->Assign(matches);
+      }
       OnFilterItems("");
+      m_confirmedMatches = nullptr;
       m_focusAfterFilter = true;
       return;
     }
@@ -512,6 +528,7 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   {
   case GUI_MSG_WINDOW_DEINIT:
     {
+      ClearGameCollectionSnapshot();
       m_focusAfterFilter = false;
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
       m_preview.Clear();
@@ -726,6 +743,10 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   if (m_thumbLoader.IsLoading())
     m_thumbLoader.StopThread();
 
+  ++m_libraryRevision;
+  m_confirmedMatches.reset();
+  if (strDirectory == GameSystemsPath && IsGameCollection(m_vecItems->GetPath()))
+    RememberGameCollectionOrder(*m_vecItems);
   if (m_vecItems->IsPath(GameSystemsPath) && IsGameCollection(strDirectory))
     m_gameFilters = {};
   std::string restore;

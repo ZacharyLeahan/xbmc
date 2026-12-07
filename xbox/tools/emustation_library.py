@@ -66,13 +66,43 @@ def import_lists(ftp, names, root, emulator_root, rom_root):
         if actual:
             return parent + "/" + actual
 
+    def compatible_n64_installs():
+        # A D: ROM path is relative to the XBE that actually runs. Use an
+        # existing matching installation without editing Surreal's shared INI.
+        for drive in ("E", "F", "G"):
+            base = f"/{drive}/Emulators"
+            for folder in names(base):
+                directory = base + "/" + folder
+                if "surreal.ini" not in entries(directory):
+                    continue
+                roms = directory + "/Roms"
+                if not surreal_ready(ftp, directory, roms):
+                    continue
+                buf = io.BytesIO()
+                ftp.cwd(directory)
+                ftp.retrbinary("RETR " + entries(directory)["surreal.ini"], buf.write)
+                identities = {}
+                crc = None
+                for line in buf.getvalue().decode("latin1").splitlines():
+                    field = line.strip()
+                    if field.startswith("["):
+                        section = re.fullmatch(r"\[([0-9a-fA-F]{8})-[0-9a-fA-F]{8}-C:[0-9a-fA-F]{2}\]", field)
+                        crc = section[1].lower() if section else None
+                    key, sep, value = field.partition("=")
+                    if crc and sep and key.strip().casefold() == "game name":
+                        identities.setdefault(value.strip().casefold(), set()).add(crc)
+                yield directory, roms, identities
+
     for system in names(root + "/gamelists"):
         platform = SYSTEMS.get(system.lower())
         if not platform:
             continue
+        alternatives = None
         if system.lower() == "n64" and not surreal_ready(ftp, emulator_root + "/" + system,
                                                          rom_root + "/" + system):
-            continue
+            alternatives = list(compatible_n64_installs())
+            if not alternatives:
+                continue
         folder = root + "/gamelists/" + system
         if "gamelist.xml" not in {n.lower() for n in names(folder)}:
             continue
@@ -110,6 +140,15 @@ def import_lists(ftp, names, root, emulator_root, rom_root):
                     mode = "surreal64:" + crc.lower()
                 exe = installed(emulator_root + "/" + system, core)
                 rom = installed(rom_root + "/" + system, game)
+                if alternatives is not None and exe and rom:
+                    stem = PureWindowsPath(game).stem.casefold()
+                    matches = [(installed(directory, core), installed(roms, game))
+                               for directory, roms, identities in alternatives
+                               if identities.get(stem) == {crc.lower()}]
+                    matches = [pair for pair in matches if all(pair)]
+                    if len(matches) != 1:
+                        continue
+                    exe, rom = matches[0]
                 if exe and rom and not any(c in title for c in "\t\r\n"):
                     yield platform, title, rom, exe, mode
                     title = None

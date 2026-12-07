@@ -55,6 +55,27 @@ class LaunchRules(unittest.TestCase):
         self.assertEqual([r[0] for r in import_lists(data, data.names, "/app", "/E/emu", "/G/media")],
                          ["Super Nintendo"])
 
+    def test_shared_n64_directory_resolves_only_one_matching_install(self):
+        xml = b"<item id='1'>\n<name>Airboarder</name>\n<onclick>RunScript(special://emustation_scripts/launcher.py,default.xbe,Air.zip-CRC-27C425D0,,7)</onclick>\n</item>"
+        base = "/F/Emulators/Standalone"
+        data = Files({"/app/gamelists/n64/gamelist.xml": xml,
+                      "/E/emu/n64/default.xbe": b"", "/E/emu/n64/surreal.ini": b"Rom Path=G:/media/n64",
+                      "/G/media/n64/Air.zip": b"", "/E/TDATA/64ce64ce/surreal-ce.ini": b"PathRoms=D:/Roms",
+                      base+"/default.xbe": b"", base+"/Roms/AIR.zip": b"",
+                      base+"/surreal.ini": b"Rom Path=D:/Roms\n[27C425D0-8C2D99C1-C:50]\nGame Name=Air"})
+        def matches():
+            return list(import_lists(data, data.names, "/app", "/E/emu", "/G/media"))
+        self.assertEqual(matches(), [("Nintendo 64", "Airboarder", base+"/Roms/AIR.zip",
+                                      base+"/default.xbe", "surreal64:27c425d0")])
+        original = data.files[base+"/surreal.ini"]
+        data.files[base+"/surreal.ini"] = original.replace(b"27C425D0", b"12345678")
+        self.assertEqual(matches(), [])
+        data.files[base+"/surreal.ini"] = original
+        for key, val in list(data.files.items()):
+            if key.startswith(base+"/"):
+                data.files[key.replace(base, base+"2", 1)] = val
+        self.assertEqual(matches(), [])
+
     def test_disc_media_and_fallbacks(self):
         base = "/F/Emu"
         sheet = base + "/roms/PCD_Test/MP3.cue"

@@ -6,7 +6,7 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 **Getting started:** [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
-To add an Xbox game, copy its folder to a configured Games source over FTP and choose **Games → Update library**. On hardware, searching for “neon” found the newly installed *Neon Roads* and launched it from its cover. The first 15 covers in the Xbox collection took about three seconds to appear. Omega also imports XBMC-Emustation lists and remembers your choice when a game has multiple versions. [Retail Games results](xbox/REDUX-PARITY.md)
+To add an Xbox game, copy its folder to a configured Games source over FTP and choose **Games → Update library**. On hardware, searching for “neon” found the newly installed *Neon Roads* and launched it from its cover. On a warm reopen of the Xbox collection, the first 15 covers appeared together about 0.62 seconds after the controller command. Omega also imports XBMC-Emustation lists and remembers your choice when a game has multiple versions. [Retail Games results](xbox/REDUX-PARITY.md)
 
 ## Feature comparisons
 
