@@ -77,6 +77,9 @@ private:
   std::string m_overviewPath;
   std::chrono::steady_clock::time_point m_selectionChanged;
   bool m_overviewRequested{};
+  std::vector<std::string> m_filterCoverPaths;
+  size_t m_preparedFilterCovers{0};
+  void FinishFilterCovers(bool showResults);
   bool m_focusAfterFilter{};
 
 };

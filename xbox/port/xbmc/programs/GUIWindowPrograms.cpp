@@ -114,6 +114,12 @@ struct CGUIWindowPrograms::GameOverview
 void CGUIWindowPrograms::FrameMove()
 {
   CGUIMediaWindow::FrameMove();
+  if (m_preparedFilterCovers < m_filterCoverPaths.size())
+  {
+    CTextureArray image;
+    const auto& path = m_filterCoverPaths[m_preparedFilterCovers++];
+    CServiceBroker::GetGUI()->GetLargeTextureManager().GetImage(path, image, true, false);
+  }
   if (m_focusAfterFilter)
   {
     const auto& manager = CServiceBroker::GetGUI()->GetWindowManager();
@@ -452,25 +458,11 @@ void CGUIWindowPrograms::EditGameFilters()
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
   if (!dialog)
     return;
-  struct Preview
-  {
-    std::atomic<bool> obsolete{false};
-    std::vector<std::string> held;
-    ~Preview()
-    {
-      for (const auto& path : held)
-        CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
-    }
-  };
-  std::shared_ptr<Preview> preview;
   auto& filters = m_vecItems->IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
   auto draft = filters;
   int focus = TITLE;
   for (;;)
   {
-    if (preview)
-      preview->obsolete = true;
-    preview.reset();
     const auto revision = m_libraryRevision;
     CFileItemList matches;
     int count = 0;
@@ -486,24 +478,14 @@ void CGUIWindowPrograms::EditGameFilters()
       auto order = m_guiState->GetSortMethod();
       order.sortOrder = m_guiState->GetSortOrder();
       matches.Sort(order);
-      std::vector<std::string> paths;
+      // The modal loop gives the GUI one cover per frame. Keep texture
+      // acquisition and release on the same thread as the Games wall.
       for (int i = 0; i < std::min(15, count); ++i)
       {
-        const auto path = matches[i]->GetArt(matches[i]->HasArt("wall") ? "wall" : "icon");
+        auto path = matches[i]->GetArt(matches[i]->HasArt("wall") ? "wall" : "icon");
         if (!path.empty())
-          paths.push_back(path);
+          m_filterCoverPaths.push_back(std::move(path));
       }
-      preview = std::make_shared<Preview>();
-      CServiceBroker::GetJobManager()->Submit([page = preview, paths = std::move(paths)] {
-        for (const auto& path : paths)
-        {
-          if (page->obsolete)
-            break;
-          CTextureArray image;
-          CServiceBroker::GetGUI()->GetLargeTextureManager().GetImage(path, image, true, false);
-          page->held.push_back(path);
-        }
-      });
     }
     dialog->Reset();
     dialog->SetHeading(39332);
@@ -513,6 +495,8 @@ void CGUIWindowPrograms::EditGameFilters()
     dialog->Add(g_localizeStrings.Get(13007));
     dialog->SetSelected(focus);
     dialog->Open();
+    FinishFilterCovers(dialog->IsConfirmed() && dialog->GetSelectedItem() == FIELD_COUNT &&
+                       revision == m_libraryRevision);
     if (!dialog->IsConfirmed())
       return;
     focus = dialog->GetSelectedItem();
@@ -547,6 +531,7 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   {
   case GUI_MSG_WINDOW_DEINIT:
     {
+      FinishFilterCovers(false);
       ReleasePickerCovers();
 #ifdef KODI_XODK_APPLICATION
       // PreviousWindow can omit the destination. The manager checks the actual
@@ -762,6 +747,19 @@ void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
   add->SetArt("icon", "DefaultAddSource.png");
   add->SetSpecialSort(SortSpecialOnBottom);
   items.Add(add);
+}
+
+void CGUIWindowPrograms::FinishFilterCovers(bool showResults)
+{
+  for (size_t i = 0; i < m_preparedFilterCovers; ++i)
+  {
+    if (showResults)
+      m_pickerCovers.push_back(std::move(m_filterCoverPaths[i]));
+    else
+      CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(m_filterCoverPaths[i]);
+  }
+  m_filterCoverPaths.clear();
+  m_preparedFilterCovers = 0;
 }
 
 void CGUIWindowPrograms::ReleasePickerCovers()
