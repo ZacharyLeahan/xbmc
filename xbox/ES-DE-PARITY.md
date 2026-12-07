@@ -36,13 +36,13 @@ We use ES-DE on Windows to understand how players find games and maintain a coll
 1. **Find missing preview, then reuse the same review dialog for batch repair.** This addresses a measured gap on 654 tiles. On an original Xbox, start with one missing clip, one ambiguous match and one working grouped-only clip. The queue should count two unresolved tiles. Accept the first, skip the ambiguous one and confirm the count falls to one. Reopen the wall, see moving footage on the repaired tile, and scroll away without a stall.
 2. **Save this filter.** This removes repeated controller input every time a player returns to a favourite slice of a large library. Save two genres and one publisher across consoles. Restart, copy in one matching and one nonmatching game, then update the library. Reopening the named collection should restore all checked values, add exactly one tile, and show the same count as applying the filter by hand.
 
-[single]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#single-game-scraper
-[review]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#scraping-process
-[scraper]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#scraper
-[multi]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#multi-scraper
-[viewer]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#game-media-viewer
-[auto]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#automatic-collections
-[custom]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#custom-collections
+[single]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#user-content-single-game-scraper
+[review]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#user-content-scraping-process
+[scraper]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#user-content-scraper
+[multi]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#user-content-multi-scraper
+[viewer]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#user-content-game-media-viewer
+[auto]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#user-content-automatic-collections
+[custom]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/USERGUIDE.md#user-content-custom-collections
 [credits]: https://git.es-de.org/application/es-de-frontend/src/commit/003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f/CREDITS.md
 [redux]: https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/programs/launchers/ROMLauncher.cpp
 [emu]: https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/launcher.py
