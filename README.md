@@ -2,7 +2,7 @@
 
 This port brings Kodi 21.3 Omega’s movie library and Estuary interface to the original Xbox, alongside a Games library for native Xbox titles, ports and emulated games. On a physical console, the XODK build browses movies by genre, resumes local movies with stereo sound, browses games by cover and transfers files over FTP. The Games wall can launch directly into supported emulators. The Sega 32X edition of *Primal Rage* reached a playable fight from its tile.
 
-Install it alongside your existing dashboard. Native 720p menus are opt-in while the return from playback is tested on hardware. Exit with an FTP client connected also needs a retail retest. A separate NXDK build is available for comparison.
+Install it alongside your existing dashboard. Native 720p menus are opt-in. The current XODK build passed five movie stop/resume cycles on a physical Xbox and returned to Redux with an idle FTP client and during a download. A separate NXDK build is available for comparison.
 
 **Getting started:** [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
