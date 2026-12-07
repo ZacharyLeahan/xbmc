@@ -2,9 +2,11 @@
 
 We use ES-DE on Windows to understand how players find games and maintain a collection. Windows Kodi Omega with Estuary guides how those actions look and feel on our dashboard. ES-DE credits Alec Lofquist (Aloshi) for the original EmulationStation. Rocky5’s XBMC-Emustation is a separate XBMC-based original-Xbox front end and our reference for installed console media and launcher handoffs. [Official ES-DE GitLab project](https://gitlab.com/es-de/emulationstation-de) · [ES-DE credits][credits] · [Aloshi’s original project](https://github.com/Aloshi/EmulationStation) · [XBMC-Emustation comparison](XBMC-EMUSTATION-PARITY.md)
 
-**Evidence.** Reviewed the desktop guide and source at ES-DE revision `003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f`. The official GitLab mirror and the project’s [primary repository](https://git.es-de.org/application/es-de-frontend) pointed to this commit. Desktop behavior below is documented behavior. Xbox source refers to the reviewed default branch at `99c2ad3c83`. The physical preview results identify a later local build separately.
+**Evidence.** Reviewed the desktop guide and source at ES-DE revision `003f14403d9bfb981fbbc74c55ab5c23e6ec1a7f`. The official GitLab mirror and the project’s [primary repository](https://git.es-de.org/application/es-de-frontend) pointed to this commit. Desktop behavior below is documented behavior. The original Xbox comparison used revision `99c2ad3c83`. The bulk repair and on-console audit were tested at [Xbox revision a29de384b3](https://github.com/ZacharyLeahan/xbmc-nxdk/commit/a29de384b3).
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named Omega workflow.
+
+ES-DE’s online multi-scraper is the reference for acquiring absent footage. Rocky5’s Xbox projects supply precedents for installing and finding local media. The comparisons below credit each workflow separately. [Desktop multi-scraper][multi] · [Xbox artwork installation](XBMC4GAMERS-PARITY.md) · [Xbox preview discovery](XBMC-EMUSTATION-PARITY.md)
 
 ## Repair a gameplay preview
 

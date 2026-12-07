@@ -10,6 +10,7 @@ Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega
 
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |
+| **➕ Fork addition** | Check media after installation | Rocky5’s dashboard invokes the Xbox Artwork Installer in automatic or manual mode with video installation options. Omega checks installed native Xbox thumbnails and clips, and reports which games still need footage. Equivalent decode and export checks in XBMC4Gamers are 🔍 Unverified. [Installer integration](https://github.com/Rocky5/XBMC4Gamers/blob/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts/XBMC4Gamers%20Extras/Run%20Artwork%20Installer/resources/lib/default.py) · [Hardware audit](ES-DE-PARITY.md#repair-a-gameplay-preview) |
 | **➕ Fork addition** | Find an installed Xbox version by original console and launch method | Omega can label a native port with its original console and filter the installed library by method. The reviewed XBMC4Gamers synopsis example describes an Xbox installation. [Omega version grouping](port/xbmc/platform/xbox/filesystem/SnesLibrary.cpp) · [Games filter](port/xbmc/programs/GUIWindowPrograms.cpp) · [XBMC4Gamers example](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Synopsis%20Example) |
 
 For Rocky5’s cross-console scanner, ROM lists, media packs and launcher handoffs, see [XBMC-Emustation parity](XBMC-EMUSTATION-PARITY.md).
