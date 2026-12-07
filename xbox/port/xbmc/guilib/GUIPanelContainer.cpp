@@ -191,6 +191,10 @@ bool CGUIPanelContainer::OnAction(const CAction &action)
     {
       const int last = static_cast<int>(m_items.size()) - 1;
       SelectItem(std::clamp(GetSelectedItem() + direction * rows * m_itemsPerRow, 0, last));
+      // Analog steps select a specific row. Finish the viewport movement on
+      // the same frame so the wall cannot coast past the released trigger.
+      if (m_layout)
+        m_scroller.SetValue(GetOffset() * m_layout->Size(m_orientation));
     }
     return true;
   }

@@ -6,7 +6,7 @@ This port brings Kodi 21.3 Omega’s movie library and Estuary interface to the 
 
 Windows Kodi Omega is our first reference for the skin, navigation, and controller conventions. ES-DE is our reference for game discovery and library maintenance. For original-Xbox behavior, we look to XBMC4Xbox Redux, Rocky5’s XBMC4Gamers, and Rocky5’s XBMC-Emustation.
 
-For a proposed **Find missing preview** action, we’d follow ES-DE’s match review, open it from Kodi’s existing context menu and selection dialog, and use the Xbox projects to locate installed media. We’d then test on the console that scrolling stays responsive and the clip plays on the focused cover. [ES-DE workflow comparison](xbox/ES-DE-PARITY.md)
+Open **Games → All games → Audit game media** from the side menu to check installed covers and gameplay clips. Omega uses Estuary dialogs to confirm exact matches in bulk and review ambiguous ones. A CSV lists what still needs footage. [Controller guide](xbox/GAMES-ARTWORK.md#audit-thumbnails-and-gameplay-previews-with-a-controller) · [ES-DE comparison](xbox/ES-DE-PARITY.md)
 
 Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
 
@@ -44,12 +44,12 @@ The NXDK comparison build requires patches for C++ exceptions and RTTI, among ot
 
 ## Project credits
 
-The Games launcher also builds on Rocky5’s XBMC-Emustation game-list conventions and Antonic901’s XBMC4Xbox Redux emulator-selection work. [Compatibility, setup and source credits](xbox/GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
+The ES-DE team’s interactive scraper guided our match-review workflow. ES-DE credits Aloshi for the original EmulationStation. Rocky5 and contributors established two Xbox precedents we use: bulk artwork and video installation in XBMC4Gamers, and per-console media packs with focus-triggered playback in XBMC-Emustation. Omega implements its own decoder checks, grouped-version accounting and missing-media export. [ES-DE credits and comparison](xbox/ES-DE-PARITY.md) · [XBMC4Gamers installer](https://github.com/Rocky5/XBMC4Gamers/blob/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts/XBMC4Gamers%20Extras/Run%20Artwork%20Installer/resources/lib/default.py) · [XBMC-Emustation preview player](https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/auto_play_preview.py)
 
 * Team Kodi, the XBMC Foundation and contributors maintain the upstream media center and Estuary. This fork tracks their Omega maintenance branch, starting from the 21.3 release. [Synced upstream revision](https://github.com/xbmc/xbmc/commit/f8815ee40f49a700c047982d752be4b2a61420e2) [Upstream Kodi features and documentation](https://github.com/xbmc/xbmc/blob/21.3-Omega/README.md)
 * Nikola Antonić (antonic901) and the kodi4xbox contributors developed the original NXDK port in a separate repository. Its code reached this fork through Zach’s earlier playback work. [kodi4xbox](https://github.com/xbmc4xbox/kodi4xbox) · [XboxDev project listing](https://github.com/XboxDev/nxdk/wiki/Projects-using-nxdk) · [Earlier playback fork](https://github.com/ZacharyLeahan/kodi4xbox)
 * XboxDev and the nxdk community built the open-source SDK. Koos (kooscode) and contributors started XODK as an nxdk fork. This port adapts Koos’s MPEG-2 decoder. [nxdk](https://github.com/XboxDev/nxdk) · [XODK lineage](https://github.com/kooscode/xodk#standing-on-the-shoulders-of-nxdk)
-* Nikola Antonić and the Redux contributors maintain the original-XDK-based dashboard used as the console reference. [XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux)
+* Nikola Antonić and the Redux contributors maintain the original-XDK dashboard that guides our emulator selection and compatibility with installed game metadata. [Redux metadata reader](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/addons/metadata.programs.xbmc4gamers/default.py) [XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux)
 * HVR88 created the Monochrome Gaming Logos collection used for the Games platform picker and badges. [Original collection](https://github.com/HVR88/Monochrome-Gaming-Logos) · [Xbox logo credits and individual sources](xbox/GAME-LOGO-CREDITS.md)
 
 ## Licensing

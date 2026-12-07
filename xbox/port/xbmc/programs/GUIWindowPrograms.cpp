@@ -47,6 +47,9 @@
 #ifdef KODI_XODK_APPLICATION
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
+#ifdef KODI_XBOX_FFMPEG
+#include "programs/GamePreviewRepair.h"
+#endif
 #include "input/actions/Action.h"
 #include "utils/TimeUtils.h"
 #include <xodk/title/title.hpp>
@@ -114,6 +117,12 @@ struct CGUIWindowPrograms::GameOverview
 void CGUIWindowPrograms::FrameMove()
 {
   CGUIMediaWindow::FrameMove();
+  if (m_preparedFilterCovers < m_filterCoverPaths.size())
+  {
+    CTextureArray image;
+    const auto& path = m_filterCoverPaths[m_preparedFilterCovers++];
+    CServiceBroker::GetGUI()->GetLargeTextureManager().GetImage(path, image, true, false);
+  }
   if (m_focusAfterFilter)
   {
     const auto& manager = CServiceBroker::GetGUI()->GetWindowManager();
@@ -196,12 +205,17 @@ void CGUIWindowPrograms::FrameMove()
 
 namespace
 {
-enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FIELD_COUNT };
-constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336};
+enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FEATURE, FIELD_COUNT };
+constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336, 39322};
 constexpr const char* fieldProperties[] = {"", "game.genre", "game.publisher", "game.developer",
-                                           "game.year", "game.platform", "game.method", "game.year", "game.year"};
+                                           "game.year", "game.platform", "game.method", "game.year", "game.year", "game.features"};
 // An empty string represents any value. This internal key represents missing metadata.
 const std::string missing = "\x01";
+
+bool IsYearRange(int field)
+{
+  return field == FROM_YEAR || field == TO_YEAR;
+}
 
 std::string GameFilterLabel(int field)
 {
@@ -215,9 +229,9 @@ std::vector<std::string> Values(const CFileItem& item, int field)
   if (field == TITLE)
     return {item.GetLabel()};
   auto raw = item.GetProperty(fieldProperties[field]).asString();
-  if (field == GENRE)
+  if (field == GENRE || field == FEATURE)
     StringUtils::Replace(raw, " / ", ",");
-  auto values = StringUtils::Split(raw, field == GENRE ? "," : " / ");
+  auto values = StringUtils::Split(raw, (field == GENRE || field == FEATURE) ? "," : " / ");
   for (auto& value : values)
     StringUtils::Trim(value);
   values.erase(std::remove(values.begin(), values.end(), std::string{}), values.end());
@@ -238,7 +252,7 @@ bool Accepts(const Selections& values, int field, const std::string& choice)
       if (StringUtils::ToLower(value).find(StringUtils::ToLower(choice)) != std::string::npos)
         return true;
     }
-    else if (field >= FROM_YEAR && choice != missing)
+    else if (IsYearRange(field) && choice != missing)
     {
       if (value != missing && (field == FROM_YEAR ? value >= choice : value <= choice))
         return true;
@@ -296,7 +310,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
         if (ids.empty() || ids.back() != rowCount)
           ids.push_back(rowCount);
       }
-    if (field == TITLE || field >= FROM_YEAR)
+    if (field == TITLE || IsYearRange(field))
       rows.push_back(std::move(values));
     ++rowCount;
   }
@@ -309,7 +323,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
   };
   for (const auto& choice : selected)
     members.try_emplace(choice);
-  if (field >= FROM_YEAR || field == TITLE)
+  if (IsYearRange(field) || field == TITLE)
     for (const auto& entry : members)
       indexChoice(entry.first);
 
@@ -343,7 +357,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
       if (checked)
         next = selected.size() == 1 ? rowCount :
                total - std::count_if(ids.begin(), ids.end(), [&](size_t id) { return hits[id] == 1; });
-      else if (field < FROM_YEAR)
+      else if (!IsYearRange(field))
         next = total + std::count_if(ids.begin(), ids.end(), [&](size_t id) { return !hits[id]; });
       options.push_back(value);
       dialog.Add(StringUtils::Format("{}{} ({})", checked ? "[x] " : "", DisplayValue(value), next));
@@ -386,7 +400,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
     });
     if (it != selected.end())
       selected.erase(it);
-    else if (field >= FROM_YEAR)
+    else if (IsYearRange(field))
       selected = {value};
     else
       selected.push_back(value);
@@ -447,25 +461,11 @@ void CGUIWindowPrograms::EditGameFilters()
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
   if (!dialog)
     return;
-  struct Preview
-  {
-    std::atomic<bool> obsolete{false};
-    std::vector<std::string> held;
-    ~Preview()
-    {
-      for (const auto& path : held)
-        CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
-    }
-  };
-  std::shared_ptr<Preview> preview;
   auto& filters = m_vecItems->IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
   auto draft = filters;
   int focus = TITLE;
   for (;;)
   {
-    if (preview)
-      preview->obsolete = true;
-    preview.reset();
     const auto revision = m_libraryRevision;
     CFileItemList matches;
     int count = 0;
@@ -481,24 +481,14 @@ void CGUIWindowPrograms::EditGameFilters()
       auto order = m_guiState->GetSortMethod();
       order.sortOrder = m_guiState->GetSortOrder();
       matches.Sort(order);
-      std::vector<std::string> paths;
+      // The modal loop gives the GUI one cover per frame. Keep texture
+      // acquisition and release on the same thread as the Games wall.
       for (int i = 0; i < std::min(15, count); ++i)
       {
-        const auto path = matches[i]->GetArt(matches[i]->HasArt("wall") ? "wall" : "icon");
+        auto path = matches[i]->GetArt(matches[i]->HasArt("wall") ? "wall" : "icon");
         if (!path.empty())
-          paths.push_back(path);
+          m_filterCoverPaths.push_back(std::move(path));
       }
-      preview = std::make_shared<Preview>();
-      CServiceBroker::GetJobManager()->Submit([page = preview, paths = std::move(paths)] {
-        for (const auto& path : paths)
-        {
-          if (page->obsolete)
-            break;
-          CTextureArray image;
-          CServiceBroker::GetGUI()->GetLargeTextureManager().GetImage(path, image, true, false);
-          page->held.push_back(path);
-        }
-      });
     }
     dialog->Reset();
     dialog->SetHeading(39332);
@@ -508,6 +498,8 @@ void CGUIWindowPrograms::EditGameFilters()
     dialog->Add(g_localizeStrings.Get(13007));
     dialog->SetSelected(focus);
     dialog->Open();
+    FinishFilterCovers(dialog->IsConfirmed() && dialog->GetSelectedItem() == FIELD_COUNT &&
+                       revision == m_libraryRevision);
     if (!dialog->IsConfirmed())
       return;
     focus = dialog->GetSelectedItem();
@@ -542,6 +534,7 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   {
   case GUI_MSG_WINDOW_DEINIT:
     {
+      FinishFilterCovers(false);
       ReleasePickerCovers();
 #ifdef KODI_XODK_APPLICATION
       // PreviousWindow can omit the destination. The manager checks the actual
@@ -579,6 +572,14 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
 #ifdef _XBOX
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      if (message.GetSenderId() == 635 && IsGameCollection(m_vecItems->GetPath()))
+      {
+        m_preview.Clear();
+        AuditGameMedia(*m_vecItems);
+        return true;
+      }
+#endif
       if (message.GetSenderId() == 19 && (m_vecItems->IsPath("xboxgames://installed/") || URIUtils::IsProtocol(m_vecItems->GetPath(), "consoles")))
       {
         EditGameFilters();
@@ -696,6 +697,13 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
   CFileItemPtr item = m_vecItems->Get(itemNumber);
   if (item)
   {
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+    if (IsGameCollection(m_vecItems->GetPath()) && !item->m_bIsFolder)
+    {
+      buttons.Add(CONTEXT_BUTTON_SET_ART, 39443);
+      buttons.Add(CONTEXT_BUTTON_REFRESH_THUMBS, 39444);
+    }
+#endif
 #ifdef _XBOX
     if ((URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")) && !item->m_bIsFolder)
     {
@@ -716,6 +724,16 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
   CFileItemPtr item = (itemNumber >= 0 && itemNumber < m_vecItems->Size()) ? m_vecItems->Get(itemNumber) : CFileItemPtr();
 
 #ifdef _XBOX
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (item && !item->m_bIsFolder && IsGameCollection(m_vecItems->GetPath()) &&
+      (button == CONTEXT_BUTTON_SET_ART || button == CONTEXT_BUTTON_REFRESH_THUMBS))
+  {
+    m_preview.Clear();
+    RepairGamePreviews(*item, *m_vecItems, button == CONTEXT_BUTTON_REFRESH_THUMBS);
+    m_preview.Clear();
+    return true;
+  }
+#endif
   if (button == CONTEXT_BUTTON_NAVIGATE && item && !item->m_bIsFolder &&
       (URIUtils::IsProtocol(m_vecItems->GetPath(), "xboxgames") || URIUtils::HasExtension(item->GetPath(), ".xbe")))
   {
@@ -744,6 +762,9 @@ bool CGUIWindowPrograms::OnAddMediaSource()
 void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
 {
   CGUIMediaWindow::OnPrepareFileItems(items);
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  items.SetProperty("XboxMediaAudit", IsGameCollection(items.GetPath()));
+#endif
   if ((IsGameCollection(items.GetPath()) || items.IsPath(GameSystemsPath)) && items.Size() && items[0]->IsParentFolder())
     items.Remove(0);
   if (!items.IsPath("sources://programs/") ||
@@ -757,6 +778,19 @@ void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
   add->SetArt("icon", "DefaultAddSource.png");
   add->SetSpecialSort(SortSpecialOnBottom);
   items.Add(add);
+}
+
+void CGUIWindowPrograms::FinishFilterCovers(bool showResults)
+{
+  for (size_t i = 0; i < m_preparedFilterCovers; ++i)
+  {
+    if (showResults)
+      m_pickerCovers.push_back(std::move(m_filterCoverPaths[i]));
+    else
+      CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(m_filterCoverPaths[i]);
+  }
+  m_filterCoverPaths.clear();
+  m_preparedFilterCovers = 0;
 }
 
 void CGUIWindowPrograms::ReleasePickerCovers()

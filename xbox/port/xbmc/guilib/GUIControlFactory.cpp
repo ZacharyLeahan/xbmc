@@ -1501,7 +1501,8 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
     {
       // use a bordered texture if we have <bordersize> or <bordertexture> specified.
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
-      if (parentID == WINDOW_PROGRAMS && pControlNode->FirstChildElement("gamepreview"))
+      // List layouts create their children with parent ID zero. The skin opts in per image.
+      if ((parentID == WINDOW_PROGRAMS || insideContainer) && pControlNode->FirstChildElement("gamepreview"))
         control = new CGameCoverImage(parentID, id, posX, posY, width, height, texture);
       else
 #endif

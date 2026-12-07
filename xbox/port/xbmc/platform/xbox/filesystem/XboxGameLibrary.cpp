@@ -184,6 +184,30 @@ std::string CombineFeatures(std::string general, const std::string& online)
   return general;
 }
 
+std::string ReadFeatures(const TiXmlElement* root)
+{
+  std::vector<std::string> labels;
+  for (const char* field : {"generalfeature", "features_general", "onlinefeature", "features_online"})
+  {
+    for (const auto* node = root->FirstChildElement(field); node; node = node->NextSiblingElement(field))
+    {
+      if (!node->GetText())
+        continue;
+      std::string text(node->GetText());
+      StringUtils::Replace(text, " / ", ",");
+      for (auto value : StringUtils::Split(text, ","))
+      {
+        StringUtils::Trim(value);
+        if (!value.empty() && std::none_of(labels.begin(), labels.end(), [&](const auto& existing) {
+              return StringUtils::EqualsNoCase(value, existing);
+            }))
+          labels.emplace_back(std::move(value));
+      }
+    }
+  }
+  return StringUtils::Join(labels, " / ");
+}
+
 std::string FindGameIcon(const std::string& launcher, uint32_t titleId)
 {
   if (titleId)
@@ -379,8 +403,7 @@ XboxGameScanResult ScanXboxGameMetadata(CGUIDialogProgress& progress)
     CXBMCTinyXML document;
     const bool hasDescription = LoadGameDescription(path, document);
     const auto features = hasDescription
-        ? CombineFeatures(ReadValues(document.RootElement(), "generalfeature", " / "),
-                          ReadValues(document.RootElement(), "onlinefeature", " / "))
+        ? ReadFeatures(document.RootElement())
         : std::string{};
     auto* featureQuery = features.empty() ? clearFeatures.get() : writeFeatures.get();
     sqlite3_bind_text(featureQuery, 1, path.c_str(), -1, SQLITE_TRANSIENT);
@@ -464,6 +487,77 @@ std::string GetRomOverview(const std::string& platform, const std::string& title
   }
   return ReadOverview("RomDescriptions.db",
                       "SELECT body FROM names JOIN descriptions USING(id) WHERE name=?", key);
+}
+
+std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games)
+{
+  std::map<std::string, std::string> choices;
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
+  if (!db) return choices;
+  if (!games.empty())
+  {
+    auto query = Prepare(db.get(), "SELECT clip FROM choices WHERE game=?");
+    if (!query) return choices;
+    for (const auto& game : games)
+    {
+      const auto key = StringUtils::ToLower(game);
+      sqlite3_bind_text(query.get(), 1, key.c_str(), -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(query.get()) == SQLITE_ROW) choices.emplace(key, Text(query.get(), 0));
+      sqlite3_reset(query.get());
+    }
+  }
+  else
+  {
+    auto query = Prepare(db.get(), "SELECT game, clip FROM choices");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      choices.emplace(Text(query.get(), 0), Text(query.get(), 1));
+  }
+  return choices;
+}
+
+bool SavePreviewChoice(const std::string& game, const std::string& clip)
+{
+  return SaveGameMediaChoices({{game, clip, false}});
+}
+
+std::map<std::string, std::string> ReadGameCoverChoices()
+{
+  std::map<std::string, std::string> covers;
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
+  if (db)
+  {
+    auto query = Prepare(db.get(), "SELECT game, cover FROM covers");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      covers.emplace(Text(query.get(), 0), Text(query.get(), 1));
+  }
+  return covers;
+}
+
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices)
+{
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+  if (!db ||
+      sqlite3_exec(db.get(),
+                   "BEGIN IMMEDIATE;"
+                   "CREATE TABLE IF NOT EXISTS choices(game TEXT PRIMARY KEY, clip TEXT NOT NULL);"
+                   "CREATE TABLE IF NOT EXISTS covers(game TEXT PRIMARY KEY, cover TEXT NOT NULL);",
+                   nullptr, nullptr, nullptr) != SQLITE_OK)
+    return false;
+  auto clips = Prepare(db.get(), "INSERT OR REPLACE INTO choices VALUES (?,?)");
+  auto covers = Prepare(db.get(), "INSERT OR REPLACE INTO covers VALUES (?,?)");
+  if (!clips || !covers)
+    return false;
+  for (const auto& choice : choices)
+  {
+    auto* row = choice.cover ? covers.get() : clips.get();
+    auto key = StringUtils::ToLower(choice.game);
+    sqlite3_bind_text(row, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(row, 2, choice.path.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(row) != SQLITE_DONE)
+      return false;
+    sqlite3_reset(row);
+  }
+  return sqlite3_exec(db.get(), "COMMIT", nullptr, nullptr, nullptr) == SQLITE_OK;
 }
 
 std::string FindEmustationXboxPreview(const std::string& path)

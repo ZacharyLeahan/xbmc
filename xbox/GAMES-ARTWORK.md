@@ -2,12 +2,25 @@
 
 The Games browser groups installations by title and original platform. Local posters, emulator media packs and profile artwork can supply a cover. The wall requests a smaller decode than the detail view so several rows fit in memory. Omega recognizes JPEG and PNG by their signatures, including PNG images with a JPG or TBN extension.
 
+## Audit thumbnails and gameplay previews with a controller
+
+Open **Games → All games**, press Left from the first column, and choose **Audit game media** below **Update library**. Open a console or apply a filter first to scan just that view. You can cancel during the scan.
+
+The summary counts games, readable thumbnails, directly playable previews, previews supplied by a grouped version, and missing previews. The audit tries to decode an image or a video frame. A tile with a generic icon still needs artwork. A thumbnail and a preview missing from the same game make two entries in the repair queue.
+
+- **Apply exact matches** saves the batch after one confirmation. A candidate must be readable, be in the original console’s media pack, and have a filename stem that matches the full game title, ignoring case. Two readable exact candidates require review. Saving a choice leaves the installed media in its original location.
+- **Review possible matches** shows candidates for each unresolved asset. Check the filename and path before confirming. Back leaves the asset unresolved.
+- **Needs footage or artwork** lists assets for which the pack search found no candidate. A completed scan saves a CSV in the active profile. **Export missing media** shows its filename or saves the updated queue after repairs. The CSV identifies each gap with platform, title, installation, media type and match status. Use it as a work list for gathering missing media. Rerun the audit after copying files into the pack.
+
+Automatic matching searches each platform’s `videos` and `boxart` folders under installed XBMC-Emustation media packs on E, F and G. The audit also follows recognized system folders referenced by the current catalog for relocated packs. Omega stores accepted clip and cover choices in the profile’s `Database/GamePreviewChoices.db`. The single-game **Find missing preview** action also lets you browse to a local clip manually.
+
 ## Prepare or audit a library
 
 Run the tools from a PC with Python 3. Image preparation and verification also require Pillow. FTP tools prompt for the password or read it from the XBOX_FTP_PASSWORD environment variable.
 
 - Run `python xbox/tools/index-emulators.py HOST emulators.tsv` to index recognized installations and artwork. Inspect the output before copying it into the active profile. Back up a customized catalog before regenerating it.
 - Run `python xbox/tools/index-cartridge-art.py HOST cartridge-art.tsv` to match installed media for the separate NES, SNES and Nintendo 64 libraries. The UTF-8 file accepts one installation path and one artwork path per line, separated by a tab. Both use Xbox drive paths. You can also add entries for native installations missing a poster. Copy the file into the profile and restart Omega.
+- The seventh field of an `emulators.tsv` entry holds its gameplay clip. For standalone cartridges and native games, add a UTF-8 `game-previews.tsv` to the active profile. Each line contains the full Xbox launch path, a tab, and the full Xbox video path. An entry overrides the preview for that installation. Restart Omega to read the file. A grouped game can play a clip from another installed version. When no candidate plays, the wall keeps the cover visible.
 - For CoinOPS NES collections, `prepare-nes-wall.py` accepts a CSV with columns `ROM` and `selected artwork`. Supply the ROM filename and absolute FTP path to its image. Upload the output folders `nes-wall` and `nes-covers` to the profile.
 - Run `python xbox/tools/audit-emulator-art.py HOST /F/Kodi-Omega-Parity/portable_data/userdata report.csv`, adjusting the profile path for your installation. This read-only check downloads each distinct image once and reports its actual format and dimensions alongside every catalog entry. It returns a failure status for missing or unreadable artwork. Native games and the separate cartridge libraries have independent indexes.
 

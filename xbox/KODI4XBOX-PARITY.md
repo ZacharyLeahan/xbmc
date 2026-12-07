@@ -10,6 +10,7 @@ The left side below follows the original project's published checklist, includin
 
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |
+| **➕ Fork addition** | Exercise image and video decoding across an installed library | The XODK build checked 6,760 tiles on a 128 MiB physical Xbox. A separate controller test showed two repaired clips visibly playing on the wall. Performance of the same audit on a stock 64 MiB console remains 🔍 Unverified. [Hardware audit](ES-DE-PARITY.md#repair-a-gameplay-preview) |
 | **➕ Fork addition** | Play a local movie with stereo sound | The reference lists video and audio playback as missing. This fork’s XODK build played a local movie with stereo HDMI audio on a physical Xbox and supports tested MPEG-4 Part 2 and MPEG-2 encodes. [Kodi4Xbox’s published status](https://github.com/xbmc4xbox/kodi4xbox/blob/a3c61bf10581abd8134e575171d55220882ef0c4/README.md#current-status) · [Encoding and playback results](BLURAY-ENCODING.md) |
 | **➕ Fork addition** | Launch ROMs from an indexed Games wall | The fork adds an Emustation list importer and per-game version chooser. On a physical Xbox, a PC Engine cartridge opened through its imported core and that version stayed selected after restarting Omega. [Original port source](https://github.com/xbmc4xbox/kodi4xbox/tree/a3c61bf10581abd8134e575171d55220882ef0c4) · [Games launcher and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library) |
 | **➕ Fork addition** | Browse the mixed library by trigger pressure and hold duration | The XODK build shows the current sort letter on the right as the wall scrolls. A tap advanced one row on the physical Xbox. A full hold traveled farther than a light hold of the same duration. Precise stopping after a fast scroll remains open. [Measured travel and wall timings](OMEGA-PARITY.md#games-and-estuary) |
@@ -76,6 +77,18 @@ The XODK Games wall visited eight fixed positions, paused for four seconds at ea
 | 64 MiB xemu, 966 titles | 5,832 → 6,204 | 8,392 → 9,272 | 3,792 |
 
 Both completed the second pass. Three early retail stops had less free memory on the repeat. The last stop and Home recovered on both systems. This bounds the observation to two passes. An earlier guest run paired the binary with an older movie-style wall skin and returned to the dashboard before the third sampled wall position. An experimental early cleanup of unused textures also failed with that skin. The successful run used the shipping skin and the existing production memory policy.
+
+### Ten-pass artwork and Home control
+
+Two stock 64 MiB xemu guests used copies of the same disk and the same 480-line diagnostic build. The browsing guest visited eight wall positions in the 966-title library and returned Home ten times. The control stayed Home for the same 90 sampling intervals. The diagnostic summed backed texture storage from the current XODK OpenGL context.
+
+| Screen | Samples | Lowest available RAM | Peak resident GL texture bytes |
+| --- | ---: | ---: | ---: |
+| Games wall | 80 | 3,576 KiB | 9,806,336 |
+| Home after browsing | 10 | 9,080 KiB | 8,249,856 |
+| Home idle throughout | 90 | 13,572 KiB | 6,119,680 |
+
+All ten returns Home had the same resident texture size. At each of the two lowest wall samples, texture storage reached its measured peak. A stock-memory optimization should target peak wall allocation and compare image quality at the same stops.
 
 ### Event wakes and idle synopsis refresh
 

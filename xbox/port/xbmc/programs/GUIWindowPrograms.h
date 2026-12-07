@@ -60,7 +60,7 @@ private:
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
   CGamePreview m_preview;
 #endif
-  using GameFilters = std::array<std::vector<std::string>, 9>;
+  using GameFilters = std::array<std::vector<std::string>, 10>;
   unsigned int m_libraryRevision{};
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};
@@ -77,6 +77,9 @@ private:
   std::string m_overviewPath;
   std::chrono::steady_clock::time_point m_selectionChanged;
   bool m_overviewRequested{};
+  std::vector<std::string> m_filterCoverPaths;
+  size_t m_preparedFilterCovers{0};
+  void FinishFilterCovers(bool showResults);
   bool m_focusAfterFilter{};
 
 };
