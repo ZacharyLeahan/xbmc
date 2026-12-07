@@ -802,64 +802,31 @@
 				</control>
 				<control type="group" id="17000">
 					<visible>String.IsEqual(Container(9000).ListItem.Property(id),games)</visible>
-					<include content="CategoryLabel">
-                        <param name="label" value="$LOCALIZE[39320]"/>
-                        <param name="list_id" value="17100"/>
-                    </include>
-                    <control type="panel" id="17100">
-                        <left>0</left>
-                        <right>0</right>
-                        <top>115</top>
-                        <bottom>20</bottom>
-                        <orientation>vertical</orientation>
-                        <onleft>9000</onleft>
-                        <onback>9000</onback>
-                        <scrolltime>200</scrolltime>
-                        <preloaditems>2</preloaditems>
-                        <itemlayout width="310" height="486">
-                            <control type="image">
-                                <left>83</left><width>250</width><height>360</height>
-                                <texture background="true" fallback="DefaultProgram.png">$INFO[ListItem.Art(poster)]</texture>
-                                <aspectratio>keep</aspectratio>
-                            </control>
-                            <control type="label">
-                                <left>73</left><top>365</top><width>270</width><height>60</height>
-                                <align>center</align>
-                                <font>font12</font>
-                                <label>$INFO[ListItem.Label]</label>
-                                <visible>String.IsEmpty(ListItem.Art(poster))</visible>
-                            </control>
-                        </itemlayout>
-                        <focusedlayout width="310" height="486">
-                            <control type="image">
-                                <left>78</left><top>-5</top><width>260</width><height>370</height>
-                                <texture colordiffuse="button_focus">colors/white.png</texture>
-                            </control>
-                            <control type="image">
-                                <left>83</left><width>250</width><height>360</height>
-                                <texture background="true" fallback="DefaultProgram.png">$INFO[ListItem.Art(poster)]</texture>
-                                <aspectratio>keep</aspectratio>
-                            </control>
-                            <control type="label">
-                                <left>73</left><top>365</top><width>270</width><height>60</height>
-                                <align>center</align>
-                                <font>font12</font>
-                                <label>$INFO[ListItem.Label]</label>
-                                <scroll>true</scroll>
-                            </control>
-                        </focusedlayout>
-                        <content target="programs" limit="25" browse="never">xboxgames://preview/</content>
+					<control type="group" id="17001">
+                        <defaultcontrol>17100</defaultcontrol>
+                        <include content="CategoryLabel">
+                            <param name="label" value="Recently played"/>
+                            <param name="list_id" value="17100"/>
+                        </include>
+                        <control type="panel" id="17100">
+                            <left>34</left><top>151</top>
+                            <width>1392</width><height>888</height>
+                            <orientation>vertical</orientation>
+                            <onleft>9000</onleft><onback>9000</onback>
+                            <onup>noop</onup><ondown>noop</ondown><onright>noop</onright>
+                            <preloaditems>0</preloaditems>
+                            <itemlayout width="348" height="296">
+                                <control type="image"><left>12</left><top>8</top><width>324</width><height>231</height><aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture></control>
+                                <control type="label"><left>10</left><top>242</top><width>328</width><height>44</height><align>center</align><label>$INFO[ListItem.Label]</label></control>
+                            </itemlayout>
+                            <focusedlayout width="348" height="296">
+                                <control type="image"><left>4</left><top>2</top><width>340</width><height>287</height><texture colordiffuse="button_focus">colors/white.png</texture></control>
+                                <control type="image"><left>12</left><top>8</top><width>324</width><height>231</height><aspectratio>keep</aspectratio><texture background="true">$INFO[ListItem.Icon]</texture></control>
+                                <control type="label"><left>10</left><top>242</top><width>328</width><height>44</height><align>center</align><label>$INFO[ListItem.Label]</label></control>
+                            </focusedlayout>
+                            <content target="programs" limit="12" browse="never">consoles://library/recent/</content>
+                        </control>
                     </control>
-				</control>
-				<control type="group" id="22000">
-					<visible>String.IsEqual(Container(9000).ListItem.Property(id),emulators)</visible>
-					<include content="ImageWidget">
-						<param name="text_label" value=""/>
-						<param name="button_label" value="$LOCALIZE[35207]"/>
-						<param name="button_onclick" value="ActivateWindow(Programs,Emulators,return)"/>
-						<param name="button_id" value="22100"/>
-						<param name="visible_2" value="false"/>
-					</include>
 				</control>
 				<control type="group" id="21000">
 					<visible>String.IsEqual(Container(9000).ListItem.Property(id),disc)</visible>
@@ -965,6 +932,13 @@
 					</itemlayout>
 					<content>
 						<item>
+							<label>$LOCALIZE[15016]</label>
+							<property name="menu_id">$NUMBER[17000]</property>
+							<onclick>ActivateWindow(Programs,consoles://platforms/,return)</onclick>
+							<thumb>icons/sidemenu/games.png</thumb>
+							<property name="id">games</property>
+						</item>
+						<item>
 							<label>$LOCALIZE[342]</label>
 							<onclick condition="Library.HasContent(movies) + Skin.HasSetting(home_no_categories_widget) + !System.GetBool(myvideos.flatten)">ActivateWindow(Videos,videodb://movies/,return)</onclick>
 							<onclick condition="Library.HasContent(movies) + Skin.HasSetting(home_no_categories_widget) + System.GetBool(myvideos.flatten)">ActivateWindow(Videos,videodb://movies/titles/,return)</onclick>
@@ -975,13 +949,7 @@
 							<property name="id">movies</property>
 							<visible>!Skin.HasSetting(HomeMenuNoMovieButton)</visible>
 						</item>
-						<item>
-							<label>$LOCALIZE[15016]</label>
-							<property name="menu_id">$NUMBER[17000]</property>
-							<onclick>ActivateWindow(Programs,Games,return)</onclick>
-							<thumb>icons/sidemenu/games.png</thumb>
-							<property name="id">games</property>
-						</item>
+
 						<item>
 							<label>$LOCALIZE[1]</label>
 							<onclick>ActivateWindow(Pictures)</onclick>
@@ -990,13 +958,7 @@
 							<property name="id">pictures</property>
 							<visible>!Skin.HasSetting(HomeMenuNoPicturesButton)</visible>
 						</item>
-						<item>
-							<label>$LOCALIZE[35207]</label>
-							<property name="menu_id">$NUMBER[22000]</property>
-							<onclick>ActivateWindow(Programs,Emulators,return)</onclick>
-							<thumb>icons/sidemenu/games.png</thumb>
-							<property name="id">emulators</property>
-						</item>
+
 						<item>
 							<label>$LOCALIZE[24001]</label>
 							<property name="menu_id">$NUMBER[8000]</property>
@@ -1022,6 +984,7 @@
 							<property name="id">weather</property>
 							<visible>!Skin.HasSetting(HomeMenuNoWeatherButton)</visible>
 						</item>
+
 					</content>
 				</control>
 				<control type="grouplist" id="700">

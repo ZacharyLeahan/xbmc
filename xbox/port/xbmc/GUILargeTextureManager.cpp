@@ -10,6 +10,7 @@
 
 #include "ServiceBroker.h"
 #include "TextureCache.h"
+#include "URL.h"
 #include "commons/ilog.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/Texture.h"
@@ -26,6 +27,37 @@
 #include <chrono>
 #include <exception>
 #include <mutex>
+
+namespace
+{
+enum class GamePoster { None, Small, Full, Wall };
+
+GamePoster XboxPosterType(const std::string& path)
+{
+  if (StringUtils::StartsWith(path, "image://gamewall@")) return GamePoster::Wall;
+  if (!URIUtils::IsDOSPath(path)) return GamePoster::None;
+  const auto dir = URIUtils::GetDirectory(path);
+  if (URIUtils::HasExtension(path, ".tbn") && StringUtils::EqualsNoCase(URIUtils::GetFileName(path), "default.tbn"))
+    return GamePoster::Small;
+  if (StringUtils::EndsWithNoCase(dir, "\\nes-wall\\")) return GamePoster::Small;
+  if (!URIUtils::HasExtension(path, ".jpg|.jpeg|.png")) return GamePoster::None;
+  if (StringUtils::EndsWithNoCase(URIUtils::GetParentPath(dir), "\\emulator-covers\\") ||
+      StringUtils::EndsWithNoCase(dir, "\\marquees\\") ||
+      StringUtils::EndsWithNoCase(dir, "\\nes-covers\\") ||
+      StringUtils::EndsWithNoCase(dir, "\\Media\\Cbagys3DArt\\") ||
+      StringUtils::EndsWithNoCase(dir, "\\matched-covers\\") ||
+      StringUtils::EndsWithNoCase(dir, "\\boxart\\"))
+    return GamePoster::Full;
+  if (!StringUtils::EndsWithNoCase(dir, "\\_resources\\artwork\\")) return GamePoster::None;
+  auto stem = URIUtils::GetFileName(path);
+  URIUtils::RemoveExtension(stem);
+  if (StringUtils::EqualsNoCase(stem, "poster"))
+    return GamePoster::Full;
+  if (StringUtils::EqualsNoCase(stem, "poster_small"))
+    return GamePoster::Small;
+  return GamePoster::None;
+}
+}
 
 CImageLoader::CImageLoader(const std::string& path, const bool useCache)
   : m_path(path), m_texture(nullptr)
@@ -47,15 +79,13 @@ bool CImageLoader::DoWork()
   // Xbox installations can supply a ready-to-display thumbnail alongside
   // their original poster. Loading it locally avoids re-encoding an entire
   // visible wall and writing duplicate thumbnails and database rows.
-  const bool gameArtwork = URIUtils::IsDOSPath(texturePath) &&
-      StringUtils::EndsWithNoCase(URIUtils::GetDirectory(texturePath), "\\_resources\\artwork\\") &&
-      URIUtils::HasExtension(texturePath, ".jpg|.jpeg|.png");
-  auto stem = URIUtils::GetFileName(texturePath);
-  URIUtils::RemoveExtension(stem);
-  const bool smallGamePoster = gameArtwork && StringUtils::EqualsNoCase(stem, "poster_small");
-  const bool fullGamePoster = gameArtwork && StringUtils::EqualsNoCase(stem, "poster");
+  const auto poster = XboxPosterType(texturePath);
+  const bool smallGamePoster = poster == GamePoster::Small;
+  const bool fullGamePoster = poster == GamePoster::Full;
   const bool nativeIcon = URIUtils::IsDOSPath(texturePath) && URIUtils::HasExtension(texturePath, ".xbe|.xbx");
-  if (m_use_cache && !smallGamePoster && !fullGamePoster && !nativeIcon)
+  if (poster == GamePoster::Wall)
+    loadPath = CURL(texturePath).GetHostName();
+  else if (m_use_cache && !smallGamePoster && !fullGamePoster && !nativeIcon)
     loadPath = CServiceBroker::GetTextureCache()->CheckCachedImage(texturePath, needsChecking);
   else
     loadPath = texturePath;
@@ -66,7 +96,12 @@ bool CImageLoader::DoWork()
     auto start = std::chrono::steady_clock::now();
     unsigned int width = CServiceBroker::GetWinSystem()->GetGfxContext().GetWidth();
     unsigned int height = CServiceBroker::GetWinSystem()->GetGfxContext().GetHeight();
-    if (fullGamePoster)
+    if (poster == GamePoster::Wall)
+    {
+      width = 128;
+      height = 128;
+    }
+    else if (fullGamePoster)
     {
       width = 256;
       height = 384;
@@ -201,6 +236,30 @@ bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &t
     }
   }
 
+  // A page of small local box covers must be ready on the frame that reveals
+  // it. The general artwork worker runs at the lowest scheduling priority.
+  if (firstRequest && XboxPosterType(path) != GamePoster::None)
+  {
+    lock.unlock();
+    CImageLoader loader(path, false);
+    loader.DoWork();
+    lock.lock();
+    for (auto* cached : m_allocated)
+    {
+      if (cached->GetPath() == path)
+      {
+        cached->AddRef();
+        texture = cached->GetTexture();
+        return texture.size() > 0;
+      }
+    }
+    auto* cover = new CLargeTexture(path);
+    cover->SetTexture(std::move(loader.m_texture));
+    m_allocated.push_back(cover);
+    texture = cover->GetTexture();
+    return texture.size() > 0;
+  }
+
   if (firstRequest)
     QueueImage(path, useCache);
 
@@ -215,6 +274,7 @@ void CGUILargeTextureManager::ReleaseImage(const std::string &path, bool immedia
     CLargeTexture *image = *it;
     if (image->GetPath() == path)
     {
+      immediately |= XboxPosterType(path) == GamePoster::Wall;
       if (image->DecrRef(immediately) && immediately)
         m_allocated.erase(it);
       return;

@@ -9,6 +9,7 @@
 #include "DirectoryProvider.h"
 #ifdef _XBOX
 #include "platform/xbox/XBOXUtil.h"
+#include "programs/GUIWindowPrograms.h"
 #include "platform/xbox/filesystem/XboxGameLibrary.h"
 #endif
 
@@ -537,6 +538,11 @@ bool CDirectoryProvider::OnClick(const std::shared_ptr<CGUIListItem>& item)
 
   const CExecString exec{targetItem, GetTarget(targetItem)};
 #ifdef _XBOX
+  if (targetItem.HasProperty("game.primarymethod"))
+  {
+    auto* programs = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
+    return programs && programs->LaunchLibraryGame(std::make_shared<CFileItem>(targetItem), false);
+  }
   if (StringUtils::EqualsNoCase(GetTarget(targetItem), "programs") &&
       URIUtils::IsDOSPath(targetItem.GetPath()) && URIUtils::HasExtension(targetItem.GetPath(), ".xbe"))
   {

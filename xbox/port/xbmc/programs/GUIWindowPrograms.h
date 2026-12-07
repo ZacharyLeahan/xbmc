@@ -8,12 +8,18 @@
 
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <memory>
+#include <vector>
 
 #include "ThumbLoader.h"
 #include "dialogs/GUIDialogProgress.h"
 #include "windows/GUIMediaWindow.h"
+
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+#include "GamePreview.h"
+#endif
 
 class CGUIWindowPrograms :
       public CGUIMediaWindow, public IBackgroundLoaderObserver
@@ -22,7 +28,15 @@ public:
   CGUIWindowPrograms(void);
   ~CGUIWindowPrograms(void) override;
   bool OnMessage(CGUIMessage& message) override;
+  bool LaunchLibraryGame(const CFileItemPtr& item, bool fromWall);
   void FrameMove() override;
+#ifdef KODI_XODK_APPLICATION
+  bool OnAction(const CAction& action) override;
+#endif
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  unsigned PreviewFrame(const std::string& path) const { return m_preview.FrameFor(path.empty() ? m_overviewPath : path); }
+  bool DrawGamePreview(const std::string& path, const CRect& rect) { return m_preview.Draw(path.empty() ? m_overviewPath : path, rect); }
+#endif
   virtual void OnItemInfo(int iItem);
 protected:
   void OnItemLoaded(CFileItem* pItem) override {};
@@ -39,10 +53,23 @@ protected:
   CProgramThumbLoader m_thumbLoader;
 
 private:
+#ifdef KODI_XODK_APPLICATION
+  unsigned int m_listTriggerStart{}, m_listTriggerStep{};
+  int m_listTriggerDirection{};
+#endif
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  CGamePreview m_preview;
+#endif
+  using GameFilters = std::array<std::vector<std::string>, 9>;
+  GameFilters m_gameFilters{};
+  GameFilters m_snesFilters{};
+  void EditGameFilters();
+  bool GetFilteredItems(const std::string& filter, CFileItemList& items) override;
   struct GameOverview;
   std::shared_ptr<GameOverview> m_gameOverview;
   std::string m_overviewPath;
   std::chrono::steady_clock::time_point m_selectionChanged;
   bool m_overviewRequested{};
+  bool m_focusAfterFilter{};
 
 };

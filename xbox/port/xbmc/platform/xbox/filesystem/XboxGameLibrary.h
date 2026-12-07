@@ -2,18 +2,36 @@
 #pragma once
 
 #include <map>
+#include <cstdint>
+#include <vector>
 #include <string>
 
 class CFileItem;
 class CFileItemList;
 class CGUIDialogProgress;
 
+struct XboxInstallFolder
+{
+  std::string path;
+  int64_t stamp{};
+};
+struct XboxInstallArt
+{
+  std::string small, full, fanart;
+  bool thumbnail{};
+};
+std::vector<XboxInstallFolder> ListXboxGameFolders();
+bool InspectXboxInstall(const std::string& folder, XboxInstallArt& art);
 struct XboxGameDetails
 {
   std::string title, publisher, genre, released, poster, lastPlayed;
   int playCount{};
   std::string features;
   std::string nativeIcon;
+  std::string developer;
+  XboxInstallArt art;
+  int64_t installStamp{-1};
+  std::string preview;
 };
 
 // Reads a profile-local Redux catalog, if present, and overlays this profile's launch history.
@@ -21,9 +39,13 @@ struct XboxGameDetails
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary();
 void ApplyXboxGameDetails(CFileItem& item, const XboxGameDetails& details);
 enum class XboxGameScanResult { Completed, Canceled, Failed };
-XboxGameScanResult ScanXboxGameMetadata(const CFileItemList& items, CGUIDialogProgress& progress);
+XboxGameScanResult ScanXboxGameMetadata(CGUIDialogProgress& progress);
 bool ShowXboxGameInfo(const CFileItem& item);
 void ShowXboxGameSaves(const CFileItem& item);
 void BrowseXboxGameSaves();
+std::string GetRomOverview(const std::string& platform, const std::string& title);
+std::string FindEmustationXboxPreview(const std::string& path);
 std::string GetXboxGameOverview(const std::string& path);
 void RememberXboxGameLaunch(const std::string& path);
+
+std::map<std::string, std::string> ReadGameLaunchTimes();

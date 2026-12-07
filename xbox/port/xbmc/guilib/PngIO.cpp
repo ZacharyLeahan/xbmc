@@ -104,8 +104,8 @@ bool CPngIO::LoadImageFromMemory(unsigned char* buffer, unsigned int bufSize,
   m_originalWidth  = m_width;
   m_originalHeight = m_height;
   m_sampleStep = 1;
-  while (width && height && m_width > 1 && m_height > 1 &&
-         (m_width + 1) / 2 >= width && (m_height + 1) / 2 >= height)
+  while (width && height && (m_width > 1 || m_height > 1) &&
+         ((m_width + 1) / 2 >= width || (m_height + 1) / 2 >= height))
   {
     m_width = (m_width + 1) / 2;
     m_height = (m_height + 1) / 2;

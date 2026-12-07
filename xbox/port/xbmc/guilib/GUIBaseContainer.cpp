@@ -10,6 +10,7 @@
 
 #include "FileItem.h"
 #include "GUIInfoManager.h"
+#include "guilib/WindowIDs.h"
 #include "GUIListItemLayout.h"
 #include "GUIMessage.h"
 #include "ServiceBroker.h"
@@ -1093,7 +1094,16 @@ void CGUIBaseContainer::ScrollToOffset(int offset)
   { // scrolling down, and we're jumping more than 0.5 of a screen
     m_scroller.SetValue((offset - range) * size);
   }
-  m_scroller.ScrollTo(offset * size);
+#if defined(KODI_XODK_APPLICATION)
+  // Page jumps on the Games wall should land on the requested row in one frame.
+  if (m_parentID == WINDOW_PROGRAMS && GetID() == 500 && offset != GetOffset())
+  {
+    m_scroller.Stop();
+    m_scroller.SetValue(offset * size);
+  }
+  else
+#endif
+    m_scroller.ScrollTo(offset * size);
   m_lastScrollStartTimer.StartZero();
   if (!m_wasReset)
   {
@@ -1172,6 +1182,7 @@ int CGUIBaseContainer::CorrectOffset(int offset, int cursor) const
 
 void CGUIBaseContainer::Reset()
 {
+  m_keptStart = m_keptEnd = -1;
   m_wasReset = true;
   m_items.clear();
   m_lastItem.reset();
@@ -1218,6 +1229,27 @@ void CGUIBaseContainer::SetRenderOffset(const CPoint &offset)
 
 void CGUIBaseContainer::FreeMemory(int keepStart, int keepEnd)
 {
+#ifdef KODI_XODK_APPLICATION
+  if (m_parentID == WINDOW_PROGRAMS && (GetID() == 500 || GetID() == 50))
+  {
+    // The fixed list can begin above its first item. Clamp its non-wrapping
+    // range so scrolling at the top also avoids walking the whole library.
+    if (GetID() == 50 && keepStart < keepEnd)
+      keepStart = std::max(0, keepStart);
+    const int previousStart = m_keptStart;
+    const int previousEnd = m_keptEnd;
+    m_keptStart = keepStart;
+    m_keptEnd = keepEnd;
+    if (previousStart >= 0 && previousStart < previousEnd && keepStart >= 0 && keepStart < keepEnd)
+    {
+      // Only the previous visible/preload range can still own tile layouts.
+      const int end = std::min(previousEnd + 1, static_cast<int>(m_items.size()));
+      for (int i = previousStart; i < std::min(keepStart, end); ++i) m_items[i]->FreeMemory();
+      for (int i = std::max(previousStart, keepEnd + 1); i < end; ++i) m_items[i]->FreeMemory();
+      return;
+    }
+  }
+#endif
   if (keepStart < keepEnd)
   { // remove before keepStart and after keepEnd
     for (int i = 0; i < keepStart && i < (int)m_items.size(); ++i)

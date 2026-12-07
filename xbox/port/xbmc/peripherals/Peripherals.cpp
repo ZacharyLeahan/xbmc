@@ -7,8 +7,10 @@
  */
 
 #include "Peripherals.h"
+#include "utils/TimeUtils.h"
 
 #include "input/keyboard/Key.h"
+#include "input/keyboard/KeyIDs.h"
 
 using namespace PERIPHERALS;
 
@@ -54,10 +56,24 @@ bool CPeripherals::GetNextKeypress(float frameTime, CKey& key)
     buttonCode = m_joystick.TranslateButton();
   }
 
+  const auto trigger = (buttonCode == KEY_BUTTON_LEFT_ANALOG_TRIGGER ||
+                        buttonCode == KEY_BUTTON_RIGHT_ANALOG_TRIGGER) ? buttonCode : 0;
+  if (trigger != m_triggerCode)
+  {
+    m_triggerStart = CTimeUtils::GetFrameTime();
+    m_triggerCode = trigger;
+  }
+
   if (buttonCode)
   {
-    CKey newKey(buttonCode, static_cast<unsigned int>(0));
-    key = newKey;
+    if (buttonCode == KEY_BUTTON_LEFT_ANALOG_TRIGGER || buttonCode == KEY_BUTTON_RIGHT_ANALOG_TRIGGER)
+    {
+      const auto pressure = m_joystick.GetTriggerPressure();
+      key = CKey(buttonCode, buttonCode == KEY_BUTTON_LEFT_ANALOG_TRIGGER ? pressure : 0,
+                 buttonCode == KEY_BUTTON_RIGHT_ANALOG_TRIGGER ? pressure : 0);
+    }
+    else
+      key = CKey(buttonCode, static_cast<unsigned int>(0));
     return true;
   }
   return false;

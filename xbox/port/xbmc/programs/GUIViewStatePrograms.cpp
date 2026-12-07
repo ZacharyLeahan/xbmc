@@ -25,6 +25,13 @@ using namespace XFILE;
 
 CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& items) : CGUIViewState(items)
 {
+  if (items.GetContent() == "gameplatforms")
+  {
+    AddSortMethod(SortByNone, 568, LABEL_MASKS("%K", "", "%L", ""));
+    SetSortMethod(SortByNone);
+    SetViewAsControl(561);
+    return;
+  }
   if (items.GetPath() == "xboxgames://preview/")
   {
     // The directory has already selected the 25 most recently played titles.
@@ -42,7 +49,7 @@ CGUIViewStateWindowPrograms::CGUIViewStateWindowPrograms(const CFileItemList& it
   if (items.GetContent() == "games" && URIUtils::IsProtocol(items.GetPath(), "xboxgames"))
     AddSortMethod(SortByProgramCount, 567, LABEL_MASKS("%K", "%C", "%L", ""));
   SetSortMethod(viewState->m_sortDescription);
-  if (URIUtils::IsProtocol(items.GetPath(), "xboxgames"))
+  if (URIUtils::IsProtocol(items.GetPath(), "xboxgames") || URIUtils::IsProtocol(items.GetPath(), "consoles"))
     SetViewAsControl(items.GetContent() == "games" ? 500 : 50);
   else
     SetViewAsControl(viewState->m_viewMode);

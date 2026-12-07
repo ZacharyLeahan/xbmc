@@ -42,12 +42,17 @@ public:
    */
   bool GetNextKeypress(float frameTime, CKey& key);
 
+  unsigned int GetTriggerStart() const { return m_triggerStart; }
+  bool IsTriggerDown() const { return m_triggerCode != 0; }
+
   inline void UpdateJoystick(SDL_Event& joyEvent)
   {
     m_joystick.Update(joyEvent);
   }
 
 private:
+  unsigned int m_triggerStart{};
+  uint32_t m_triggerCode{};
   CJoystick m_joystick;
 };
 } // namespace PERIPHERALS

@@ -21,17 +21,62 @@
 #include "utils/log.h"
 #include <xodk/network/network.h>
 #include "platform/xbox/XodkTitle.h"
+#include <windows.h>
+#include "runtime/kernel/kernel.h"
+#include <array>
+
+// The Snes9xbox launch contract addresses its 3 KiB message to the receiving
+// XBE's certificate ID. The SDK's ordinary title launch records the caller ID.
+static bool LaunchWithTitleData(const std::string& path, const void* data, const std::string& game)
+{
+  XFILE::CFile exe;
+  std::array<uint32_t, 0x11c / 4> header{};
+  if (!URIUtils::IsDOSPath(path) || !exe.Open(path) ||
+      exe.Read(header.data(), sizeof(header)) != sizeof(header) ||
+      memcmp(header.data(), "XBEH", 4) != 0)
+    return false;
+  const uint32_t base = header[0x104 / 4], cert = header[0x118 / 4];
+  const int64_t idOffset = int64_t(cert) - base + 8;
+  uint32_t recipient{};
+  if (cert < base || idOffset + 4 > header[0x108 / 4] || idOffset + 4 > exe.GetLength() ||
+      exe.Seek(idOffset) != idOffset || exe.Read(&recipient, sizeof(recipient)) != sizeof(recipient))
+    return false;
+  exe.Close();
+  auto device = xodk::console::storage::GetDriveTarget(path.front());
+  if (device.empty())
+    return false;
+  auto target = URIUtils::AddFileToFolder(device, path.substr(3));
+  StringUtils::Replace(target, "/", "\\");
+  const auto slash = target.find_last_of('\\');
+  if (slash == std::string::npos || target.size() >= sizeof(LaunchDataPage->Header.szLaunchPath))
+    return false;
+  target[slash] = ';';
+  if (!LaunchDataPage)
+    LaunchDataPage = static_cast<PLAUNCH_DATA_PAGE>(MmAllocateContiguousMemory(sizeof(*LaunchDataPage)));
+  if (!LaunchDataPage)
+    return false;
+  MmPersistContiguousMemory(LaunchDataPage, sizeof(*LaunchDataPage), TRUE);
+  memset(LaunchDataPage, 0, sizeof(*LaunchDataPage));
+  LaunchDataPage->Header.dwLaunchDataType = LDT_TITLE;
+  LaunchDataPage->Header.dwTitleId = recipient;
+  memcpy(LaunchDataPage->Header.szLaunchPath, target.c_str(), target.size() + 1);
+  memcpy(LaunchDataPage->LaunchData, data, sizeof(LaunchDataPage->LaunchData));
+  if (!game.empty()) RememberXboxGameLaunch(game);
+  HalReturnToFirmware(HalQuickRebootRoutine);
+  return false;
+}
 #else
 #include <hal/xbox.h>
 #endif
 
-void CXBOXUtil::LaunchExecutable(const std::string& path)
+void CXBOXUtil::LaunchExecutable(const std::string& path, const void* data, const std::string& game)
 {
 #ifdef KODI_XODK_APPLICATION
   if (!XFILE::CFile::Exists(path))
     return;
   CLog::Log(LOGINFO, "Xbox launching executable {}", path);
-  RememberXboxGameLaunch(path);
+  if (!data)
+    RememberXboxGameLaunch(game.empty() ? path : game);
   auto& services = CServiceBroker::GetNetwork().GetServices();
   CLog::Log(LOGDEBUG, "Xbox title launch stopping network services");
   services.Stop(true);
@@ -40,7 +85,10 @@ void CXBOXUtil::LaunchExecutable(const std::string& path)
     xodk_network_shutdown();
   // A successful title launch transfers control to the new executable.
   CLog::Log(LOGINFO, "Xbox handing {} to firmware", path);
-  (void)KODI::Xbox::LaunchTitle(path);
+  if (data)
+    LaunchWithTitleData(path, data, game);
+  else
+    (void)KODI::Xbox::LaunchTitle(path);
   CLog::Log(LOGERROR, "Xbox could not launch {}", path);
   services.Start();
 #else

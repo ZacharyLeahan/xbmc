@@ -27,6 +27,7 @@
 #include "utils/RegExp.h"
 
 #include <math.h>
+#include <algorithm>
 
 #ifndef XODK
 #include <SDL.h>
@@ -79,7 +80,8 @@ void CJoystick::AddJoystick(int joyIndex)
   if (!joy)
     return;
 
-  std::string joyName = std::string(SDL_JoystickName(joy));
+  const char* name = SDL_JoystickName(joy);
+  std::string joyName = name ? name : "";
 
 
   // Some (Microsoft) Keyboards are recognized as Joysticks by modern kernels
@@ -99,6 +101,7 @@ void CJoystick::AddJoystick(int joyIndex)
   {
     CLog::Log(LOGNOTICE, "Ignoring Joystick {} Axis: {} Buttons: {}: invalid device properties",
       joyName.c_str(), num_axis, num_buttons);
+    SDL_JoystickClose(joy);
     return;
   }
 
@@ -109,8 +112,11 @@ void CJoystick::AddJoystick(int joyIndex)
 
   // store joystick and its instance id for lookups
   int id = SDL_JoystickInstanceID(joy);
-  m_Joysticks[id] = joy;
-  m_Axes.resize(m_Axes.size() + num_axis);
+  if (!m_Joysticks.emplace(id, joy).second)
+  {
+    SDL_JoystickClose(joy);
+    return;
+  }
 
   // all indices may have changed in m_Joysticks, so we have to invalidate m_Axes
   ApplyAxesConfigs();
@@ -122,10 +128,10 @@ void CJoystick::RemoveJoystick(int id)
   CLog::Log(LOGDEBUG, "Joystick with id {} removed", id);
 
   // invalidate our current values
-  SDL_Joystick *joy = m_Joysticks[id];
-  m_Axes.resize(m_Axes.size() - SDL_JoystickNumAxes(joy));
-  SDL_JoystickClose(joy);
-  m_Joysticks.erase(id);
+  const auto it = m_Joysticks.find(id);
+  if (it == m_Joysticks.end()) return;
+  SDL_JoystickClose(it->second);
+  m_Joysticks.erase(it);
   // all indices may have changed in m_Joysticks, so we have to invalidate m_Axes
   ApplyAxesConfigs();
   Reset();
@@ -176,6 +182,21 @@ void CJoystick::Update()
     for (int a = 0 ; a<numax ; a++)
     {
       int axisIdx = MapAxis(joy, a);
+#ifdef XODK
+      // SDL3 exposes a second, analog copy of the six face buttons after
+      // the two sticks and triggers. The digital button loop handles those.
+      if (a >= SDL_GAMEPAD_AXIS_COUNT) continue;
+      if (a == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
+      {
+        auto& state = m_Axes[axisIdx];
+        state.trigger = true;
+        state.rest = -32768;
+        Sint16 initial{};
+        state.val = SDL_GetJoystickAxisInitialState(joy, a, &initial) ?
+                    SDL_JoystickGetAxis(joy, a) : state.rest;
+        continue;
+      }
+#endif
       m_Axes[axisIdx].val = SDL_JoystickGetAxis(joy, a);
     }
   }
@@ -433,6 +454,11 @@ bool CJoystick::Reinitialize()
 
 void CJoystick::ApplyAxesConfigs()
 {
+  size_t count = 0;
+  for (const auto& entry : m_Joysticks)
+    count += std::max(0, SDL_JoystickNumAxes(entry.second));
+  m_Axes.clear();
+  m_Axes.resize(count);
 #if 0
   // load axes configuration from keymap
   int axesCount = 0;
@@ -618,11 +644,26 @@ uint32_t CJoystick::TranslateButton()
     {
       case 0: return amount < 0 ? KEY_BUTTON_LEFT_THUMB_STICK_LEFT : KEY_BUTTON_LEFT_THUMB_STICK_RIGHT;
       case 1: return amount > 0 ? KEY_BUTTON_LEFT_THUMB_STICK_DOWN : KEY_BUTTON_LEFT_THUMB_STICK_UP;
+#ifdef XODK
+      case SDL_GAMEPAD_AXIS_RIGHTX: return amount < 0 ? KEY_BUTTON_RIGHT_THUMB_STICK_LEFT : KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT;
+      case SDL_GAMEPAD_AXIS_RIGHTY: return amount > 0 ? KEY_BUTTON_RIGHT_THUMB_STICK_DOWN : KEY_BUTTON_RIGHT_THUMB_STICK_UP;
+      case SDL_GAMEPAD_AXIS_LEFT_TRIGGER: return KEY_BUTTON_LEFT_ANALOG_TRIGGER;
+      case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: return KEY_BUTTON_RIGHT_ANALOG_TRIGGER;
+#else
       case 2: return KEY_BUTTON_LEFT_ANALOG_TRIGGER;
       case 3: return amount < 0 ? KEY_BUTTON_RIGHT_THUMB_STICK_LEFT : KEY_BUTTON_RIGHT_THUMB_STICK_RIGHT;
       case 4: return amount > 0 ? KEY_BUTTON_RIGHT_THUMB_STICK_DOWN : KEY_BUTTON_RIGHT_THUMB_STICK_UP;
       case 5: return KEY_BUTTON_RIGHT_ANALOG_TRIGGER;
+#endif
     }
   }
   return 0;
+}
+
+uint8_t CJoystick::GetTriggerPressure() const
+{
+  if (m_AxisIdx < 0) return 0;
+  const auto& axis = m_Axes[m_AxisIdx];
+  const int span = 32767 - axis.rest;
+  return static_cast<uint8_t>(std::clamp(axis.val - axis.rest, 0, span) * 255 / span);
 }

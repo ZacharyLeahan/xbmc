@@ -1,0 +1,128 @@
+<?xml version='1.0' encoding='utf-8'?>
+<includes>
+  <variable name="XboxGameWallImage">
+    <value condition="!String.IsEmpty(ListItem.Art(wall))">$INFO[ListItem.Art(wall)]</value>
+    <value>$INFO[ListItem.Icon]</value>
+  </variable>
+  <variable name="XboxGamePlatformLogo">
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Mega CD)">special://skin/extras/platforms/sega_cd.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari XL)">special://skin/extras/platforms/publisher_atari.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))">special://skin/extras/platforms/nintendo_nes_alt2.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Super Nintendo)">special://skin/extras/platforms/nintendo_snes.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy)">special://skin/extras/platforms/nintendo_gameboy.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Color)">special://skin/extras/platforms/nintendo_gameboy_color.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Advance)">special://skin/extras/platforms/nintendo_gameboy_advance_flat_alt.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo 64)">special://skin/extras/platforms/nintendo_64.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Sega Genesis)">special://skin/extras/platforms/sega_genesis.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Mega Drive)">special://skin/extras/platforms/sega_megadrive.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Master System)">special://skin/extras/platforms/sega_master_system.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Sega 32X)">special://skin/extras/platforms/sega_32x.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Xbox)">special://skin/extras/platforms/xbox_original.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PlayStation)">special://skin/extras/platforms/playstation_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Arcade)">special://skin/extras/platforms/arcade_bold.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Amiga)">special://skin/extras/platforms/commodore_amiga.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Amstrad)">special://skin/extras/platforms/amstrad_cpc.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari 2600)">special://skin/extras/platforms/atari_2600.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari ST)">special://skin/extras/platforms/atari_st.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),ColecoVision)">special://skin/extras/platforms/coleco_vision_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Commodore 64)">special://skin/extras/platforms/commodore_64.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),DOS)">special://skin/extras/platforms/ms-dos.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),MSX)">special://skin/extras/platforms/msx.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),NeoGeo Pocket)">special://skin/extras/platforms/snk_neogeo_pocket.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PC Engine)">special://skin/extras/platforms/nec_pcengine.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PC Engine CD)">special://skin/extras/platforms/nec_pcengine_cdrom_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Spectrum)">special://skin/extras/platforms/sinclair_zxspectrum.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),X68000)">special://skin/extras/platforms/sharp_x68000.png</value>
+    <value condition="String.IsEmpty(ListItem.Property(game.platform)) + String.StartsWith(Container.FolderPath,xboxgames://) + !ListItem.IsFolder">special://skin/extras/platforms/xbox_original.png</value>
+  </variable>
+  <variable name="XboxGamePickerLogo">
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Mega CD)">special://skin/extras/platform-marks/sega_cd.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari XL)">special://skin/extras/platform-marks/publisher_atari.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))">special://skin/extras/platform-marks/nintendo_nes_alt2.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Super Nintendo)">special://skin/extras/platform-marks/nintendo_snes.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy)">special://skin/extras/platform-marks/nintendo_gameboy.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Color)">special://skin/extras/platform-marks/nintendo_gameboy_color.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Game Boy Advance)">special://skin/extras/platform-marks/nintendo_gameboy_advance_flat_alt.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Nintendo 64)">special://skin/extras/platform-marks/nintendo_64.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Sega Genesis)">special://skin/extras/platform-marks/sega_genesis.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Mega Drive)">special://skin/extras/platform-marks/sega_megadrive.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Master System)">special://skin/extras/platform-marks/sega_master_system.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Sega 32X)">special://skin/extras/platform-marks/sega_32x.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Xbox)">special://skin/extras/platform-marks/xbox_original.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PlayStation)">special://skin/extras/platform-marks/playstation_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Arcade)">special://skin/extras/platform-marks/arcade_bold.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Amiga)">special://skin/extras/platform-marks/commodore_amiga.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Amstrad)">special://skin/extras/platform-marks/amstrad_cpc.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari 2600)">special://skin/extras/platform-marks/atari_2600.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Atari ST)">special://skin/extras/platform-marks/atari_st.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),ColecoVision)">special://skin/extras/platform-marks/coleco_vision_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Commodore 64)">special://skin/extras/platform-marks/commodore_64.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),DOS)">special://skin/extras/platform-marks/ms-dos.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),MSX)">special://skin/extras/platform-marks/msx.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),NeoGeo Pocket)">special://skin/extras/platform-marks/snk_neogeo_pocket.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PC Engine)">special://skin/extras/platform-marks/nec_pcengine.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),PC Engine CD)">special://skin/extras/platform-marks/nec_pcengine_cdrom_flat.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),Spectrum)">special://skin/extras/platform-marks/sinclair_zxspectrum.png</value>
+    <value condition="String.IsEqual(ListItem.Property(game.platform),X68000)">special://skin/extras/platform-marks/sharp_x68000.png</value>
+    <value condition="String.IsEmpty(ListItem.Property(game.platform)) + String.StartsWith(Container.FolderPath,xboxgames://) + !ListItem.IsFolder">special://skin/extras/platform-marks/xbox_original.png</value>
+  </variable>
+  <include name="XboxGamePlatformHeader">
+    <control type="group">
+      <visible>!Control.IsVisible(500) + !String.StartsWith(Container.FolderPath,consoles://platforms/system/) + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+      <centerleft>50%</centerleft>
+      <top>18</top>
+      <width>190</width>
+      <height>54</height>
+      <control type="label">
+        <left>0</left>
+        <top>0</top>
+        <width>190</width>
+        <height>54</height>
+        <font>font27</font>
+        <align>center</align>
+        <aligny>center</aligny>
+        <label>$INFO[ListItem.Property(game.platform)]</label>
+        <visible>!$EXP[XboxHasPlatformMark]</visible>
+        <textcolor>D9DFEBF1</textcolor>
+      </control>
+      <control type="image">
+        <left>0</left>
+        <top>0</top>
+        <width>190</width>
+        <height>54</height>
+        <aspectratio>keep</aspectratio>
+        <texture colordiffuse="D9E6EFF4">$VAR[XboxGamePlatformLogo]</texture>
+      </control>
+    </control>
+  </include>
+  <include name="XboxGamePlatformTile">
+    <control type="group">
+      <visible>String.IsEqual(Container.Property(XboxMixedPlatforms),true) + !ListItem.IsFolder + [!String.IsEmpty(ListItem.Property(game.platform)) | String.StartsWith(Container.FolderPath,xboxgames://)]</visible>
+      <left>99</left>
+      <top>380</top>
+      <width>156</width>
+      <height>32</height>
+      <control type="label">
+        <left>0</left>
+        <top>0</top>
+        <width>156</width>
+        <height>32</height>
+        <font>font12</font>
+        <align>center</align>
+        <aligny>center</aligny>
+        <label>$INFO[ListItem.Property(game.platform)]</label>
+        <visible>!$EXP[XboxHasPlatformMark]</visible>
+        <textcolor>D9DFEBF1</textcolor>
+      </control>
+      <control type="image">
+        <left>0</left>
+        <top>0</top>
+        <width>156</width>
+        <height>32</height>
+        <aspectratio>keep</aspectratio>
+        <texture colordiffuse="D9E6EFF4">$VAR[XboxGamePlatformLogo]</texture>
+      </control>
+    </control>
+  </include>
+  <expression name="XboxHasPlatformMark">[String.IsEqual(ListItem.Property(game.platform),Mega CD)] | [String.IsEqual(ListItem.Property(game.platform),Atari XL)] | [String.IsEqual(ListItem.Property(game.platform),Nintendo (NES))] | [String.IsEqual(ListItem.Property(game.platform),Super Nintendo)] | [String.IsEqual(ListItem.Property(game.platform),Game Boy)] | [String.IsEqual(ListItem.Property(game.platform),Game Boy Color)] | [String.IsEqual(ListItem.Property(game.platform),Game Boy Advance)] | [String.IsEqual(ListItem.Property(game.platform),Nintendo 64)] | [String.IsEqual(ListItem.Property(game.platform),Sega Genesis)] | [String.IsEqual(ListItem.Property(game.platform),Mega Drive)] | [String.IsEqual(ListItem.Property(game.platform),Master System)] | [String.IsEqual(ListItem.Property(game.platform),Sega 32X)] | [String.IsEqual(ListItem.Property(game.platform),Xbox)] | [String.IsEqual(ListItem.Property(game.platform),PlayStation)] | [String.IsEqual(ListItem.Property(game.platform),Arcade)] | [String.IsEqual(ListItem.Property(game.platform),Amiga)] | [String.IsEqual(ListItem.Property(game.platform),Amstrad)] | [String.IsEqual(ListItem.Property(game.platform),Atari 2600)] | [String.IsEqual(ListItem.Property(game.platform),Atari ST)] | [String.IsEqual(ListItem.Property(game.platform),ColecoVision)] | [String.IsEqual(ListItem.Property(game.platform),Commodore 64)] | [String.IsEqual(ListItem.Property(game.platform),DOS)] | [String.IsEqual(ListItem.Property(game.platform),MSX)] | [String.IsEqual(ListItem.Property(game.platform),NeoGeo Pocket)] | [String.IsEqual(ListItem.Property(game.platform),PC Engine)] | [String.IsEqual(ListItem.Property(game.platform),PC Engine CD)] | [String.IsEqual(ListItem.Property(game.platform),Spectrum)] | [String.IsEqual(ListItem.Property(game.platform),X68000)] | [String.IsEmpty(ListItem.Property(game.platform)) + String.StartsWith(Container.FolderPath,xboxgames://) + !ListItem.IsFolder]</expression>
+</includes>
