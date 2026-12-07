@@ -262,6 +262,11 @@ void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item
     CVariant version(CVariant::VariantTypeObject);
     version["path"] = item->GetPath();
     version["method"] = method;
+    if (tile->GetProperty("game.mamebadge").asBoolean() &&
+        !item->GetProperty("game.mamebadge").asBoolean())
+      tile->ClearProperty("game.mamebadge");
+    if (item->HasProperty("game.launchername"))
+      version["launcherName"] = item->GetProperty("game.launchername");
     version["emulator"] = item->GetProperty("snes.emulator");
     version["preview"] = item->GetProperty("game.preview");
     version["launchMode"] = item->GetProperty("game.launchmode");
@@ -438,6 +443,13 @@ void AddIndexedEmulators(GameMap& games, const History& history, bool recent)
     item->SetLabelPreformatted(true);
     item->SetProperty("snes.emulator", emulator);
     item->SetProperty("game.launchmode", fields[4]);
+    // This launch contract is emitted only for the fingerprinted 2026 driver table.
+    if (platform == "Arcade" && StringUtils::StartsWith(fields[4], "mame2026:") &&
+        StringUtils::EqualsNoCase(URIUtils::GetFileName(emulator), "MAMEoX.xbe"))
+    {
+      item->SetProperty("game.launchername", "MAMEoXtras 2026");
+      item->SetProperty("game.mamebadge", true);
+    }
     if (!fields[6].empty()) item->SetProperty("game.preview", fields[6]);
     if (!fields[5].empty())
     {

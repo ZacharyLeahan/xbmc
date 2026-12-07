@@ -826,7 +826,11 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       if (fromWall && !m_gameFilters[METHOD].empty() &&
           !Accepts(m_gameFilters[METHOD], METHOD, method)) return;
       options.push_back(index);
-      if (method == "Native port" && variants.size() == 1)
+      const auto launcherName = index < 0 ? pItem->GetProperty("game.launchername").asString()
+                                          : variants[index]["launcherName"].asString();
+      if (!launcherName.empty())
+        dialog->Add(launcherName + "  (" + file + ")");
+      else if (method == "Native port" && variants.size() == 1)
         dialog->Add("Native Xbox port");
       else if (method == "Emulated" && pItem->GetProperty("game.platform").asString() == "Nintendo 64" &&
                variants.size() == 1 && pItem->GetProperty("game.method").asString().find("Native port") != std::string::npos)

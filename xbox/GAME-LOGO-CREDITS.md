@@ -6,7 +6,11 @@ The Xbox edition of Estuary ships two sizes of each design. We cropped transpare
 
 HVR88 provides the artwork for identification and asks projects to credit and link back to the collection. The collection includes original designs and recreations of third-party marks. The respective owners retain their rights, and individual marks may carry restrictions on commercial use. [HVR88â€™s usage notice at the source revision](https://github.com/HVR88/Monochrome-Gaming-Logos/blob/7eb7ddb7246fa5c39b71d5136e7a527bac03fb7f/README.md#usage-disclaimer)
 
-## Source artwork
+## Arcade emulator mark
+
+On games with a verified MAMEoXtras 2026 launcher, Estuary can also display HVR88’s MAME family mark. The Xbox adaptation trims transparent margins and scales the PNG for the badge. [Source PNG](https://github.com/HVR88/Monochrome-Gaming-Logos/blob/7eb7ddb7246fa5c39b71d5136e7a527bac03fb7f/png/mame.png)
+
+## Platform artwork
 
 - [amstrad_cpc.png](https://github.com/HVR88/Monochrome-Gaming-Logos/blob/7eb7ddb7246fa5c39b71d5136e7a527bac03fb7f/png/amstrad_cpc.png)
 - [arcade_bold.png](https://github.com/HVR88/Monochrome-Gaming-Logos/blob/7eb7ddb7246fa5c39b71d5136e7a527bac03fb7f/png/arcade_bold.png)
