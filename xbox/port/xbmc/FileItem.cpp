@@ -38,6 +38,10 @@
 #include "utils/Archive.h"
 #include "utils/Crc32.h"
 #include "platform/xbox/filesystem/XboxDirectory.h"
+#ifdef KODI_XODK_APPLICATION
+#include "platform/xbox/filesystem/SnesLibrary.h"
+#include "guilib/WindowIDs.h"
+#endif
 #include "utils/FileExtensionProvider.h"
 #include "utils/Mime.h"
 #include "utils/Random.h"
@@ -1132,6 +1136,13 @@ bool CFileItem::IsReadOnly() const
 
 void CFileItem::FillInDefaultIcon()
 {
+#ifdef KODI_XODK_APPLICATION
+  // A local drive path cannot identify a member of a ZIP or RAR URL.
+  // A game already carrying an icon therefore needs neither fallback nor overlay.
+  if (URIUtils::IsDOSPath(m_strPath) && HasArt("icon"))
+    return;
+#endif
+
   if (URIUtils::IsPVRGuideItem(m_strPath))
   {
     // epg items never have a default icon. no need to execute this expensive method.
@@ -2199,21 +2210,37 @@ void CFileItemList::Sort(SortDescription sortDescription)
     sortDescription.sortAttributes = (SortAttribute)((int)sortDescription.sortAttributes | SortAttributeIgnoreFolders);
 
 #if defined(KODI_XODK_APPLICATION)
-  if (IsPath("consoles://library/") && sortDescription.sortBy == SortByLabel &&
+  if (IsGameCollection(GetPath()) && sortDescription.sortBy == SortByLabel &&
       sortDescription.limitStart == 0 && sortDescription.limitEnd == -1)
   {
     const bool article = (sortDescription.sortAttributes & SortAttributeIgnoreArticle) != 0;
     const bool folders = (sortDescription.sortAttributes & SortAttributeIgnoreFolders) == 0;
     for (auto& item : m_items)
-      item->SetSortLabel(article ? SortUtils::RemoveArticles(item->GetLabel()) : item->GetLabel());
-    std::stable_sort(m_items.begin(), m_items.end(), [&](const auto& a, const auto& b) {
+    {
+      const auto& label = item->GetLabel();
+      if (article)
+        item->SetSortLabel(SortUtils::RemoveArticles(label));
+      else
+      {
+        const auto& current = item->GetSortLabel();
+        // ASCII has the same code units in the UTF-8 title and the wide sort key.
+        // Reuse that key on a warm wall. Non-ASCII still uses Kodi's converter.
+        if (label.size() != current.size() ||
+            !std::equal(label.begin(), label.end(), current.begin(),
+                        [](unsigned char a, wchar_t b) { return a < 128 && a == b; }))
+          item->SetSortLabel(label);
+      }
+    }
+    const auto precedes = [&](const auto& a, const auto& b) {
       if (a->SortsOnTop() != b->SortsOnTop()) return a->SortsOnTop();
       if (a->SortsOnBottom() != b->SortsOnBottom()) return b->SortsOnBottom();
       if (a->SortsOnTop() || a->SortsOnBottom()) return false;
       if (folders && a->m_bIsFolder != b->m_bIsFolder) return a->m_bIsFolder;
       const int cmp = StringUtils::AlphaNumericCompare(a->GetSortLabel().c_str(), b->GetSortLabel().c_str());
       return sortDescription.sortOrder == SortOrderDescending ? cmp > 0 : cmp < 0;
-    });
+    };
+    if (!std::is_sorted(m_items.begin(), m_items.end(), precedes))
+      std::stable_sort(m_items.begin(), m_items.end(), precedes);
     return;
   }
 #endif
@@ -2841,6 +2868,11 @@ void CFileItemList::StackFiles()
 
 bool CFileItemList::Load(int windowID)
 {
+#ifdef KODI_XODK_APPLICATION
+  if (windowID == WINDOW_PROGRAMS && IsGameCollection(GetPath()))
+    return ReadDisplayedGameCollection(*this);
+#endif
+
   CFile file;
   auto path = GetDiscFileCache(windowID);
   try

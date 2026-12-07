@@ -17,6 +17,8 @@
 #include "dialogs/GUIDialogMediaSource.h"
 #include "view/GUIViewState.h"
 #include "guilib/GUIComponent.h"
+#include "guilib/GUIBaseContainer.h"
+#include "guilib/guiinfo/GUIInfoLabels.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "input/actions/ActionIDs.h"
@@ -391,6 +393,17 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
 }
 }
 
+void CGUIWindowPrograms::FormatItemLabels(CFileItemList& items, const LABEL_MASKS& masks)
+{
+  // These labels already include their display formatting. Keeping the sort state
+  // lets a reopened, ordered collection reuse its order for the same sort request.
+  if (IsGameCollection(items.GetPath()) &&
+      std::all_of(items.begin(), items.end(),
+                  [](const auto& item) { return item->IsLabelPreformatted(); }))
+    return;
+  CGUIMediaWindow::FormatItemLabels(items, masks);
+}
+
 bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemList& items)
 {
   const auto& filters = items.IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
@@ -528,7 +541,14 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
   {
   case GUI_MSG_WINDOW_DEINIT:
     {
+      ReleasePickerCovers();
+#ifdef KODI_XODK_APPLICATION
+      // PreviousWindow can omit the destination. The manager checks the actual
+      // window on its next frame and drops the collection outside Home or Games.
+      LeaveGameCollection(message.GetParam1() == WINDOW_HOME || message.GetParam1() == 0);
+#else
       ClearGameCollectionSnapshot();
+#endif
       m_focusAfterFilter = false;
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
       m_preview.Clear();
@@ -738,6 +758,54 @@ void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
   items.Add(add);
 }
 
+void CGUIWindowPrograms::ReleasePickerCovers()
+{
+  for (const auto& path : m_pickerCovers)
+    CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
+  m_pickerCovers.clear();
+}
+
+void CGUIWindowPrograms::DoRender()
+{
+  CGUIMediaWindow::DoRender();
+  // Wall textures are deleted when their last user releases them. Let the new
+  // wall acquire its references before releasing the picker's references.
+  if (!m_pickerCovers.empty() && !m_vecItems->IsPath(GameSystemsPath))
+    ReleasePickerCovers();
+}
+
+void CGUIWindowPrograms::HoldVisibleWallCovers()
+{
+  if (m_viewControl.GetCurrentControl() != 500)
+    return;
+  auto* wall = dynamic_cast<CGUIBaseContainer*>(GetControl(500));
+  if (!wall)
+    return;
+
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  if (memory.availPhys < 16 * 1024 * 1024)
+    return;
+
+  auto& textures = CServiceBroker::GetGUI()->GetLargeTextureManager();
+  // The five-column wall also prepares the row just beyond the visible tiles.
+  for (int i = 0; i < 20; ++i)
+  {
+    const auto item = wall->GetListItem(i, INFOFLAG_LISTITEM_POSITION);
+    if (!item)
+      break;
+    const auto path = item->GetArt(item->HasArt("wall") ? "wall" : "icon");
+    CTextureArray texture;
+    // Hold only small covers that are already resident while the picker is open.
+    if (!path.empty() && textures.GetImage(path, texture, false, false) &&
+        texture.size() == 1 && texture.m_texWidth <= 256 && texture.m_texHeight <= 256)
+    {
+      textures.GetImage(path, texture, true, false);
+      m_pickerCovers.push_back(path);
+    }
+  }
+}
+
 bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilterPath /* = true */)
 {
   if (m_thumbLoader.IsLoading())
@@ -745,15 +813,25 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
 
   ++m_libraryRevision;
   m_confirmedMatches.reset();
+  if (!m_vecItems->IsPath(GameSystemsPath) || !IsGameCollection(strDirectory))
+    ReleasePickerCovers();
   if (strDirectory == GameSystemsPath && IsGameCollection(m_vecItems->GetPath()))
+  {
+    HoldVisibleWallCovers();
     RememberGameCollectionOrder(*m_vecItems);
+  }
   if (m_vecItems->IsPath(GameSystemsPath) && IsGameCollection(strDirectory))
     m_gameFilters = {};
   std::string restore;
   if (URIUtils::IsProtocol(strDirectory, "consoles"))
   {
-    CFileItemList transient(strDirectory);
-    transient.RemoveDiscCache(WINDOW_PROGRAMS);
+#ifdef KODI_XODK_APPLICATION
+    if (!IsGameCollection(strDirectory))
+#endif
+    {
+      CFileItemList transient(strDirectory);
+      transient.RemoveDiscCache(WINDOW_PROGRAMS);
+    }
     CXBMCTinyXML doc;
     if (doc.LoadFile(SnesReturnFile) && doc.RootElement())
     {

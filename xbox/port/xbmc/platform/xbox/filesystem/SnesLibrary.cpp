@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "SnesLibrary.h"
 
+#include "guilib/WindowIDs.h"
+#include <atomic>
+
 #include "FileItem.h"
 #include "TextureDatabase.h"
 #include "GUILargeTextureManager.h"
@@ -9,7 +12,6 @@
 #include "XboxDirectory.h"
 #include "XboxGameLibrary.h"
 #include "URL.h"
-#include "guilib/WindowIDs.h"
 #include <cctype>
 #include <cstring>
 #include "filesystem/File.h"
@@ -500,7 +502,10 @@ std::chrono::steady_clock::time_point preparedAt;
 // in CacheContext; also check the profile files used by the mixed catalog.
 std::string collectionPath, collectionContext;
 std::unique_ptr<CFileItemList> collectionItems;
+bool collectionOrderVerified = false;
 std::chrono::steady_clock::time_point collectionRead;
+std::atomic<bool> collectionOnHome{false};
+std::chrono::steady_clock::time_point nextHomeMemoryCheck;
 
 std::string CollectionContext()
 {
@@ -520,10 +525,54 @@ std::string CollectionContext()
 
 void ClearGameCollectionSnapshot()
 {
+  collectionOnHome = false;
   std::lock_guard<std::mutex> lock(wallMutex);
+  collectionOrderVerified = false;
   collectionItems.reset();
   collectionPath.clear();
   collectionContext.clear();
+}
+
+// Keep one existing collection for a quick round trip through Home on expanded
+// consoles. The ordinary source/profile checks still run on every reopen.
+void LeaveGameCollection(bool returningHome)
+{
+  if (returningHome)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    std::lock_guard<std::mutex> lock(wallMutex);
+    if (collectionItems && memory.totalPhys > 64 * 1024 * 1024 &&
+        memory.availPhys > 24 * 1024 * 1024)
+    {
+      nextHomeMemoryCheck = std::chrono::steady_clock::now();
+      collectionOnHome = true;
+      return;
+    }
+  }
+  ClearGameCollectionSnapshot();
+}
+
+void CheckHomeGameCollection(int activeWindow)
+{
+  if (!collectionOnHome.load(std::memory_order_relaxed))
+    return;
+  if (activeWindow == WINDOW_PROGRAMS)
+    return;
+  if (activeWindow == WINDOW_HOME)
+  {
+    const auto now = std::chrono::steady_clock::now();
+    if (now < nextHomeMemoryCheck)
+      return;
+    nextHomeMemoryCheck = now + std::chrono::seconds(1);
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    std::lock_guard<std::mutex> lock(wallMutex);
+    if (memory.availPhys > 24 * 1024 * 1024 &&
+        now - collectionRead < std::chrono::minutes(2))
+      return;
+  }
+  ClearGameCollectionSnapshot();
 }
 
 // Keep Kodi's sort description together with the exact order it describes.
@@ -538,6 +587,30 @@ void RememberGameCollectionOrder(const CFileItemList& displayed)
   for (const auto& item : displayed)
     if (!members.erase(item.get())) return;
   collectionItems->Assign(displayed);
+  collectionOrderVerified = true;
+}
+
+// Kodi asks for a cached listing before dispatching a directory worker. Serve
+// only a previously displayed, unfiltered collection from that entry point.
+bool ReadDisplayedGameCollection(CFileItemList& items)
+{
+  const std::string path = items.GetPath();
+  auto matches = [&] {
+    return collectionOrderVerified && collectionItems && collectionPath == path &&
+           std::chrono::steady_clock::now() - collectionRead < std::chrono::minutes(2);
+  };
+  {
+    std::lock_guard<std::mutex> lock(wallMutex);
+    if (!matches())
+      return false;
+  }
+  const auto context = CollectionContext();
+  std::lock_guard<std::mutex> lock(wallMutex);
+  if (!matches() || collectionContext != context)
+    return false;
+  items.Assign(*collectionItems);
+  collectionOnHome = false;
+  return true;
 }
 
 bool IsGameCollection(const std::string& path)
@@ -588,6 +661,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     std::string context;
     if (!picker)
     {
+      collectionOnHome = false;
       context = CollectionContext();
       std::lock_guard<std::mutex> lock(wallMutex);
       reuse = collectionItems && collectionPath == url.Get() && collectionContext == context &&
@@ -597,6 +671,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       else
       {
         collectionItems.reset();
+        collectionOrderVerified = false;
         collectionPath.clear();
       }
     }
@@ -616,6 +691,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         KODI::MEMORY::GetMemoryStatus(&memory);
         std::lock_guard<std::mutex> lock(wallMutex);
         collectionPath.clear();
+        collectionOrderVerified = false;
         if (memory.availPhys > 16 * 1024 * 1024)
         {
           collectionItems = std::make_unique<CFileItemList>();

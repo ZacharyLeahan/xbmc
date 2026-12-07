@@ -24,6 +24,9 @@ std::string ReadSnesOverview(const std::string& path);
 
 inline constexpr char GameSystemsPath[] = "consoles://platforms/";
 void ClearGameCollectionSnapshot();
+void LeaveGameCollection(bool returningHome);
+void CheckHomeGameCollection(int activeWindow);
+bool ReadDisplayedGameCollection(CFileItemList& items);
 void RememberGameCollectionOrder(const CFileItemList& displayed);
 bool IsGameCollection(const std::string& path);
 std::string GameReturnFolder();

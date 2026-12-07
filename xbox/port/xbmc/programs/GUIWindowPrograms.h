@@ -65,7 +65,12 @@ private:
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};
   GameFilters m_snesFilters{};
+  std::vector<std::string> m_pickerCovers;
+  void ReleasePickerCovers();
+  void DoRender() override;
+  void HoldVisibleWallCovers();
   void EditGameFilters();
+  void FormatItemLabels(CFileItemList& items, const LABEL_MASKS& masks) override;
   bool GetFilteredItems(const std::string& filter, CFileItemList& items) override;
   struct GameOverview;
   std::shared_ptr<GameOverview> m_gameOverview;
