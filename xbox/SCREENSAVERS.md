@@ -8,6 +8,12 @@ Open **Settings → Interface → Screensaver → Screensaver mode**. Choose an 
 
 Omega calls the idle setting **Screensaver mode**. For music playback, its English (UK) interface uses **Visualisation** and **Switch to visualisation on playback**. [Omega interface strings](../addons/resource.language.en_gb/resources/strings.po) Omega has a separate **Disable screensaver when playing audio** setting. Active video playback inhibits idle activation. MilkDrop and MilkDrop 2 are music visualizations. This Xbox package ships neither visualization. [Omega power handling](port/xbmc/application/ApplicationPowerHandling.cpp) · [Kodi screensaver settings](https://kodi.wiki/view/Settings/Interface/Screensaver) · [MilkDrop](https://github.com/xbmc/visualization.milkdrop) · [MilkDrop 2](https://github.com/xbmc/visualization.milkdrop2)
 
+### Play an MP3 with Stereo levels
+
+Choose **Settings → Player → Music → Visualisation → Stereo levels**, then enable **Settings → Media → Music → Switch to visualisation on playback**. Open a local MP3 from **Settings → File manager**. The upper bar follows the left channel and the lower bar follows the right. Back returns to browsing while the song continues. Turn off the automatic switch to stay in the browser when starting a song. Music can stay hidden on Home.
+
+**Stereo levels** is built into the Xbox player. The port reads local MP3 files with dr_mp3 and sends stereo PCM to SDL. The meters use the same samples delivered to the audio device. [Xbox decoder](port/xbmc/cores/XboxMusic.cpp) · [Credits](LICENSE-CREDITS.md#local-music-playback)
+
 ## Effects and source credits
 
 The Xbox adaptations render into a 480 × 270 surface and scale it for display. The renderer requests a new frame after at least 33 ms. This interval is a scheduling target. Desktop shader quality, add-on-specific settings and a measured hardware frame rate are outside the verification below.

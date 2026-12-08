@@ -41,6 +41,9 @@ AddonPtr CAddonBuilder::Generate(const AddonInfoPtr& info, AddonType type)
   if (type == AddonType::UNKNOWN)
     return std::make_shared<CAddon>(info, AddonType::UNKNOWN);
 
+  if (type == AddonType::VISUALIZATION && info->ID() == "visualization.xbox.levels")
+    return std::make_shared<CAddon>(info, type);
+
   // Handle screensaver special cases
   if (type == AddonType::SCREENSAVER)
   {

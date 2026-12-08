@@ -1503,7 +1503,6 @@ addons/skin.estuary/xml/Includes_MusicInfo.xml
 addons/skin.estuary/xml/Includes_PVR.xml
 addons/skin.estuary/xml/LoginScreen.xml
 addons/skin.estuary/xml/MusicOSD.xml
-addons/skin.estuary/xml/MusicVisualisation.xml
 addons/skin.estuary/xml/MyFavourites.xml
 addons/skin.estuary/xml/MyGames.xml
 addons/skin.estuary/xml/MyMusicNav.xml

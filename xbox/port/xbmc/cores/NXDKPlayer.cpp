@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "XboxMpeg2.h"
+#include "XboxMusic.h"
 #include "XboxYuy2.h"
 #define PL_MPEG_IMPLEMENTATION
 #include "NXDKPlayer.h"
@@ -47,6 +48,12 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   double fps = 0;
   m_failed = false;
   bool opened;
+  if (StringUtils::EndsWithNoCase(path, ".mp3"))
+  {
+    m_music = std::make_shared<CXboxMusic>();
+    opened = !options.videoOnly && m_music->Open(path, *this);
+  }
+  else
 #ifdef KODI_XBOX_FFMPEG
   if (StringUtils::EndsWithNoCase(path, ".mp4") || StringUtils::EndsWithNoCase(path, ".avi"))
   {
@@ -116,7 +123,7 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   m_muted = volume->IsMuted();
   m_seek = -1;
   m_start = std::clamp(options.starttime, 0.0, std::max(0.0, m_duration - 0.1));
-  if (options.startpercent > 0)
+  if (options.startpercent > 0 && m_duration > 0.1)
     m_start = std::clamp(options.startpercent / 100.0 * m_duration, 0.0, m_duration - 0.1);
 
   if (m_rate > 0 && !options.videoOnly)
@@ -166,7 +173,7 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   }
   {
     std::lock_guard<std::mutex> lock(m_streamLock);
-    m_videoInfo.valid = true;
+    m_videoInfo.valid = HasVideo();
     m_videoInfo.width = m_width;
     m_videoInfo.height = m_height;
     m_videoInfo.videoAspectRatio = GetRenderAspectRatio();
@@ -181,9 +188,9 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
     else
 #endif
     {
-      m_videoInfo.codecName = m_mpeg2 ? "mpeg2video" : "mpeg1video";
+      if (HasVideo()) m_videoInfo.codecName = m_mpeg2 ? "mpeg2video" : "mpeg1video";
       if (HasAudio())
-        m_audioInfo.codecName = "mp2";
+        m_audioInfo.codecName = m_music ? "mp3" : "mp2";
     }
   }
   auto& cache = CDataCacheCore::GetInstance();
@@ -203,7 +210,7 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   CLog::Log(LOGINFO, "NXDKPlayer: open {} ({}x{}, {} fps, {} Hz, {} seconds)",
             path, m_width, m_height, fps, m_rate, m_duration);
   CLog::Log(LOGDEBUG, "NXDKPlayer: starting decoder worker");
-  OpenSubtitles(path);
+  if (HasVideo()) OpenSubtitles(path);
   if (GetSubtitleCount() > 0)
     m_callback.RequestVideoSettings(file);
   m_playing = true;
@@ -290,7 +297,7 @@ bool CNXDKPlayer::CloseFile(bool reopen)
     bookmark.totalTimeInSeconds = m_duration;
     bookmark.player = m_name;
     auto item = std::move(m_playedItem);
-    if (bookmark.timeInSeconds > 0 && m_duration > 0)
+    if (!m_music && bookmark.timeInSeconds > 0 && m_duration > 0)
       m_callback.OnPlayerCloseFile(*item, bookmark);
   }
   if (m_audioDevice)
@@ -315,6 +322,7 @@ bool CNXDKPlayer::CloseFile(bool reopen)
               m_decodedFrames, m_audioSamples);
   }
   FlushRenderer();
+  m_music.reset();
   m_mpeg2.reset();
 #ifdef KODI_XBOX_FFMPEG
   m_mp4.reset();
@@ -434,9 +442,9 @@ void CNXDKPlayer::AudioFrame(plm_t*, plm_samples_t* samples, void* context)
 
 void CNXDKPlayer::Process()
 {
-  if (m_mpeg2)
+  if (m_music || m_mpeg2)
   {
-    const bool ok = m_mpeg2->Run(*this);
+    const bool ok = m_music ? m_music->Run(*this) : m_mpeg2->Run(*this);
     if (!m_bStop)
     {
       m_playing = false;

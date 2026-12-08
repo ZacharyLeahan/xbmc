@@ -41,7 +41,7 @@ std::shared_ptr<IPlayer> CPlayerCoreConfig::CreatePlayer(IPlayerCallback& callba
 {
   std::shared_ptr<IPlayer> player;
 
-  if (m_type == "video")
+  if (m_type == "video" || m_type == "music")
     player = std::make_shared<CNXDKPlayer>(callback);
   else
     return nullptr;

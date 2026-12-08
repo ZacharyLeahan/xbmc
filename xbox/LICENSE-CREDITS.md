@@ -38,3 +38,7 @@ When crediting another project, record which files, assets or behavior were used
 | [XBMC4Gamers](https://github.com/Rocky5/XBMC4Gamers/tree/f99d9de) and [XBMC-Emustation](https://github.com/Rocky5/XBMC-Emustation/tree/7d8606a) | Compared their System Information skins with the Estuary panel. | Each publishes GPL v3 |
 | [NevolutionX](https://github.com/dracc/NevolutionX/tree/dd90919) | Additional NXDK dashboard reviewed for comparison. | MIT |
 | [XODK console settings](https://github.com/kooscode/xodk/blob/v0.1.11/src/console/settings/settings.cpp) and [XboxDevWiki](https://xboxdevwiki.net/Xbox_Manufacturing_Process) | Settings field meanings and retail serial structure. | XODK component SPDX notices apply. Wiki used as a factual reference. |
+
+## Local music playback
+
+The Xbox MP3 player uses David Reid’s [dr_mp3](https://github.com/mackron/dr_libs/blob/dfbebc36e7a17a0f9511798c1bd77d96f0e74413/dr_mp3.h), which offers the Unlicense or MIT No Attribution (MIT-0). The bundled minimp3 decoder carries a CC0 dedication. The [vendored header](port/lib/dr_mp3.h) contains both notices.

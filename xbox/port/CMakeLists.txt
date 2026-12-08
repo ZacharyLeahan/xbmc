@@ -208,6 +208,7 @@ add_executable(xbmc
   xbmc/commons/Exception.cpp
   xbmc/commons/ilog.cpp
   xbmc/cores/NXDKPlayer.cpp
+  xbmc/cores/XboxMusic.cpp
   xbmc/cores/NXDKPlayerSubtitles.cpp
   xbmc/cores/XboxSubRip.cpp
   xbmc/windows/GUIWindowNXDKVideo.cpp

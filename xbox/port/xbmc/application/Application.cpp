@@ -1353,7 +1353,7 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   KODI::MEMORY::MemoryStatus memory{};
   KODI::MEMORY::GetMemoryStatus(&memory);
   const auto origin = windowManager.GetActiveWindow();
-  const bool leaveLibrary = memory.availPhys < 12 * 1024 * 1024 &&
+  const bool leaveLibrary = !item.IsAudio() && memory.availPhys < 12 * 1024 * 1024 &&
       CServiceBroker::GetAppMessenger()->IsProcessThread() &&
       (origin == WINDOW_VIDEO_NAV || origin == WINDOW_HOME || origin == WINDOW_FAVOURITES);
   if (leaveLibrary)
@@ -1372,7 +1372,9 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
     CServiceBroker::GetJobManager()->UnPauseJobs();
     CLog::Log(LOGERROR, "Playback failed: {}", item.GetPath());
 #ifndef KODI_XBOX_TEST_MOVIE
-    HELPERS::ShowOKDialogText(CVariant{"Playback unavailable"},
+    if (item.IsAudio())
+      HELPERS::ShowOKDialogText(CVariant{"Music playback unavailable"}, CVariant{"Choose a local MP3 file. See kodi.log for details."});
+    else HELPERS::ShowOKDialogText(CVariant{"Playback unavailable"},
 #ifdef KODI_XBOX_FFMPEG
         CVariant{"Choose a local MPEG-1 or MPEG-2 program stream with MP2 audio, an H.264/AAC MP4, or an Xvid/MP3 AVI. "
                  "See kodi.log for the playback error."});
@@ -1386,7 +1388,16 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   }
   *m_itemCurrentFile = item;
   CServiceBroker::GetGUI()->GetInfoManager().UpdateCurrentItem(item);
-  if (windowManager.GetActiveWindow() != WINDOW_FULLSCREEN_VIDEO)
+  if (appPlayer->IsPlayingAudio())
+  {
+    if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_MUSICFILES_SELECTACTION) &&
+        !CMediaSettings::GetInstance().DoesMediaStartWindowed() &&
+        (CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist() != PLAYLIST::TYPE_MUSIC ||
+         !CServiceBroker::GetPlaylistPlayer().HasPlayedFirstFile()) &&
+        windowManager.GetActiveWindow() != WINDOW_VISUALISATION)
+      windowManager.ActivateWindow(WINDOW_VISUALISATION);
+  }
+  else if (windowManager.GetActiveWindow() != WINDOW_FULLSCREEN_VIDEO)
     windowManager.ActivateWindow(WINDOW_FULLSCREEN_VIDEO);
 #ifdef KODI_XODK_APPLICATION
   // Leaving the library releases its visible posters after OpenFile returns.
