@@ -132,7 +132,7 @@ void CGamePreview::Clear()
   m_serial = 0;
 }
 
-void CGamePreview::Focus(const CFileItem* item)
+void CGamePreview::Focus(const CFileItem* item, bool immediate)
 {
   if (!item || item->GetPath() != m_path)
   {
@@ -141,7 +141,7 @@ void CGamePreview::Focus(const CFileItem* item)
     m_path = item->GetPath();
     m_since = Clock::now();
   }
-  if (!m_frames && Clock::now() - m_since >= std::chrono::milliseconds(1200))
+  if (!m_frames && (immediate || Clock::now() - m_since >= std::chrono::milliseconds(1200)))
   {
     if (m_worker.valid() && m_worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
       return;

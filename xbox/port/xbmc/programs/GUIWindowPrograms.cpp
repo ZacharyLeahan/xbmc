@@ -49,6 +49,7 @@
 #include "programs/GameTriggerScroll.h"
 #ifdef KODI_XBOX_FFMPEG
 #include "programs/GamePreviewRepair.h"
+#include <random>
 #endif
 #include "input/actions/Action.h"
 #include "utils/TimeUtils.h"
@@ -82,6 +83,36 @@ CGUIWindowPrograms::~CGUIWindowPrograms(void) = default;
 #ifdef KODI_XODK_APPLICATION
 bool CGUIWindowPrograms::OnAction(const CAction& action)
 {
+#ifdef KODI_XBOX_FFMPEG
+  if (!m_gameplayOrder.empty())
+  {
+    const auto selected = m_gameplayOrder[m_gameplayPosition];
+    switch (action.GetID())
+    {
+      case ACTION_MOVE_LEFT:
+      case ACTION_MOVE_RIGHT:
+        StepGameplayBrowser(action.GetID() == ACTION_MOVE_LEFT ? -1 : 1);
+        break;
+      case ACTION_SELECT_ITEM:
+        StopGameplayBrowser();
+        m_viewControl.SetSelectedItem(selected->GetPath());
+        LaunchLibraryGame(selected, true);
+        break;
+      case ACTION_QUEUE_ITEM:
+      case ACTION_SHOW_FULLSCREEN:
+      case ACTION_SHOW_INFO:
+        StopGameplayBrowser();
+        m_viewControl.SetSelectedItem(selected->GetPath());
+        break;
+      case ACTION_NAV_BACK:
+      case ACTION_PARENT_DIR:
+      case ACTION_PREVIOUS_MENU:
+        StopGameplayBrowser();
+        break;
+    }
+    return true;
+  }
+#endif
   const auto& pad = CServiceBroker::GetPeripherals();
   if (GetFocusedControlID() == 50 && m_vecItems->GetContent() == "games" &&
       pad.IsTriggerDown() && (action.GetID() == ACTION_SCROLL_UP || action.GetID() == ACTION_SCROLL_DOWN))
@@ -104,6 +135,48 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
     return true;
   }
   return CGUIMediaWindow::OnAction(action);
+}
+#endif
+
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+const std::string& CGUIWindowPrograms::PreviewPath() const
+{
+  return m_gameplayOrder.empty() ? m_overviewPath :
+         m_gameplayOrder[m_gameplayPosition]->GetPath();
+}
+
+void CGUIWindowPrograms::StartGameplayBrowser()
+{
+  m_gameplayOrder.clear();
+  for (int i = 0; i < m_vecItems->Size(); ++i)
+    if (!m_vecItems->Get(i)->m_bIsFolder)
+      m_gameplayOrder.push_back(m_vecItems->Get(i));
+  if (m_gameplayOrder.empty())
+  {
+    KODI::MESSAGING::HELPERS::ShowOKDialogText(39467, 39469);
+    return;
+  }
+  std::mt19937 random(CTimeUtils::GetFrameTime());
+  std::shuffle(m_gameplayOrder.begin(), m_gameplayOrder.end(), random);
+  m_gameplayPosition = 0;
+  m_preview.Clear();
+  m_viewControl.SetFocused();
+  SetProperty("BrowseGameplay", true);
+}
+
+void CGUIWindowPrograms::StopGameplayBrowser()
+{
+  m_gameplayOrder.clear();
+  SetProperty("BrowseGameplay", {});
+  SetProperty("BrowseGameplayTitle", {});
+  m_preview.Clear();
+}
+
+void CGUIWindowPrograms::StepGameplayBrowser(int direction)
+{
+  const int count = static_cast<int>(m_gameplayOrder.size());
+  m_gameplayPosition = (m_gameplayPosition + direction + count) % count;
+  m_preview.Clear();
 }
 #endif
 
@@ -134,6 +207,33 @@ void CGUIWindowPrograms::FrameMove()
   }
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
   const auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+  if (!m_gameplayOrder.empty())
+  {
+    const auto& item = m_gameplayOrder[m_gameplayPosition];
+    m_preview.Focus(item.get(), true);
+    if (m_preview.Finished())
+    {
+      if (m_preview.Played())
+        StepGameplayBrowser(1);
+      else
+      {
+        m_gameplayOrder.erase(m_gameplayOrder.begin() + m_gameplayPosition);
+        if (m_gameplayOrder.empty())
+        {
+          StopGameplayBrowser();
+          KODI::MESSAGING::HELPERS::ShowOKDialogText(39467, 39469);
+        }
+        else
+        {
+          m_gameplayPosition %= static_cast<int>(m_gameplayOrder.size());
+          m_preview.Clear();
+        }
+      }
+    }
+    else if (GetProperty("BrowseGameplayTitle").asString() != item->GetLabel())
+      SetProperty("BrowseGameplayTitle", item->GetLabel());
+    return;
+  }
   const int focused = m_viewControl.GetSelectedItem();
   const int control = m_viewControl.GetCurrentControl();
   const bool previewFocused = (control == 500 || control == 50 || control == 55 || control == 560) && GetFocusedControlID() == control &&
@@ -545,7 +645,7 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
 #endif
       m_focusAfterFilter = false;
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
-      m_preview.Clear();
+      StopGameplayBrowser();
 #endif
       m_overviewPath.clear();
       m_gameOverview.reset();
@@ -573,6 +673,11 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
     {
 #ifdef _XBOX
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+      if (message.GetSenderId() == 636 && IsGameCollection(m_vecItems->GetPath()))
+      {
+        StartGameplayBrowser();
+        return true;
+      }
       if (message.GetSenderId() == 635 && IsGameCollection(m_vecItems->GetPath()))
       {
         m_preview.Clear();
@@ -846,6 +951,10 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
   if (m_thumbLoader.IsLoading())
     m_thumbLoader.StopThread();
 
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (!m_gameplayOrder.empty())
+    StopGameplayBrowser();
+#endif
   ++m_libraryRevision;
   m_confirmedMatches.reset();
   if (!m_vecItems->IsPath(GameSystemsPath) || !IsGameCollection(strDirectory))

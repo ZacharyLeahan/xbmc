@@ -334,3 +334,15 @@ msgstr ""
 msgctxt "#39466"
 msgid "Looking for matches in installed media packs"
 msgstr ""
+
+msgctxt "#39467"
+msgid "Browse gameplay"
+msgstr ""
+
+msgctxt "#39468"
+msgid "Left / Right  Browse     A  Play     Y  Show in Games     B  Back"
+msgstr ""
+
+msgctxt "#39469"
+msgid "No playable previews in these results."
+msgstr ""
