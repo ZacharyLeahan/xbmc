@@ -48,6 +48,8 @@
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
 #ifdef KODI_XBOX_FFMPEG
+#include "application/ApplicationComponents.h"
+#include "application/ApplicationPowerHandling.h"
 #include "programs/GamePreviewRepair.h"
 #include <random>
 #endif
@@ -145,16 +147,19 @@ const std::string& CGUIWindowPrograms::PreviewPath() const
          m_gameplayOrder[m_gameplayPosition]->GetPath();
 }
 
-void CGUIWindowPrograms::StartGameplayBrowser()
+bool CGUIWindowPrograms::StartGameplayBrowser(bool idle)
 {
   m_gameplayOrder.clear();
+  if (!IsGameCollection(m_vecItems->GetPath()))
+    return false;
   for (int i = 0; i < m_vecItems->Size(); ++i)
     if (!m_vecItems->Get(i)->m_bIsFolder)
       m_gameplayOrder.push_back(m_vecItems->Get(i));
   if (m_gameplayOrder.empty())
   {
-    KODI::MESSAGING::HELPERS::ShowOKDialogText(39467, 39469);
-    return;
+    if (!idle)
+      KODI::MESSAGING::HELPERS::ShowOKDialogText(39467, 39469);
+    return false;
   }
   std::mt19937 random(CTimeUtils::GetFrameTime());
   std::shuffle(m_gameplayOrder.begin(), m_gameplayOrder.end(), random);
@@ -162,6 +167,7 @@ void CGUIWindowPrograms::StartGameplayBrowser()
   m_preview.Clear();
   m_viewControl.SetFocused();
   SetProperty("BrowseGameplay", true);
+  return true;
 }
 
 void CGUIWindowPrograms::StopGameplayBrowser()
@@ -221,6 +227,12 @@ void CGUIWindowPrograms::FrameMove()
         if (m_gameplayOrder.empty())
         {
           StopGameplayBrowser();
+          const auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
+          if (power->IsInScreenSaver())
+          {
+            power->WakeUpScreenSaverAndDPMS();
+            return;
+          }
           KODI::MESSAGING::HELPERS::ShowOKDialogText(39467, 39469);
         }
         else

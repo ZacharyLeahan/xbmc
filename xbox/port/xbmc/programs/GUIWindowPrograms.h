@@ -34,6 +34,9 @@ public:
   bool OnAction(const CAction& action) override;
 #endif
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  bool StartGameplayBrowser(bool idle = false);
+  void StopGameplayBrowser();
+  bool BrowsingGameplay() const { return !m_gameplayOrder.empty(); }
   unsigned PreviewFrame(const std::string& path) const { return m_preview.FrameFor(path.empty() ? PreviewPath() : path); }
   bool DrawGamePreview(const std::string& path, const CRect& rect) { return m_preview.Draw(path.empty() ? PreviewPath() : path, rect); }
 #endif
@@ -59,8 +62,7 @@ private:
 #endif
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
   const std::string& PreviewPath() const;
-  void StartGameplayBrowser();
-  void StopGameplayBrowser();
+
   void StepGameplayBrowser(int direction);
   std::vector<CFileItemPtr> m_gameplayOrder;
   int m_gameplayPosition{};

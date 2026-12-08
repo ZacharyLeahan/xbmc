@@ -17,6 +17,19 @@
   <addon>resource.uisounds.kodi</addon>
   <addon>screensaver.xbmc.builtin.black</addon>
   <addon>screensaver.xbmc.builtin.dim</addon>
+  <addon optional="true">screensaver.xbmc.builtin.gameplay</addon>
+  <addon optional="true">screensaver.xbmc.builtin.cpblobs</addon>
+  <addon optional="true">screensaver.xbmc.builtin.asterwave</addon>
+  <addon optional="true">screensaver.xbmc.builtin.stars</addon>
+  <addon optional="true">screensaver.xbmc.builtin.lorenz</addon>
+  <addon optional="true">screensaver.xbmc.builtin.spirographx</addon>
+  <addon optional="true">screensaver.xbmc.builtin.plasma</addon>
+  <addon optional="true">screensaver.xbmc.builtin.matrixtrails</addon>
+  <addon optional="true">screensaver.xbmc.builtin.asteroids</addon>
+  <addon optional="true">screensaver.xbmc.builtin.biogenesis</addon>
+  <addon optional="true">screensaver.xbmc.builtin.pyro</addon>
+  <addon optional="true">screensaver.xbmc.builtin.greynetic</addon>
+  <addon optional="true">screensaver.xbmc.builtin.pingpong</addon>
   <addon>skin.estuary</addon>
   <addon>webinterface.default</addon>
   <addon>xbmc.addon</addon>

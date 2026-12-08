@@ -109,6 +109,7 @@
 #endif
 #include "dialogs/GUIDialogMediaFilter.h"
 #include "windows/GUIWindowNXDKVideo.h"
+#include "windows/GUIWindowXboxSaver.h"
 #include "video/dialogs/GUIDialogSubtitles.h"
 
 using namespace KODI;
@@ -136,6 +137,7 @@ void CGUIWindowManager::Initialize()
 void CGUIWindowManager::CreateWindows()
 {
   Add(new CGUIWindowNXDKVideo);
+  Add(new CGUIWindowXboxSaver);
   Add(new CGUIWindowHome);
   Add(new CGUIWindowPrograms);
   Add(new CGUIWindowPictures);

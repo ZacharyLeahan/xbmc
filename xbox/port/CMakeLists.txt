@@ -211,6 +211,23 @@ add_executable(xbmc
   xbmc/cores/NXDKPlayerSubtitles.cpp
   xbmc/cores/XboxSubRip.cpp
   xbmc/windows/GUIWindowNXDKVideo.cpp
+  xbmc/windows/GUIWindowXboxSaver.cpp
+  xbmc/windows/savers/asteroids/asteroid.cpp
+  xbmc/windows/savers/asteroids/Asteroids.cpp
+  xbmc/windows/savers/asteroids/bullet.cpp
+  xbmc/windows/savers/asteroids/ship.cpp
+  xbmc/windows/savers/Asteroids.cpp
+  xbmc/windows/savers/AsterWave.cpp
+  xbmc/windows/savers/Biogenesis.cpp
+  xbmc/windows/savers/CpBlobs.cpp
+  xbmc/windows/savers/GreyNetic.cpp
+  xbmc/windows/savers/MatrixTrails.cpp
+  xbmc/windows/savers/PingPong.cpp
+  xbmc/windows/savers/Pyro.cpp
+  xbmc/windows/savers/Stars.cpp
+  xbmc/windows/savers/Lorenz.cpp
+  xbmc/windows/savers/SpiroGraphX.cpp
+  xbmc/windows/savers/Plasma.cpp
   xbmc/cores/DataCacheCore.cpp
   xbmc/cores/VideoSettings.cpp
   xbmc/cores/playercorefactory/PlayerCoreConfig.cpp

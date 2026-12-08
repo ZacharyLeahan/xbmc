@@ -201,6 +201,10 @@ bool CInputManager::HandleKey(const CKey& key)
 
   appPower->ResetScreenSaver();
 
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (appPower->HandleGameplaySaverAction(action))
+    return true;
+#endif
   // allow some keys to be processed while the screensaver is active
   if (appPower->WakeUpScreenSaverAndDPMS(processKey) && !processKey)
   {
