@@ -31,6 +31,8 @@ The pinned NXDK runtime passed all 12 exception, RTTI and library checks in xemu
 
 The NXDK comparison build requires patches for C++ exceptions and RTTI, among other compatibility changes. [NXDK patch provenance](xbox/port/tools/nxdk/README.md)
 
+We track fixes to propose upstream, their evidence, and when to retire local workarounds in the [XODK patch queue](xbox/XODK-UPSTREAM-CANDIDATES.md) and [NXDK patch queue](xbox/NXDK-UPSTREAM-CANDIDATES.md).
+
 ## Feature comparisons
 
 | Reference | What we compare |
