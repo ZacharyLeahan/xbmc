@@ -23,6 +23,10 @@ and generates default.xbe, its companion xiso directory and Kodi.iso in the
 corresponding revision-specific build directory. The default SDK and CMake build directories include the NXDK revision so existing comparison packages remain available. The [port notes](port/docs/README.NXDK.md)
 give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
+## Playing a movie from a PC over HTTP
+
+Put an Xbox-compatible AVI or MP4 on an HTTP server on your LAN that supplies the file length and supports byte-range requests. Save the movie URL on one line in a plain-text file such as `Movie.strm`. Copy that small file to a video source on the Xbox and open it in Kodi. The PC serves the movie data as Kodi reads or seeks. A 64 MiB xemu guest played a test AVI to the end through this route with stereo audio. [Encoding guide](BLURAY-ENCODING.md) · [Playback measurements](KODI4XBOX-PARITY.md#movie-transitions-and-lan-playback)
+
 ## Source layout
 
 Files listed in shared-files.txt come from this checkout of upstream Kodi.
