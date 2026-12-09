@@ -4,6 +4,8 @@ XBMC4Xbox Redux is the reference for using the console from the couch. Retail te
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
+**🟡 Partial · Repeated Games wall previews.** On Omega’s 966-entry wall, both the cover-only and preview runs returned to Home 30 times in 64 MiB xemu. Typical Home free RAM ended 772 KiB lower with previews. A matched Redux run would be needed for a dashboard comparison. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## What this fork adds beyond XBMC4Xbox Redux
 
 | Status | Addition | Reference and evidence |
@@ -16,6 +18,7 @@ XBMC4Xbox Redux is the reference for using the console from the couch. Retail te
 
 | Status | Redux workflow | Where Omega stands | Remaining work |
 | --- | --- | --- | --- |
+| **🟡 Partial** | Stop one movie and immediately start another | Redux clears the renderer stop flag in `PreInit` so the next movie observes its presentation wait. That fix motivated Omega’s A → B → A test. Ten cycles passed in each of SD and 720p xemu. Earlier physical testing passed in SD. | Omega also exposed a separate XODK memory-release bug. Physical 720p transitions and the stock/patched SDK comparison remain open. The Redux source change provides no per-stop memory benchmark. [Redux fix](https://github.com/antonic901/xbmc4xbox-redux/commit/152a0df2eef30c6a2e5ccff5cee8b4a6adfe79cb) · [Omega measurements](KODI4XBOX-PARITY.md#movie-transitions-and-lan-playback) |
 | **✅ Covered** | Audible feedback while navigating menus | Six controller moves produced six cursor sounds over HDMI on the retail Xbox. | The sound and action bindings come from [upstream Kodi Omega](OMEGA-PARITY.md#menu-navigation). |
 | **✅ Covered** | Browse games by cover and launch with the controller | A retail Xbox opened All Games (6,759 titles) and all 28 platform collections. Trigger scrolling was exercised in each collection. One native Xbox game launched from its cover. | The sweep sampled visible titles in each collection. Original covers, game screenshots and labeled homebrew cards are distinguished in the [artwork guide](GAMES-ARTWORK.md). |
 | **✅ Covered** | See the current letter while scrolling alphabetically | Redux Estuary displays the selected item’s sort letter in its header. Omega uses that Kodi value in a badge on the right edge. The retail capture showed a digit followed by A, B and C, and the badge cleared between holds. [Redux skin control](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/addons/skin.estuary/xml/Includes.xml#L1079-L1092) | A matched Redux test of trigger speed and stopping distance remains open. [Omega measurements](OMEGA-PARITY.md#games-and-estuary) |

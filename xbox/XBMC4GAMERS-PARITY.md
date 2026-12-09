@@ -6,6 +6,8 @@ Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
+**🟡 Partial · Repeated Games wall previews.** After focus settled on native-game covers, Omega showed the correct preview on all 60 selections in 64 MiB xemu. Motion was visible in 59 capture pairs and all 16 fresh-boot retest pairs. Rapid trigger scrolling while a preview is starting remains a separate check. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## What this fork adds beyond XBMC4Gamers
 
 | Status | Addition | Reference and evidence |
@@ -40,5 +42,7 @@ Rocky5’s published synopsis example gives both projects the same inputs. Use a
 | **🟡 Partial** | Local players and System Link | A fresh scan indexed comma-separated XBMC4Gamers fields and repeated Redux fields as individual labels. In a three-installation xemu fixture, **Players 1-4** matched two games. Adding a publisher narrowed the wall to one. Restarting the guest and reapplying both filters returned the same results. On a retail scan, 955 of 1,226 installations supplied feature labels. The mixed wall offered 312 entries for **Players 1-4**. Adding Activision predicted eight. Two launches of the updated build on the physical Xbox, including a restart through Redux, showed all eight covers and accepted Right to select the second game. |
 
 Cover workers can release a GPU texture while holding the artwork list lock. The GUI can request that list while holding the graphics lock. The Xbox renderer now queues texture IDs for deletion under a separate lock. In a 64 MiB xemu probe, the old lock order blocked the worker for the full 500 ms observation. The new path completed in 1 ms while the GUI still held the graphics lock. The separate deletion lock alone still allowed an intermittent freeze on the physical Xbox. The Games filter now requests one cover per GUI frame and holds the prepared covers through the first wall draw. Ten rapid combined-filter applications passed in 64 MiB xemu. The same retail filter passed on two launches with the updated cover handling. These runs do not identify the exact instruction that caused the earlier freeze.
+
+**🟡 Partial · Cover loading during trigger scrolling.** On the Omega 64 MiB xemu Games wall, skipping offscreen preloads kept the settled covers and labels pixel-identical at the sampled position. Across 30 releases matched for visible cover count, the median time for the covers to settle fell from 855 to 541 ms. The test used Omega's 966-entry fixture. A matched native-library run in XBMC4Gamers would be needed to compare the two dashboards’ scrolling speeds. [Artwork measurements](KODI4XBOX-PARITY.md#ten-pass-artwork-and-home-control)
 
 For dashboard services and native Xbox launch behavior, see [Redux parity](REDUX-PARITY.md). For the earlier NXDK port and the desktop movie experience, see [Kodi4Xbox roadmap parity](KODI4XBOX-PARITY.md) and [Windows Omega parity](OMEGA-PARITY.md).

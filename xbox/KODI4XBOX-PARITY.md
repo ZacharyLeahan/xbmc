@@ -48,7 +48,7 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 ### Next checks against the original port
 
 1. **🟡 Issue #33, idle refresh.** Both comparison builds refreshed the OS label and all three Videos widgets in 64 MiB xemu with no controller input. Repeat those routes on the original Xbox. [Idle-screen measurements](#idle-system-information-and-videos)
-2. **🟡 Issue #34, Games memory.** Repeat the same artwork route in the 64 MiB guest until the warm readings settle or keep falling. Sample free memory at identical wall positions and after returning Home, then compare with the retail route. The earlier two-pass test reached 3,792 KiB free on the guest.
+2. **🟡 Issue #34, Games memory.** Both 30-cycle arms returned to the same Home texture size. The preview arm had a 128 KiB step in typical free RAM. Next exercise rapid focus changes while decoding and check for stale frames, input delays and further RAM loss. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 3. **🟡 Issue #31, controller recovery.** After removing the last pad during a trigger hold, reconnect one and use it to move exactly one row. Verify idle input, the selected row and continued rendering. A physical KVM test requires a dongle command that detaches its USB device from the Xbox.
 
 ### NXDK comparison build
@@ -99,6 +99,8 @@ Repeated Stop exposed an XODK runtime issue. The heap can combine adjacent mappi
 The HTTP test used a PC-hosted, 1,087,476,578-byte AVI on a 64 MiB guest. Forward seek requested 734.658 s and drew 734.692 s. Backward seek requested 428.551 s and drew 428.553 s. Stop saved 498.976 s in the video database and Resume drew 498.999 s. A separate 35-second HTTP file reached natural EOF and returned to Home. The port uses a seekable VFS reader with a known content length and HTTP byte ranges. [Player entry point](port/xbmc/cores/NXDKPlayer.cpp)
 
 The initial HTTP-enabled build streamed the full 1:42:02 feature in 64 MiB xemu and returned to Estuary at natural EOF. It decoded 146,782 frames, matching a host FFmpeg decode, presented 146,666 and logged four audio underruns. The final branch build separately opened a 35-second AVI through a local `.strm` file, presented all 842 frames, logged zero audio underruns and returned to Home. Physical LAN playback and HDMI frame pacing remain unverified.
+
+The full HTTP run logged about 148 minutes of player elapsed time for 102 minutes of media. Natural EOF and the decoder totals establish completion; retail real-time pacing remains open. For the memory-release regression, retain the stock and patched standalone results and run the pair on a physical console before proposing the XODK runtime change. [XODK contribution queue](XODK-UPSTREAM-CANDIDATES.md) · [Separate NXDK runtime investigations](NXDK-UPSTREAM-CANDIDATES.md)
 
 ### Event wakes and idle synopsis refresh
 

@@ -6,6 +6,8 @@ Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork.
 
+**🟡 Partial · Repeated Games wall previews.** Two synthetic clips exercised repeated focus changes on Omega’s wall in 64 MiB xemu. Motion was visible on 59 of 60 selections and on all 16 selections in the retest. The per-console physical playback counts below retain their original scope. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## From choosing a console to playing a game
 
 | Status and workflow | What Emustation does | What Omega does today | Evidence and remaining gap |
@@ -19,6 +21,8 @@ Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-
 | ⬜ Random selection | X in Programs picks a random entry and moves focus. Outside Home the script requires at least ten items. The player can inspect the choice before launching. [Controller map][pad] · [Selection script][random] | Omega offers a letter jump and counted filters. The reviewed Games controls expose no equivalent random pick from the current results. [Games controls][games] | **Source:** a random selection scoped to the current console or mixed filter remains open. Check empty, single-item and larger result sets. |
 | 🟡 Controller navigation | The D-pad navigates, A selects, B goes back, and the analog triggers scroll. Home and Programs add context-specific shortcuts. [Controller map][pad] | Estuary offers a platform picker, mixed wall, list views, letter jump and trigger scrolling. [Games controls][games] | **Physical Xbox:** all 28 platform collections were opened and trigger-scrolled. A long hold continued moving after release in the recorded default-branch comparison. **xemu:** pad reconnection was detected there. Matched stopping-distance and retail reconnection checks remain separate. [Navigation measurements][timing] · [Input tests][redux] |
 | 🟡 Direct launch into the selected game | The generated list identifies the ROM and core. The launcher writes a shortcut and applies system-specific handoffs, including special handling for arcade sets and game IDs. [Scanner][scan] · [Launcher][launch] | Omega imports recognized ROM/core pairs, checks installed paths and implements per-core handoffs. The chooser remembers the last version. [Importer][import] · [Games launcher][games] | **Physical Xbox:** a tested 32X route reached a fight. An imported cartridge reached its intro, a standalone N64 cartridge reached its title screen, and one disc reached BIOS. Only the fight demonstrates gameplay among these examples. Record controller-responsive gameplay for the remaining core/build combinations. [Retail launch evidence][art] · [Redux comparison][redux] |
+
+**🟡 Partial · Browsing a mixed wall on a stock memory budget.** In the 64 MiB xemu artwork fixture, Omega reduced peak resident texture storage by 640 KiB over ten passes through eight wall positions. This measures cover browsing. Per-console preview coverage still requires visible playback on the Games wall, and direct launch still requires reaching gameplay through the selected system. [Cover benchmark](KODI4XBOX-PARITY.md#ten-pass-artwork-and-home-control)
 
 ## Physical Xbox preview results
 

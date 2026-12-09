@@ -8,6 +8,8 @@ We use ES-DE on Windows to understand how players find games and maintain a coll
 
 ES-DE’s online multi-scraper is the reference for acquiring absent footage. Rocky5’s Xbox projects supply precedents for installing and finding local media. The comparisons below credit each workflow separately. [Desktop multi-scraper][multi] · [Xbox artwork installation](XBMC4GAMERS-PARITY.md) · [Xbox preview discovery](XBMC-EMUSTATION-PARITY.md)
 
+**🟡 Partial · Repeated Games wall previews.** On the wall, both selected previews showed the correct clip across 30 cycles in 64 MiB xemu. This supplies a baseline for a full-screen viewer that returns to the selected tile. Viewer memory and return behavior still need their own test. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## Repair a gameplay preview
 
 | Workflow | ES-DE on Windows | Omega today and evidence | Gap |
@@ -36,6 +38,8 @@ ES-DE’s online multi-scraper is the reference for acquiring absent footage. Ro
 - **Know the result before pressing A.** Omega predicts each option’s count, combines choices within one field with OR, and intersects different fields with AND. Keep those semantics when saving or reopening a filter. [Filter implementation](port/xbmc/programs/GUIWindowPrograms.cpp)
 - **One cover per game, with a choice at launch.** Omega can group recognized installations and remember the selected version. Redux already remembers emulator choices, and XBMC-Emustation preserves system-specific launch pairs. Keep the chosen launch version independent of which version supplies the preview. [Omega hardware checks](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library) · [Redux launcher][redux] · [Emustation launcher][emu]
 - **Keep controller scrolling responsive.** XBMC4Gamers displays the current sort letter while scrolling. Omega’s physical tests measured trigger travel at different pressures and observed movement after release. Measure stopping distance and cover display again with repair or viewer work active. **🔍 Unverified:** a matched performance comparison across all three Xbox dashboards. [XBMC4Gamers indicator][gamers] · [Omega hardware measurements](OMEGA-PARITY.md#games-and-estuary)
+
+**🔍 Unverified · Media viewer memory budget.** The 64 MiB xemu Games wall had as little as 4,112 KiB free during the optimized trigger test. A viewer prototype can use that fixture to measure the additional cost of opening a cover, starting a preview and returning to the exact selected tile. Record peak texture bytes in the viewer and free RAM after repeated returns. The current measurement covers the wall only. [Artwork measurements](KODI4XBOX-PARITY.md#ten-pass-artwork-and-home-control)
 
 ## Next two improvements, ranked for controller browsing
 
