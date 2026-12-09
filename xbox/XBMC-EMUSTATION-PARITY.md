@@ -8,6 +8,8 @@ Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-
 
 **🟡 Partial · Repeated Games wall previews.** Two synthetic clips exercised repeated focus changes on Omega’s wall in 64 MiB xemu. Motion was visible on 59 of 60 selections and on all 16 selections in the retest. The per-console physical playback counts below retain their original scope. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
+🟡 **Cross-console preview landing.** Two previously late selections showed moving footage on 16 of 16 targeted retests combined. An earlier N64 landing delayed the first clip-open attempt until 5.74 seconds after release. A genuinely missing clip kept its cover and the next working preview played. [Physical checks and remaining gap](tools/games-wall-timing/RESULTS.md#preview-behavior)
+
 ## From choosing a console to playing a game
 
 | Status and workflow | What Emustation does | What Omega does today | Evidence and remaining gap |

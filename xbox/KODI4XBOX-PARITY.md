@@ -6,6 +6,8 @@ The left side below follows the original project's published checklist, includin
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
+🔍 **Episodic video library.** Omega retains the TV scanner path. Importing a show from local metadata, navigating seasons and resuming the correct episode on a physical console remain open. [Source and acceptance criteria](OMEGA-PARITY.md#tv-shows-library)
+
 ## What this fork adds beyond the original Kodi4Xbox NXDK port
 
 | Status | Addition | Reference and evidence |

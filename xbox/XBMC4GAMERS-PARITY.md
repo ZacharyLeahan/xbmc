@@ -8,6 +8,8 @@ Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega
 
 **🟡 Partial · Repeated Games wall previews.** After focus settled on native-game covers, Omega showed the correct preview on all 60 selections in 64 MiB xemu. Motion was visible in 59 capture pairs and all 16 fresh-boot retest pairs. Rapid trigger scrolling while a preview is starting remains a separate check. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
+🟡 **Native Games wall on retail hardware.** The uninstrumented candidate opened All games with 6,760 entries. A physical controller input moved focus from item 1 to item 2. The separate paired timing runs measured Omega against its own baseline. Matched timings against XBMC4Gamers remain open. [Build fingerprints and measurements](tools/games-wall-timing/RESULTS.md)
+
 ## What this fork adds beyond XBMC4Gamers
 
 | Status | Addition | Reference and evidence |

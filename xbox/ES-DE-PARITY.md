@@ -10,6 +10,8 @@ ES-DE’s online multi-scraper is the reference for acquiring absent footage. Ro
 
 **🟡 Partial · Repeated Games wall previews.** On the wall, both selected previews showed the correct clip across 30 cycles in 64 MiB xemu. This supplies a baseline for a full-screen viewer that returns to the selected tile. Viewer memory and return behavior still need their own test. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
+🟡 **Browsing after preview discovery.** On the physical Xbox, a missing preview retained its cover and the next playable selection showed motion. After rapid scrolling, one indexed preview still had a late start. Track time to visible motion independently from whether the library has found a file. [Controller and HDMI observations](tools/games-wall-timing/RESULTS.md#preview-behavior)
+
 ## Repair a gameplay preview
 
 | Workflow | ES-DE on Windows | Omega today and evidence | Gap |
