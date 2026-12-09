@@ -98,6 +98,8 @@ Repeated Stop exposed an XODK runtime issue. The heap can combine adjacent mappi
 
 The HTTP test used a PC-hosted, 1,087,476,578-byte AVI on a 64 MiB guest. Forward seek requested 734.658 s and drew 734.692 s. Backward seek requested 428.551 s and drew 428.553 s. Stop saved 498.976 s in the video database and Resume drew 498.999 s. A separate 35-second HTTP file reached natural EOF and returned to Home. The port uses a seekable VFS reader with a known content length and HTTP byte ranges. [Player entry point](port/xbmc/cores/NXDKPlayer.cpp)
 
+The initial HTTP-enabled build streamed the full 1:42:02 feature in 64 MiB xemu and returned to Estuary at natural EOF. It decoded 146,782 frames, matching a host FFmpeg decode, presented 146,666 and logged four audio underruns. The final branch build separately opened a 35-second AVI through a local `.strm` file, presented all 842 frames, logged zero audio underruns and returned to Home. Physical LAN playback and HDMI frame pacing remain unverified.
+
 ### Event wakes and idle synopsis refresh
 
 The [event probe](xodk/check-events.cpp) checks an initial 20 ms timeout and an event signaled before waiting. It then observes a registered waiter before signaling, checks that the thread returns, and checks auto-reset. Both runtimes passed 32/32 blocked-wait trials on each target. The initial timeout measured 20 ms on the physical Xbox for both builds. In 64 MiB xemu it measured 39 ms on NXDK and 21 ms on XODK. The longest observed wake rounded down to 0 ms on each run. The NXDK path uses Kodi’s semaphore-based condition variable. XODK uses the port’s standard-library adapter. These results do not establish the behavior of NXDK’s standard-library condition variable.
