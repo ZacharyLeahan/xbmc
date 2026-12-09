@@ -6,6 +6,8 @@ Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
+**🟡 Partial · Repeated Games wall previews.** After focus settled on native-game covers, Omega showed the correct preview on all 60 selections in 64 MiB xemu. Motion was visible in 59 capture pairs and all 16 fresh-boot retest pairs. Rapid trigger scrolling while a preview is starting remains a separate check. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## What this fork adds beyond XBMC4Gamers
 
 | Status | Addition | Reference and evidence |

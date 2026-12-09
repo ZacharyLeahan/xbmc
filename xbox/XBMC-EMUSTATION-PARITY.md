@@ -6,6 +6,8 @@ Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork.
 
+**🟡 Partial · Repeated Games wall previews.** Two synthetic clips exercised repeated focus changes on Omega’s wall in 64 MiB xemu. Motion was visible on 59 of 60 selections and on all 16 selections in the retest. The per-console physical playback counts below retain their original scope. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## From choosing a console to playing a game
 
 | Status and workflow | What Emustation does | What Omega does today | Evidence and remaining gap |

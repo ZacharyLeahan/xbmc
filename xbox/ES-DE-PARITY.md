@@ -8,6 +8,8 @@ We use ES-DE on Windows to understand how players find games and maintain a coll
 
 ES-DE’s online multi-scraper is the reference for acquiring absent footage. Rocky5’s Xbox projects supply precedents for installing and finding local media. The comparisons below credit each workflow separately. [Desktop multi-scraper][multi] · [Xbox artwork installation](XBMC4GAMERS-PARITY.md) · [Xbox preview discovery](XBMC-EMUSTATION-PARITY.md)
 
+**🟡 Partial · Repeated Games wall previews.** On the wall, both selected previews showed the correct clip across 30 cycles in 64 MiB xemu. This supplies a baseline for a full-screen viewer that returns to the selected tile. Viewer memory and return behavior still need their own test. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## Repair a gameplay preview
 
 | Workflow | ES-DE on Windows | Omega today and evidence | Gap |

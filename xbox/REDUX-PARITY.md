@@ -4,6 +4,8 @@ XBMC4Xbox Redux is the reference for using the console from the couch. Retail te
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
+**🟡 Partial · Repeated Games wall previews.** On Omega’s 966-entry wall, both the cover-only and preview runs returned to Home 30 times in 64 MiB xemu. Typical Home free RAM ended 772 KiB lower with previews. A matched Redux run would be needed for a dashboard comparison. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+
 ## What this fork adds beyond XBMC4Xbox Redux
 
 | Status | Addition | Reference and evidence |
