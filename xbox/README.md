@@ -69,7 +69,10 @@ The independent event-runtime smoke test can still be built with:
     make -f xbox/xodk/Makefile XODK_SDK=/path/to/xodk
 
 Launch the probe from a writable Xbox application directory. It writes
-`kodi-event-check.txt` beside the executable. Check the initial timeout, the
+`kodi-event-check.txt` beside the executable. A new run replaces the previous
+result with a `running=` line before each test phase. If the probe hangs, that
+line identifies the last phase entered. A completed run replaces it with the
+numeric summary. Check the initial timeout, the
 pre-signaled auto-reset case and all 32 wake/reset trials. Each trial waits
 until the event reports a blocked waiter before signaling it. The output
 includes the longest observed wake time in whole milliseconds.
