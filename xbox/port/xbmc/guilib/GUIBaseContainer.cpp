@@ -8,6 +8,9 @@
 
 #include "GUIBaseContainer.h"
 
+#ifdef XODK
+#include "utils/MemUtils.h"
+#endif
 #include "FileItem.h"
 #include "GUIInfoManager.h"
 #include "guilib/WindowIDs.h"
@@ -54,6 +57,16 @@ CGUIBaseContainer::CGUIBaseContainer(int parentID, int controlID, float posX, fl
   m_layout = NULL;
   m_focusedLayout = NULL;
   m_cacheItems = preloadItems;
+#ifdef XODK
+  if (parentID == WINDOW_PROGRAMS && controlID == 500 && preloadItems > 0)
+  {
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    // Each prefetched row retains several covers in shared system/video RAM.
+    if (memory.totalPhys && memory.totalPhys <= 64u * 1024 * 1024)
+      m_cacheItems = 0;
+  }
+#endif
   m_scrollItemsPerFrame = 0.0f;
   m_type = VIEW_TYPE_NONE;
   m_autoScrollMoveTime = 0;

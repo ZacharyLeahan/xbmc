@@ -17,6 +17,9 @@
 #include "platform/win10/filesystem/WinLibraryFile.h"
 #endif
 #endif // TARGET_WINDOWS
+#ifdef XODK
+#include "XboxHttpFile.h"
+#endif
 #include "CurlFile.h"
 #include "ZipFile.h"
 #include "MusicDatabaseFile.h"
@@ -77,6 +80,9 @@ IFile* CFileFactory::CreateLoader(const CURL& url)
 #endif // TARGET_WINDOWS
   else if (url.IsProtocol("resource")) return new CResourceFile();
 
+#ifdef XODK
+  if (url.IsProtocol("http")) return new CXboxHttpFile();
+#endif
   if (url.IsProtocol("ftp")
   ||  url.IsProtocol("ftps")
   ||  url.IsProtocol("rss")
