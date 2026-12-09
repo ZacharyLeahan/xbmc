@@ -6,6 +6,17 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 
 **🟡 Partial · Repeated Games wall previews.** The Xbox Games wall redrew Estuary Home on all 30 returns in each arm of a 64 MiB xemu test. With a preview active, the wall used 256 KiB more texture storage. The extra storage was released on every return. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
+## TV Shows library
+
+🔍 **Unverified on Xbox.** The Xbox scanner includes series and episode handling and the package manifest names the local metadata provider. Estuary includes widgets for in-progress shows and recent unwatched episodes, but the Xbox Home menu has no TV Shows entry. A populated widget, an existing movie bookmark or opening an episode through Files would each prove only part of the journey. [Scanner](port/xbmc/video/VideoInfoScanner.cpp) · [Add-on manifest](port/system/addon-manifest.xml) · [Xbox Home menu](port/addons/skin.estuary/xml/Home.xml)
+
+| Next proof | Original Xbox acceptance test |
+| --- | --- |
+| Local library scan and navigation | In a separate test profile, configure a TV Shows source with one show, two seasons and three distinctly titled episodes. Supply local NFOs, artwork and Xbox-playable files. Scan on Windows Omega and Xbox. Open the TV Shows library on each and compare the poster, season grouping, episode numbers, titles and plots. Rescan and restart. Both libraries should still contain exactly three episodes. |
+| Per-episode playback and progress | Play episode 1 with sound, seek past the resume threshold, stop and launch episode 2 immediately. Verify its own moving picture and audio and that it starts at the beginning. Return to episode 1, resume within two seconds of its saved position, then finish it and check that only episode 1 is watched after restarting Kodi. Capture the controller flow through HDMI. |
+
+Keep the regular Home layout intact during the test. Use a temporary route to the TV Shows library in the test profile if needed. Local metadata and console-local files isolate library behavior before testing online lookup or LAN playback.
+
 ## What this fork adds beyond stock Windows Kodi 21.3
 
 | Status | Addition | Reference and evidence |
@@ -39,6 +50,8 @@ The desktop reference is stock Windows Kodi 21.3 with Estuary. The Xbox uses the
 HD menu resolution describes the user interface and HDMI output. The decoder still processes the encoded movie dimensions. Xbox menu preferences hide unused home entries while keeping the underlying Estuary views available. See [Xbox build and settings](README.md) and [Redux dashboard features](REDUX-PARITY.md).
 
 ## Games and Estuary
+
+On a 128 MiB original Xbox with 6,760 games, the median wait from releasing RT to seeing the surrounding covers settle fell from 1,131 ms to 732 ms across 14 holds. See the [paired measurements, preview checks and stock-memory results](tools/games-wall-timing/RESULTS.md).
 
 The mixed Games browser is an Xbox dashboard feature. Its retail results establish what works on the console. A matched Windows Games test using the same artwork and layout remains open.
 

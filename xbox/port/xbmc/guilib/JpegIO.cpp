@@ -359,9 +359,17 @@ bool CJpegIO::Decode(unsigned char* const pixels, unsigned int width, unsigned i
   }
   else
   {
+    bool directOutput = format == XB_FMT_RGB8;
+#ifdef JCS_ALPHA_EXTENSIONS
+    if (format == XB_FMT_A8R8G8B8 && m_width <= width && m_width <= pitch / 4)
+    {
+      m_cinfo.out_color_space = JCS_EXT_BGRA;
+      directOutput = true;
+    }
+#endif
     jpeg_start_decompress(&m_cinfo);
 
-    if (format == XB_FMT_RGB8)
+    if (directOutput)
     {
       while (m_cinfo.output_scanline < copyHeight)
       {

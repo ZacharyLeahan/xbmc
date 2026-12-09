@@ -6,7 +6,11 @@ XBMC4Xbox Redux is the reference for using the console from the couch. Retail te
 
 **🟡 Partial · Repeated Games wall previews.** On Omega’s 966-entry wall, both the cover-only and preview runs returned to Home 30 times in 64 MiB xemu. Typical Home free RAM ended 772 KiB lower with previews. A matched Redux run would be needed for a dashboard comparison. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
+🔍 **TV episode progress on Omega.** Movie playback evidence does not establish that two episodes retain independent bookmarks and watched flags. The [TV Shows acceptance test](OMEGA-PARITY.md#tv-shows-library) compares with Windows Omega first. A matched Redux run remains open.
+
 ## What this fork adds beyond XBMC4Xbox Redux
+
+[Physical Games wall measurements](tools/games-wall-timing/RESULTS.md) cover trigger release, visible artwork, delayed previews and the stock-memory xemu check.
 
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |

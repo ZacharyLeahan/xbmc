@@ -165,6 +165,12 @@ void CGLTexture::LoadToGPU()
       internalformat = pixelformat = GL_RGB;
       break;
     case XB_FMT_A8R8G8B8:
+#ifdef KODI_XODK_APPLICATION
+      // XODK exposes desktop GL_BGRA and selects native BGRA8 storage from
+      // the input format. The ES extension strings do not describe this path.
+      internalformat = GL_RGBA;
+      pixelformat = GL_BGRA;
+#else
       if (CServiceBroker::GetRenderSystem()->IsExtSupported("GL_EXT_texture_format_BGRA8888") ||
           CServiceBroker::GetRenderSystem()->IsExtSupported("GL_IMG_texture_format_BGRA8888"))
       {
@@ -182,6 +188,7 @@ void CGLTexture::LoadToGPU()
         SwapBlueRed(m_pixels, m_textureHeight, GetPitch());
         internalformat = pixelformat = GL_RGBA;
       }
+#endif
       break;
   }
   glTexImage2D(GL_TEXTURE_2D, 0, internalformat, m_textureWidth, m_textureHeight, 0,
