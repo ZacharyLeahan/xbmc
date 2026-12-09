@@ -9,6 +9,7 @@
 #endif
 
 #include "FileItem.h"
+#include "URL.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationVolumeHandling.h"
 #include "ServiceBroker.h"
@@ -39,11 +40,28 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   CLog::Log(LOGDEBUG, "Xbox movie open: {} KiB available", memory.availPhys / 1024);
 #endif
   auto path = CSpecialProtocol::TranslatePath(file.GetDynPath());
-  StringUtils::Replace(path, '/', '\\');
-  if (path.size() < 3 || path[1] != ':' || path[2] != '\\')
+  std::string mediaName = path;
+#ifdef XODK
+  const CURL url(path);
+  if (url.IsProtocol("http"))
   {
-    CLog::Log(LOGERROR, "NXDKPlayer: only local drive paths are supported: {}", path);
-    return false;
+    mediaName = url.GetFileName();
+    if (!StringUtils::EndsWithNoCase(mediaName, ".avi") &&
+        !StringUtils::EndsWithNoCase(mediaName, ".mp4"))
+    {
+      CLog::Log(LOGERROR, "Xbox HTTP movie playback requires an AVI or MP4 source");
+      return false;
+    }
+  }
+  else
+#endif
+  {
+    StringUtils::Replace(path, '/', '\\');
+    if (path.size() < 3 || path[1] != ':' || path[2] != '\\')
+    {
+      CLog::Log(LOGERROR, "NXDKPlayer: unsupported movie source");
+      return false;
+    }
   }
   double fps = 0;
   m_failed = false;
@@ -55,7 +73,7 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   }
   else
 #ifdef KODI_XBOX_FFMPEG
-  if (StringUtils::EndsWithNoCase(path, ".mp4") || StringUtils::EndsWithNoCase(path, ".avi"))
+  if (StringUtils::EndsWithNoCase(mediaName, ".mp4") || StringUtils::EndsWithNoCase(mediaName, ".avi"))
   {
     m_mp4 = std::make_shared<CXboxMP4>();
     opened = m_mp4->Open(path, *this, fps, options.videoOnly);

@@ -7,6 +7,9 @@
  */
 
 #include "CurlFile.h"
+#ifdef XODK
+#include "XboxHttpFile.h"
+#endif
 
 #include "File.h"
 #include "ServiceBroker.h"
@@ -2055,6 +2058,10 @@ bool CCurlFile::GetHttpHeader(const CURL &url, CHttpHeader &headers)
 
 bool CCurlFile::GetMimeType(const CURL &url, std::string &content, const std::string &useragent)
 {
+#ifdef XODK
+  if (url.IsProtocol("http"))
+    return CXboxHttpFile::ProbeContentType(url, content);
+#endif
   CCurlFile file;
   if (!useragent.empty())
     file.SetUserAgent(useragent);
@@ -2077,6 +2084,10 @@ bool CCurlFile::GetMimeType(const CURL &url, std::string &content, const std::st
 
 bool CCurlFile::GetContentType(const CURL &url, std::string &content, const std::string &useragent)
 {
+#ifdef XODK
+  if (url.IsProtocol("http"))
+    return CXboxHttpFile::ProbeContentType(url, content);
+#endif
   CCurlFile file;
   if (!useragent.empty())
     file.SetUserAgent(useragent);

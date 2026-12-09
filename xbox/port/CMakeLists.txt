@@ -766,6 +766,19 @@ add_executable(xbmc
 target_include_directories(xbmc PRIVATE xbmc xbmc/cores/VideoPlayer)
 if(KODI_XODK)
   set(XBOX_FTP_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/ftp")
+  target_sources(xbmc PRIVATE xbmc/filesystem/XboxHttpFile.cpp)
+  # v0.1.11 and v0.1.13 contain the same affected runtime source.
+  set(xbox_mapping_path "${XODK_SOURCE}/src/runtime/c/memory_mapping.cpp")
+  if(EXISTS "${xbox_mapping_path}")
+    file(READ "${xbox_mapping_path}" xbox_mapping_source)
+    string(REPLACE "\r\n" "\n" xbox_mapping_source "${xbox_mapping_source}")
+    string(SHA256 xbox_mapping_hash "${xbox_mapping_source}")
+    if(xbox_mapping_hash STREQUAL "d778d7f31ec262f5fafd3c916eb69864e07f9080cb6bd562b9003f88f3ad6458")
+      target_sources(xbmc PRIVATE xbmc/platform/xbox/XodkMemoryMapping.cpp)
+      set_property(SOURCE xbmc/platform/xbox/XodkMemoryMapping.cpp APPEND PROPERTY
+                   INCLUDE_DIRECTORIES "${XODK_SOURCE}/src")
+    endif()
+  endif()
   target_sources(xbmc PRIVATE "${XBOX_FTP_DIR}/ftp_server.cpp" "${XBOX_FTP_DIR}/file_system.cpp" "${XBOX_FTP_DIR}/disk_transfers.cpp")
   set_property(SOURCE xbmc/network/NetworkServices.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_FTP_DIR}")
   # Use the SDK's sys/types.h and sys/stat.h instead of the NXDK substitutes.
