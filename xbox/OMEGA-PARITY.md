@@ -40,6 +40,8 @@ HD menu resolution describes the user interface and HDMI output. The decoder sti
 
 ## Games and Estuary
 
+On a 128 MiB original Xbox with 6,760 games, the median wait from releasing RT to seeing the surrounding covers settle fell from 1,131 ms to 732 ms across 14 holds. See the [paired measurements, preview checks and stock-memory results](tools/games-wall-timing/RESULTS.md).
+
 The mixed Games browser is an Xbox dashboard feature. Its retail results establish what works on the console. A matched Windows Games test using the same artwork and layout remains open.
 
 | Status | Comparison | Evidence |

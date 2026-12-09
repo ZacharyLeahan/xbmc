@@ -8,6 +8,8 @@ XBMC4Xbox Redux is the reference for using the console from the couch. Retail te
 
 ## What this fork adds beyond XBMC4Xbox Redux
 
+[Physical Games wall measurements](tools/games-wall-timing/RESULTS.md) cover trigger release, visible artwork, delayed previews and the stock-memory xemu check.
+
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |
 | **➕ Fork addition** | Import installed game metadata and audit its media | Redux’s XBMC4Gamers provider reads per-game XML. Omega checks whether installed artwork and clips decode, tries grouped versions and exports unresolved entries. An equivalent end-to-end Redux audit is 🔍 Unverified. [Redux provider](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/addons/metadata.programs.xbmc4gamers/default.py) · [Hardware audit](ES-DE-PARITY.md#repair-a-gameplay-preview) |

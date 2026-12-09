@@ -13,7 +13,7 @@ The left side below follows the original project's published checklist, includin
 | **➕ Fork addition** | Exercise image and video decoding across an installed library | The XODK build checked 6,760 tiles on a 128 MiB physical Xbox. A separate controller test showed two repaired clips visibly playing on the wall. Performance of the same audit on a stock 64 MiB console remains 🔍 Unverified. [Hardware audit](ES-DE-PARITY.md#repair-a-gameplay-preview) |
 | **➕ Fork addition** | Play a local movie with stereo sound | The reference lists video and audio playback as missing. This fork’s XODK build played a local movie with stereo HDMI audio on a physical Xbox and supports tested MPEG-4 Part 2 and MPEG-2 encodes. [Kodi4Xbox’s published status](https://github.com/xbmc4xbox/kodi4xbox/blob/a3c61bf10581abd8134e575171d55220882ef0c4/README.md#current-status) · [Encoding and playback results](BLURAY-ENCODING.md) |
 | **➕ Fork addition** | Launch ROMs from an indexed Games wall | The fork adds an Emustation list importer and per-game version chooser. On a physical Xbox, a PC Engine cartridge opened through its imported core and that version stayed selected after restarting Omega. [Original port source](https://github.com/xbmc4xbox/kodi4xbox/tree/a3c61bf10581abd8134e575171d55220882ef0c4) · [Games launcher and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library) |
-| **➕ Fork addition** | Browse the mixed library by trigger pressure and hold duration | The XODK build shows the current sort letter on the right as the wall scrolls. A tap advanced one row on the physical Xbox. A full hold traveled farther than a light hold of the same duration. Precise stopping after a fast scroll remains open. [Measured travel and wall timings](OMEGA-PARITY.md#games-and-estuary) |
+| **➕ Fork addition** | Browse the mixed library by trigger pressure and hold duration | The XODK build shows the current sort letter on the right as the wall scrolls. A tap advanced one row on the physical Xbox. A full hold traveled farther than a light hold of the same duration. All 14 physical trigger holds kept their last polled selection at release. The page still takes time to fill. [Measured travel and wall timings](OMEGA-PARITY.md#games-and-estuary) |
 
 The newer XODK Games launcher reused an installed Emustation pairing to start a PC Engine cartridge and remembered the selected version after a restart. This extends the Games workflow on physical hardware. The NXDK roadmap statuses below retain their original scope. [Games setup and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
 
@@ -36,6 +36,8 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 | **⬜ Open** | **7 · Music playback through PAPlayer** | A movie soundtrack exercises a different path. Standalone music browsing, playback and track transitions through PAPlayer still need implementation or demonstration. |
 
 ## Open issues and the original project's stability concerns
+
+[Physical Games wall measurements](tools/games-wall-timing/RESULTS.md) cover trigger release, visible artwork, delayed previews and the stock-memory xemu check.
 
 | Status | Report or concern | What the evidence supports | Most useful next check |
 | --- | --- | --- | --- |

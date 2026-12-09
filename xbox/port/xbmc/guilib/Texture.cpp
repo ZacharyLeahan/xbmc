@@ -168,12 +168,19 @@ void CTexture::ClampToEdge()
   if (imagePitch < texturePitch)
   {
     unsigned int blockSize = GetBlockSize();
-    unsigned char *src = m_pixels + imagePitch - blockSize;
     unsigned char *dst = m_pixels;
     for (unsigned int y = 0; y < imageRows; y++)
     {
-      for (unsigned int x = imagePitch; x < texturePitch; x += blockSize)
-        memcpy(dst + x, src, blockSize);
+      // Extend this row's final texel or compressed block into the padding.
+      // Double the initialized span so wide padding costs only a few copies.
+      unsigned int filled = blockSize;
+      for (unsigned int x = imagePitch; x < texturePitch;)
+      {
+        const auto count = std::min(filled, texturePitch - x);
+        memcpy(dst + x, dst + imagePitch - blockSize, count);
+        x += count;
+        filled += count;
+      }
       dst += texturePitch;
     }
   }
@@ -285,6 +292,27 @@ bool CTexture::LoadFromFileInternal(const std::string& texturePath,
     }
     buf.resize(length);
     if (file.Seek(offset) != offset || file.Read(buf.data(), length) != length)
+      return false;
+  }
+  else if (URIUtils::IsDOSPath(texturePath))
+  {
+    // Installed artwork has a known size. Avoid probing for stream buffering
+    // and reading past the end of each file while filling a page of covers.
+    if (!file.Open(texturePath, XFILE::READ_NO_BUFFER))
+      return false;
+    const auto size = file.GetLength();
+    if (size <= 0 || size > 0x7fffffff)
+      return false;
+    try
+    {
+      buf.resize(static_cast<size_t>(size));
+    }
+    catch (const std::bad_alloc&)
+    {
+      CLog::Log(LOGERROR, "Insufficient memory for artwork {}", texturePath);
+      return false;
+    }
+    if (file.Read(buf.data(), buf.size()) != size)
       return false;
   }
   else if (file.LoadFile(texturePath, buf) <= 0)
