@@ -6,7 +6,7 @@ A clean Windows checkout applied all five Kodi patches and passed the bootstrap’
 
 On a clean SDK, the test Makefile previously passed its C++17 and optimization flags to the SDK libraries as well as the probe. That build stopped in the guest during exception testing. The test now scopes those flags to its two objects and leaves the runtime libraries at their SDK defaults. On Windows, use a short SDK path if the LLVM archive command exceeds the host command-line limit.
 
-Full Kodi application and physical-console results for this revision are pending.
+The instrumented Kodi application also booted Estuary in 64 MiB xemu and refreshed System Information and Videos while idle. Physical application verification on this revision remains open. [UI measurements](../../../KODI4XBOX-PARITY.md#patched-nxdk-comparison)
 
 ## Previous revision `119ab2f7` (2026-10-20)
 
