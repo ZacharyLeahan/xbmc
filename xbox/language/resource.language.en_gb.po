@@ -400,11 +400,11 @@ msgid "Your pairing code is {0}. Close this dialog and scan the QR code once the
 msgstr ""
 
 msgctxt "#39656"
-msgid "Pair Xbox with Tailscale"
+msgid "Set up Tailscale"
 msgstr ""
 
 msgctxt "#39657"
-msgid "Approve this Xbox on your private Tailscale network using your phone."
+msgid "Scan the first code with your phone camera and approve Kodi Xbox. Connect the Tailscale app to the same account, then scan the Chorus2 code."
 msgstr ""
 
 msgctxt "#39658"
@@ -412,5 +412,5 @@ msgid "Access Chorus2 over Tailscale"
 msgstr ""
 
 msgctxt "#39659"
-msgid "Connect your paired Xbox to your tailnet while Kodi is running."
+msgid "Turn remote access on or off. While connected, scan the code to open Chorus2 on your phone."
 msgstr ""

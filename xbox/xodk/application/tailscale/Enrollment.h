@@ -7,10 +7,8 @@ struct Pairing
 {
   std::string status, url;
 };
-void BeginPairing();
 void StartMesh(unsigned port);
 void StopMesh();
-std::string MeshStatus();
-Pairing PairingStatus();
+Pairing MeshStatus();
 std::string RequestApproval(std::string& approvalUrl);
 } // namespace kodi::tailscale

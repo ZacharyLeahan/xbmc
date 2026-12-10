@@ -20,6 +20,8 @@
 
 #ifdef KODI_XODK_APPLICATION
 #include "Enrollment.h"
+#include "messaging/helpers/DialogHelper.h"
+#include "guilib/GUIKeyboardFactory.h"
 #include "ftp_server.hpp"
 #include "server.h"
 #include "guilib/LocalizeStrings.h"
@@ -32,8 +34,6 @@
 #ifdef KODI_XBOX_NGROK
 #include "NgrokTunnel.h"
 #include "NgrokSetup.h"
-#include "messaging/helpers/DialogHelper.h"
-#include "guilib/GUIKeyboardFactory.h"
 static void ConfigureTunnel(const std::shared_ptr<CSettings>& settings)
 {
   kodi::web::StopTunnel();
@@ -133,33 +133,40 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 #ifdef KODI_XODK_APPLICATION
 void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
 {
-  if (setting && setting->GetId() == "services.tailscalepair")
-  {
-    kodi::tailscale::BeginPairing();
-    return;
-  }
-#ifdef KODI_XBOX_NGROK
-  if (setting && setting->GetId() == "services.ngrokpair")
-  {
+  const auto ensureWebServer = [&] {
     using namespace KODI::MESSAGING::HELPERS;
     if (!m_settings->GetBool("services.webserver"))
     {
       if (ShowYesNoDialogText(CVariant{39646}, CVariant{39653}) != DialogResponse::CHOICE_YES)
-        return;
+        return false;
       if (m_settings->GetBool("services.webserverauthentication") &&
           m_settings->GetString("services.webserverpassword").empty())
       {
         std::string password;
         if (!CGUIKeyboardFactory::ShowAndGetNewPassword(password, CVariant{39654}, false) ||
             !m_settings->SetString("services.webserverpassword", password))
-          return;
+          return false;
       }
       if (!m_settings->SetBool("services.webserver", true) || !m_settings->Save())
       {
         ShowOKDialogText(CVariant{39646}, CVariant{39650});
-        return;
+        return false;
       }
     }
+    return true;
+  };
+  if (setting && setting->GetId() == "services.tailscalepair")
+  {
+    if (ensureWebServer() && !m_settings->GetBool("services.tailscale") &&
+        (!m_settings->SetBool("services.tailscale", true) || !m_settings->Save()))
+      KODI::MESSAGING::HELPERS::ShowOKDialogText(CVariant{39656}, CVariant{39650});
+    return;
+  }
+#ifdef KODI_XBOX_NGROK
+  if (setting && setting->GetId() == "services.ngrokpair")
+  {
+    using namespace KODI::MESSAGING::HELPERS;
+    if (!ensureWebServer()) return;
     const auto host = kodi::web::ListeningAuthority();
     const auto code = kodi::web::NewNgrokPairingCode();
     const auto message = code.empty() ? g_localizeStrings.Get(39651) :

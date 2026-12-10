@@ -87,12 +87,11 @@ void CChorusSettings::FrameMove()
   auto authority = kodi::web::ListeningAuthority();
   auto button = remote ? GetSettingControl("services.tailscalepair") : nullptr;
   const bool tailscale = button && button->GetID() == GetFocusedControlID();
-  auto pairing = tailscale ? kodi::tailscale::PairingStatus() : kodi::tailscale::Pairing{};
-  auto toggle=remote?GetSettingControl("services.tailscale"):nullptr;
-  bool mesh=toggle && toggle->GetID()==GetFocusedControlID();
-  auto status=mesh?kodi::tailscale::MeshStatus():pairing.status;
-  SetProperty("TailscaleStatus", status);
-  auto url = mesh ? (status.rfind("http://",0)==0 ? status : std::string{}) : tailscale ? pairing.url : authority.empty() ? std::string{} :
+  auto toggle = remote ? GetSettingControl("services.tailscale") : nullptr;
+  const bool mesh = toggle && toggle->GetID() == GetFocusedControlID();
+  auto setup = (tailscale || mesh) ? kodi::tailscale::MeshStatus() : kodi::tailscale::Pairing{};
+  SetProperty("TailscaleStatus", setup.status);
+  auto url = (tailscale || mesh) ? setup.url : authority.empty() ? std::string{} :
       "http://" + authority + (remote ? "/ngrok" : "/#movies");
   if (url == m_authority)
     return;

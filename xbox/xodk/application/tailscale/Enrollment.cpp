@@ -5,7 +5,6 @@
 #include "RelayTraffic.h"
 
 #include <condition_variable>
-#include <future>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -89,11 +88,11 @@ std::mutex meshLifecycle;
 unsigned meshPort{};
 std::mutex meshMutex;
 std::condition_variable meshWake;
-std::string meshStatus;
-void Report(std::string text)
+kodi::tailscale::Pairing meshStatus;
+void Report(std::string text, std::string url = {})
 {
   std::lock_guard lock(meshMutex);
-  meshStatus = std::move(text);
+  meshStatus = {std::move(text), std::move(url)};
 }
 } // namespace
 class ControlStream
@@ -252,7 +251,7 @@ static void Monitor(ControlStream& io,
       if (data.empty() || data.front() != 0x88)
         break;
       if (!relayDone)
-        Report(url);
+        Report(url, url);
     }
     if (header[8] != 3 || header[3] != 0)
       continue;
@@ -654,20 +653,35 @@ void StartMesh(unsigned port)
   meshThread = std::thread(
       [port]
       {
+        std::string followup;
+        std::chrono::steady_clock::time_point expires;
         while (!stopMesh)
         {
-          Report("Connecting to Tailscale");
+          if (followup.empty())
+            Report("Connecting to Tailscale");
           std::string url;
-          auto result = RequestRegistration(url, {}, port);
+          auto result = RequestRegistration(url, followup, port);
           if (stopMesh)
             break;
-          Report(url.empty() ? result : "Pair Xbox with Tailscale");
+          if (!url.empty() && url != followup)
+          {
+            followup = std::move(url);
+            expires = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+          }
+          if (!followup.empty() && (std::chrono::steady_clock::now() >= expires ||
+                                    result == "Reconnecting to Tailscale"))
+            followup.clear();
+          if (followup.empty())
+            Report(result);
+          else
+            Report("Scan to approve Xbox", followup);
           std::unique_lock lock(meshMutex);
-          meshWake.wait_for(lock, std::chrono::seconds(10), [] { return stopMesh.load(); });
+          meshWake.wait_for(lock, std::chrono::seconds(followup.empty() ? 10 : 2),
+                            [] { return stopMesh.load(); });
         }
       });
 }
-std::string MeshStatus()
+Pairing MeshStatus()
 {
   std::lock_guard lock(meshMutex);
   return meshStatus;
@@ -677,64 +691,4 @@ std::string RequestApproval(std::string& url)
   return RequestRegistration(url, {});
 }
 
-namespace
-{
-std::mutex enrollmentMutex;
-std::future<Pairing> pending;
-Pairing current;
-std::chrono::steady_clock::time_point expires;
-bool checkingApproval = false;
-std::chrono::steady_clock::time_point nextCheck;
-void StartRequest(const std::string& link)
-{
-  checkingApproval = !link.empty();
-  pending = std::async(std::launch::async,
-                       [link]
-                       {
-                         Pairing p;
-                         p.status = RequestRegistration(p.url, link);
-                         return p;
-                       });
-}
-} // namespace
-void BeginPairing()
-{
-  std::lock_guard lock(enrollmentMutex);
-  auto active = MeshStatus();
-  if (active.starts_with("http://"))
-  {
-    current = {"Already connected", active};
-    return;
-  }
-  if (pending.valid())
-    return;
-  current = {"Contacting Tailscale...", {}};
-  StartRequest({});
-}
-Pairing PairingStatus()
-{
-  std::lock_guard lock(enrollmentMutex);
-  auto now = std::chrono::steady_clock::now();
-  if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-  {
-    auto result = pending.get();
-    // Followup long-polls can timeout while the phone is still signing in.
-    if (!checkingApproval || result.status == "Device approved" ||
-        result.status.starts_with("Approved: ") ||
-        (!result.url.empty() && result.url != current.url))
-    {
-      current = std::move(result);
-      expires = now + std::chrono::minutes(5);
-    }
-    nextCheck = now + std::chrono::seconds(2);
-  }
-  if (current.url.starts_with("https://login.tailscale.com/") && !pending.valid())
-  {
-    if (now >= expires)
-      current = {"Select to request another approval link", {}};
-    else if (now >= nextCheck)
-      StartRequest(current.url);
-  }
-  return current;
-}
 } // namespace kodi::tailscale
