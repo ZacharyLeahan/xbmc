@@ -41,6 +41,8 @@ The XODK 0.1.11 remote and notification build ran on the 128 MiB Xbox. In WebKit
 
 On the same physical Xbox, the official Python MCP client discovered `games` and `dashboard`. With Action or Racing selected, adding publisher Activision predicted 33 results. All 33 IDs and titles from search matched the list displayed on the TV. The MCP client read details for **American Chopper 2: Full Throttle** and focused its cover at 2/33. A controller Right input through the ESP-KVM moved the highlight to **Blade II** at 3/33. The XBE SHA-256 was `ddc3b2768360d9fa22ab98a0cd1751770fff6bde4bce27b6955b668a002ada7a`. [Issue #29](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/29)
 
+On the same 128 MiB console, the LAN MCP client sorted 64 Activision games by recorded launches and all 6,760 library games by last-played time. Search and details matched independent reads of the Redux catalog and Omega launch database for the leading result of each query and for a game without recorded history. Offset pagination returned the same ranked rows. The history test XBE had SHA-256 `e2b77c862a2942762d71ac3a01cb8fb00e35c12b7cd89467b9dddddcf34c9bae`.
+
 ## Startup
 
 **➕ Xbox build identification.** The packaged splash shows the upstream Omega version and the fork commit ID and subject. The generated image matched the copy read back from the test Xbox. Its appearance during boot still needs a Cam Link capture. [Splash generator](tools/build_splash.py)

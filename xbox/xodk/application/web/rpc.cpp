@@ -391,6 +391,8 @@ std::string DispatchMcp(const std::string& body)
                    {"additionalProperties", {{"type", "array"}, {"items", {{"type", {"string", "null"}}}}}}}},
       {"field", {{"type", "string"}, {"description", "Field for filter_values; counts predict toggling each choice."}}},
       {"game_id", {{"type", "string"}, {"description", "ID from search for details or focus. Focus selects a cover on the current results wall."}}},
+      {"sort", {{"type", "string"}, {"enum", {"play_count", "last_played"}},
+                {"description", "Search only. Most launches or most recently launched first."}}},
       {"offset", {{"type", "integer"}, {"minimum", 0}}},
       {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}}};
     Json games = {{"name", "games"}, {"description", "Search the Xbox Games library, refine filters, show results on the TV or focus a cover."},

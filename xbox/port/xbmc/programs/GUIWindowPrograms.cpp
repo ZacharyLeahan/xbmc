@@ -422,6 +422,9 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     return static_cast<int>(it - keys.begin());
   };
   const auto action = args.at("action").get<std::string>();
+  const auto sort = args.value("sort", std::string{});
+  if (args.contains("sort") && (action != "search" || (sort != "last_played" && sort != "play_count")))
+    throw -32602;
   if (action == "filters")
     return {{"fields", keys}, {"unknown_value", nullptr}};
   Filters filters{};
@@ -520,6 +523,36 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   const bool details = action == "details";
   const auto id = details ? args.at("game_id").get<std::string>() : std::string{};
   if (!details && action != "search" && action != "show_results") throw -32602;
+  const auto history = ReadXboxPlayHistory();
+  auto playsFor = [&](const CFileItem& item) {
+    XboxPlayHistory result;
+    auto add = [&](const std::string& path) {
+      const auto it = history.find(StringUtils::ToLower(path));
+      if (it != history.end())
+      {
+        result.playCount += it->second.playCount;
+        result.lastPlayed = std::max(result.lastPlayed, it->second.lastPlayed);
+      }
+    };
+    add(item.GetPath());
+    const auto& variants = item.GetProperty("game.other");
+    if (variants.isArray())
+    {
+      std::set<std::string> seen{StringUtils::ToLower(item.GetPath())};
+      for (unsigned i = 0; i < variants.size(); ++i)
+      {
+        const auto path = variants[i]["path"].asString();
+        if (seen.insert(StringUtils::ToLower(path)).second) add(path);
+      }
+    }
+    return result;
+  };
+  auto row = [](const CFileItem& item, const XboxPlayHistory& plays) -> Json {
+    return {{"game_id", item.GetPath()}, {"title", item.GetLabel()}, {"play_count", plays.playCount},
+            {"last_played", plays.lastPlayed.empty() ? Json(nullptr) : Json(plays.lastPlayed)}};
+  };
+  struct RankedGame { const CFileItem* item; XboxPlayHistory plays; };
+  std::vector<RankedGame> ranked;
   for (const auto& item : *library)
   {
     if (item->m_bIsFolder) continue;
@@ -537,11 +570,29 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
       const auto& variants = item->GetProperty("game.other");
       for (unsigned i = 0; variants.isArray() && i < variants.size(); ++i)
         versions.push_back(variants[i]["path"].asString());
-      return {{"game_id", id}, {"title", item->GetLabel()}, {"attributes", attributes}, {"version_paths", versions}};
+      auto result = row(*item, playsFor(*item));
+      result["attributes"] = std::move(attributes);
+      result["version_paths"] = std::move(versions);
+      return result;
     }
     if (action != "show_results" && !Matches(*item, filters)) continue;
-    if (total++ >= offset && results.size() < static_cast<size_t>(limit))
-      results.push_back({{"game_id", item->GetPath()}, {"title", item->GetLabel()}});
+    if (!sort.empty())
+      ranked.push_back({item.get(), playsFor(*item)});
+    else if (total >= offset && results.size() < static_cast<size_t>(limit))
+      results.push_back(row(*item, playsFor(*item)));
+    ++total;
+  }
+  if (!ranked.empty())
+  {
+    std::sort(ranked.begin(), ranked.end(), [&](const RankedGame& a, const RankedGame& b) {
+      if (sort == "play_count" && a.plays.playCount != b.plays.playCount)
+        return a.plays.playCount > b.plays.playCount;
+      if (a.plays.lastPlayed != b.plays.lastPlayed)
+        return a.plays.lastPlayed > b.plays.lastPlayed;
+      return a.item->GetPath() < b.item->GetPath();
+    });
+    for (size_t i = offset; i < ranked.size() && results.size() < static_cast<size_t>(limit); ++i)
+      results.push_back(row(*ranked[i].item, ranked[i].plays));
   }
   if (details) throw std::runtime_error("Game ID not found");
   return {{"total", total}, {"offset", offset}, {"games", results}};

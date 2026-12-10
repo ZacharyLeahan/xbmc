@@ -93,6 +93,8 @@ In **Settings → Services → Control**, enable HTTP, then **Allow LAN MCP dash
 
 Call `games` with `{"action":"search","filters":{"genre":["Action","Racing"],"publisher":["Activision"]}}`. Use `filters` to list fields and `filter_values` with a field name and current filters to predict the count after toggling each value. Pass `null` as a choice to match missing metadata. Search and filter values accept `offset` and `limit` (1–50). Use `details` with a returned `game_id` for metadata and version paths. Use `show_results` with the same filters to display the wall, then `focus` with an ID from those results. IDs are the collection items' full paths and stay valid while those paths stay the same.
 
+Search and details return `last_played` (Xbox local date and time, or `null` when unknown) and `play_count` (recorded launches). Grouped titles combine the counts for their distinct installed paths and use the latest launch date. Pass `"sort":"play_count"` or `"sort":"last_played"` to search for the most played or most recently played games first. Filters apply before sorting and pagination.
+
 The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
 
 ### FTP and Games

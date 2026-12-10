@@ -220,6 +220,23 @@ std::string FindGameIcon(const std::string& launcher, uint32_t titleId)
   uint32_t offset, length;
   return file.Open(launcher) && FindXboxTitleImage(file, offset, length) ? launcher : std::string{};
 }
+
+template<typename Callback>
+void ReadLocalLaunches(Callback add)
+{
+  if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
+  {
+    auto query = Prepare(db.get(), "SELECT path,lastPlayed,COALESCE(playCount,1) FROM launches "
+                                   "LEFT JOIN launch_counts USING(path)");
+    if (!query)
+      query = Prepare(db.get(), "SELECT path,lastPlayed,1 FROM launches");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+    {
+      add(StringUtils::ToLower(Text(query.get(), 0)), Text(query.get(), 1), sqlite3_column_int(query.get(), 2));
+    }
+  }
+}
+
 }
 
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
@@ -293,19 +310,11 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
     while (icons && sqlite3_step(icons.get()) == SQLITE_ROW)
       games[StringUtils::ToLower(Text(icons.get(), 0))].nativeIcon = Text(icons.get(), 1);
   }
-  if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
-  {
-    auto query = Prepare(db.get(), "SELECT path,lastPlayed,COALESCE(playCount,1) FROM launches "
-                                   "LEFT JOIN launch_counts USING(path)");
-    if (!query)
-      query = Prepare(db.get(), "SELECT path,lastPlayed,1 FROM launches");
-    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
-    {
-      auto& game = games[StringUtils::ToLower(Text(query.get(), 0))];
-      game.lastPlayed = std::max(game.lastPlayed, Text(query.get(), 1));
-      game.playCount += sqlite3_column_int(query.get(), 2);
-    }
-  }
+  ReadLocalLaunches([&](const std::string& path, const std::string& date, int count) {
+    auto& game = games[path];
+    game.lastPlayed = std::max(game.lastPlayed, date);
+    game.playCount += count;
+  });
   for (auto& entry : games)
   {
     auto& release = entry.second.released;
@@ -788,6 +797,27 @@ void RememberXboxGameLaunch(const std::string& path)
     if (sqlite3_step(query.get()) != SQLITE_DONE)
       CLog::Log(LOGWARNING, "Xbox Games could not save launch history");
   }
+}
+
+std::map<std::string, XboxPlayHistory> ReadXboxPlayHistory()
+{
+  std::map<std::string, XboxPlayHistory> history;
+  if (auto db = Open("MyPrograms1.db", SQLITE_OPEN_READONLY))
+  {
+    auto query = Prepare(db.get(), "SELECT c00,lastPlayed,playCount FROM program WHERE c02='game' "
+                                   "AND (lastPlayed > '' OR playCount > 0)");
+    if (!query)
+      query = Prepare(db.get(), "SELECT c00,lastPlayed,0 FROM program WHERE c02='game' AND lastPlayed > ''");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      history.emplace(StringUtils::ToLower(Text(query.get(), 0)),
+                      XboxPlayHistory{Text(query.get(), 1), sqlite3_column_int(query.get(), 2)});
+  }
+  ReadLocalLaunches([&](const std::string& path, const std::string& date, int count) {
+    auto& record = history[path];
+    record.lastPlayed = std::max(record.lastPlayed, date);
+    record.playCount += count;
+  });
+  return history;
 }
 
 std::map<std::string, std::string> ReadGameLaunchTimes()
