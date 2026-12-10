@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "server.h"
+#include "Notifications.h"
 
 #include "filesystem/File.h"
 #include "utils/Base64.h"
@@ -74,7 +75,7 @@ void Reply(int fd,
     Send(fd, body.data(), body.size());
 }
 
-void Handle(int fd, const std::string& auth)
+void Handle(int& fd, const std::string& auth, Notifications& notifications, const std::string& cookie)
 {
   std::string request;
   char buf[8192];
@@ -103,9 +104,39 @@ void Handle(int fd, const std::string& auth)
     StringUtils::Trim(value);
     headers[key] = value;
   }
-  if (!auth.empty() && headers["authorization"] != auth)
-    return Reply(fd, "401 Unauthorized", {}, "WWW-Authenticate: Basic realm=\"Kodi\"\r\n");
   path = path.substr(0, path.find('?'));
+  bool upgrade = method == "GET" && path == "/jsonrpc" &&
+                 StringUtils::EqualsNoCase(headers["upgrade"], "websocket");
+  if (!auth.empty() && headers["authorization"] != auth)
+  {
+    auto cookies = StringUtils::Split(headers["cookie"], ";");
+    if (!upgrade || std::none_of(cookies.begin(), cookies.end(), [&](std::string& c) {
+          return StringUtils::Trim(c) == cookie;
+        }))
+      return Reply(fd, "401 Unauthorized", {}, "WWW-Authenticate: Basic realm=\"Kodi\"\r\n");
+  }
+  if (upgrade)
+  {
+    if (headers["origin"] != "http://" + headers["host"])
+      return Reply(fd, "403 Forbidden");
+    auto tokens = StringUtils::Split(headers["connection"], ",");
+    const auto& key = headers["sec-websocket-key"];
+    if (version != "HTTP/1.1" || headers["sec-websocket-version"] != "13" ||
+        std::none_of(tokens.begin(),tokens.end(),[](std::string& t) {
+          return StringUtils::EqualsNoCase(StringUtils::Trim(t),"upgrade");
+        }) || key.size() != 24 || Base64::Decode(key).size() != 16)
+      return Reply(fd, "400 Bad Request");
+    if (!notifications.HasRoom())
+      return Reply(fd, "503 Service Unavailable");
+    const auto response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
+                          Notifications::AcceptKey(key) + "\r\n\r\n";
+    if (Send(fd,response.data(),response.size()))
+    {
+      notifications.Adopt(fd);
+      fd = -1;
+    }
+    return;
+  }
   if (method == "POST" && path == "/jsonrpc")
   {
     if (headers.count("origin") && headers["origin"] != "http://" + headers["host"])
@@ -173,7 +204,7 @@ void Handle(int fd, const std::string& auth)
   const auto header =
       "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: " +
       (type == types.end() ? std::string("application/octet-stream") : type->second) +
-      "\r\nContent-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
+      "\r\n" + (!cookie.empty() && path == "/index.html" ? "Set-Cookie: " + cookie + "; Path=/jsonrpc; HttpOnly; SameSite=Strict\r\n" : "") + "Content-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
   if (!Send(fd, header.data(), header.size()) || method == "HEAD")
     return;
   ssize_t n;
@@ -234,6 +265,8 @@ void Start(int port, bool authenticate, const std::string& user, const std::stri
         if (bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 &&
             listen(fd, 6) == 0)
         {
+          Notifications notifications;
+          const auto cookie = auth.empty() ? std::string{} : Notifications::SessionCookie(auth);
           listeningPort = port;
           CLog::Log(LOGINFO, "Chorus2 listening on port {}", port);
           while (!stopping)
@@ -246,13 +279,14 @@ void Start(int port, bool authenticate, const std::string& user, const std::stri
               fcntl(client, F_SETFL, O_NONBLOCK);
               try
               {
-                Handle(client, auth);
+                Handle(client, auth, notifications, cookie);
               }
               catch (const std::exception&)
               {
                 Reply(client, "400 Bad Request");
               }
-              close(client);
+              if (client >= 0)
+                close(client);
             }
           }
         }

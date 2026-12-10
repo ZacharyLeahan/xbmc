@@ -10,7 +10,14 @@
 #include "application/Application.h"
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationVolumeHandling.h"
+#include "application/ApplicationPowerHandling.h"
+#include "guilib/GUIAudioManager.h"
+#include "guilib/GUIKeyboardFactory.h"
+#include "guilib/GUIWindow.h"
 #include "guilib/GUIComponent.h"
+#include "input/actions/Action.h"
+#include "input/actions/ActionIDs.h"
+#include "messaging/ApplicationMessenger.h"
 #include "guilib/GUIWindowManager.h"
 #include "playlists/PlayList.h"
 #include "server.h"
@@ -74,10 +81,60 @@ Json Movie(const CVideoInfoTag& tag, CVideoDatabase* db = nullptr)
   return item;
 }
 
+// Adapted from Team Kodi's Omega InputOperations.cpp.
+Json Input(const std::string& method, const Json& args)
+{
+  auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
+  if (method == "Input.SendText")
+  {
+    std::string text = Arg(args, "text", 0);
+    bool done = Arg(args, "done", 1, true);
+    if (!CGUIKeyboardFactory::SendTextToActiveKeyboard(text, done))
+    {
+      auto* window = windows.GetWindow(windows.GetActiveWindowOrDialog());
+      if (window)
+      {
+        CGUIMessage msg(GUI_MSG_SET_TEXT, 0, window->GetFocusedControlID());
+        msg.SetLabel(text);
+        msg.SetParam1(done);
+        CServiceBroker::GetAppMessenger()->SendGUIMessage(msg, window->GetID());
+      }
+    }
+    return "OK";
+  }
+  static const std::map<std::string,int> actions = {
+    {"Input.Left", ACTION_MOVE_LEFT}, {"Input.Right", ACTION_MOVE_RIGHT},
+    {"Input.Up", ACTION_MOVE_UP}, {"Input.Down", ACTION_MOVE_DOWN},
+    {"Input.Select", ACTION_SELECT_ITEM}, {"Input.Back", ACTION_NAV_BACK},
+    {"Input.ContextMenu", ACTION_CONTEXT_MENU}, {"Input.Info", ACTION_SHOW_INFO},
+    {"Input.ShowOSD", ACTION_SHOW_OSD}};
+  auto action = actions.find(method);
+  const bool osd = method == "Input.ExecuteAction" && Arg(args,"action",0) == "osd";
+  if (action == actions.end() && !osd && method != "Input.Home")
+    throw -32601;
+  auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
+  power->ResetScreenSaver();
+  if (!power->WakeUpScreenSaverAndDPMS())
+  {
+    power->ResetSystemIdleTimer();
+    if (method == "Input.Home")
+      CServiceBroker::GetAppMessenger()->PostMsg(TMSG_GUI_ACTIVATE_WINDOW, WINDOW_HOME, 0);
+    else
+    {
+      int id = osd ? ACTION_SHOW_OSD : action->second;
+      CServiceBroker::GetGUI()->GetAudioManager().PlayActionSound(id);
+      CServiceBroker::GetAppMessenger()->PostMsg(TMSG_GUI_ACTION, WINDOW_INVALID, -1, new CAction(id));
+    }
+  }
+  return "OK";
+}
+
 Json Methods(const std::string& method, const Json& args)
 {
   auto player = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
   auto& playlists = CServiceBroker::GetPlaylistPlayer();
+  if (method.rfind("Input.", 0) == 0)
+    return Input(method, args);
   if (method == "JSONRPC.Ping")
     return "pong";
   if (method == "Addons.GetAddons")

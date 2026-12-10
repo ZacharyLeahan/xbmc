@@ -1503,6 +1503,21 @@ bool CApplication::OnMessage(CGUIMessage& message)
 {
   switch (message.GetMessage())
   {
+#ifdef KODI_XODK_APPLICATION
+  case GUI_MSG_PLAYBACK_STARTED:
+  case GUI_MSG_PLAYBACK_PAUSED:
+  case GUI_MSG_PLAYBACK_RESUMED:
+  {
+    const bool paused = message.GetMessage() == GUI_MSG_PLAYBACK_PAUSED;
+    const char* event = paused ? "OnPause" :
+        message.GetMessage() == GUI_MSG_PLAYBACK_STARTED ? "OnPlay" : "OnResume";
+    CVariant data;
+    data["player"]["playerid"] = PLAYLIST::TYPE_VIDEO;
+    data["player"]["speed"] = paused ? 0 : 1;
+    CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, event, m_itemCurrentFile, data);
+    return true;
+  }
+#endif
   case GUI_MSG_PLAYBACK_ENDED:
   case GUI_MSG_PLAYBACK_STOPPED:
     // A replacement file can already be playing when an old stop message arrives.
@@ -1510,6 +1525,11 @@ bool CApplication::OnMessage(CGUIMessage& message)
     {
       GetComponent<CApplicationPlayer>()->ClosePlayer();
       CServiceBroker::GetJobManager()->UnPauseJobs();
+#ifdef KODI_XODK_APPLICATION
+      CVariant data;
+      data["end"] = message.GetMessage() == GUI_MSG_PLAYBACK_ENDED;
+      CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnStop", m_itemCurrentFile, data);
+#endif
       PlaybackCleanup();
       ResetCurrentItem();
     }

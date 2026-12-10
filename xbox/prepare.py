@@ -27,7 +27,13 @@ stage = xbox / "build" / f"src-{inventory}"
 for name, source in inputs.items():
     target = stage / name
     generated = None
-    if name == "media/splash.jpg":
+    if name == "addons/webinterface.default/js/kodi-webinterface.js":
+        # Share the HTTP listener and its authenticated origin with notifications.
+        original = source.read_bytes()
+        if original.count(b"socketsPort: 9090,") != 1:
+            raise ValueError("Review the upstream Chorus2 WebSocket port default")
+        generated = original.replace(b"socketsPort: 9090,", b"socketsPort: location.port || 80,")
+    elif name == "media/splash.jpg":
         generated = render(root)
     elif name.startswith("addons/resource.language.") and name.endswith("/resources/strings.po"):
         extra = xbox / "language" / (name.split("/")[1] + ".po")
