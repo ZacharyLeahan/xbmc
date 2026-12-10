@@ -52,7 +52,7 @@ checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tre
     bash xbox/xodk/application/build.sh
 
 With the [v0.1.11 release](https://github.com/kooscode/xodk/releases/tag/v0.1.11),
-the retail Xbox opened the 6,760-title Games wall, served FTP and played a local
+the retail Xbox opened the mixed-platform Games wall, served FTP and played a local
 movie with sound over HDMI. Stop returned to the movie library. The standalone
 event check passed all 32 blocked-wait trials in 64 MiB xemu.
 
@@ -91,7 +91,7 @@ Chorus2 receives playback and keyboard notifications over a WebSocket on the sam
 
 In **Settings → Services → Control**, enable HTTP, then **Allow LAN MCP dashboard access**. Choose **Show LAN MCP address** to see the endpoint. Configure a Streamable HTTP client with that numeric LAN URL (for example, `http://192.168.1.20:8080/mcp`) and the same HTTP Basic credentials as Chorus2. The Xbox accepts MCP revision `2025-11-25`. Call `tools/list` to discover `games` and `dashboard`. Call `dashboard` with `{"action":"status"}` (older clients can still call `dashboard_status` with empty arguments). It returns the active Kodi window ID, application version, volume, mute state and active players. Switching off MCP leaves Chorus2 available.
 
-Call `games` with `{"action":"search","filters":{"genre":["Action","Racing"],"publisher":["Activision"]}}`. Use `filters` to list fields and `filter_values` with a field name and current filters to predict the count after toggling each value. Pass `null` as a choice to match missing metadata. Search and filter values accept `offset` and `limit` (1–50). Use `details` with a returned `game_id` for metadata and version paths. Use `show_results` with the same filters to display the wall, then `focus` with an ID from those results. IDs are the collection items' full paths and stay valid while those paths stay the same.
+Call `games` with `{"action":"search","filters":{"genre":["Action","Racing"]}}`. Use `filters` to list fields and `filter_values` with a field name and current filters to predict the count after toggling each value. Pass `null` as a choice to match missing metadata. Search and filter values accept `offset` and `limit` (1–50). Use `details` with a returned `game_id` for metadata and version paths. Use `show_results` with the same filters to display the wall, then `focus` with an ID from those results. IDs are the collection items' full paths and stay valid while those paths stay the same.
 
 Search and details return `last_played` (Xbox local date and time, or `null` when unknown) and `play_count` (recorded launches). Grouped titles combine the counts for their distinct installed paths and use the latest launch date. Pass `"sort":"play_count"` or `"sort":"last_played"` to search for the most played or most recently played games first. Filters apply before sorting and pagination.
 
