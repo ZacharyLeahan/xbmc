@@ -34,6 +34,42 @@
 #include "video/VideoLibraryQueue.h"
 #include "windowing/WinSystem.h"
 
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+#include "programs/GUIWindowPrograms.h"
+
+namespace
+{
+constexpr char GameplaySaver[] = "screensaver.xbmc.builtin.gameplay";
+}
+
+bool CApplicationPowerHandling::HandleGameplaySaverAction(const CAction& action)
+{
+  if (!m_screensaverActive || m_dpmsIsActive || m_screensaverIdInUse != GameplaySaver)
+    return false;
+  auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+  auto* games = wm.GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
+  if (!games || wm.GetActiveWindow() != WINDOW_PROGRAMS || !games->BrowsingGameplay())
+    return false;
+  switch (action.GetID())
+  {
+    case ACTION_MOVE_LEFT:
+    case ACTION_MOVE_RIGHT:
+      return games->OnAction(action);
+    case ACTION_SELECT_ITEM:
+    case ACTION_SHOW_INFO:
+    case ACTION_QUEUE_ITEM:
+    case ACTION_SHOW_FULLSCREEN:
+      m_keepGameplayOnWake = true;
+      WakeUpScreenSaverAndDPMS();
+      m_keepGameplayOnWake = false;
+      if (!m_screensaverActive)
+        games->OnAction(action);
+      return true;
+  }
+  return false;
+}
+#endif
+
 void CApplicationPowerHandling::ResetScreenSaver()
 {
   // reset our timers
@@ -148,6 +184,20 @@ bool CApplicationPowerHandling::WakeUpScreenSaver(bool bPowerOffKeyPressed /* = 
     m_iScreenSaveLock = 0;
     ResetScreenSaverTimer();
 
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+    if (m_screensaverIdInUse == GameplaySaver)
+    {
+      auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+      if (!m_keepGameplayOnWake && wm.GetActiveWindow() == WINDOW_PROGRAMS)
+      {
+        wm.GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS)->StopGameplayBrowser();
+        if (m_gameplaySaverOpenedGames)
+          wm.PreviousWindow();
+      }
+      m_gameplaySaverOpenedGames = false;
+      return true;
+    }
+#endif
     if (m_screensaverIdInUse == "visualization")
     {
       // we can just continue as usual from vis mode
@@ -318,6 +368,29 @@ void CApplicationPowerHandling::ActivateScreenSaver(bool forceType /*= false */)
   if (m_screensaverIdInUse == "screensaver.xbmc.builtin.dim" ||
       m_screensaverIdInUse == "screensaver.xbmc.builtin.black" || m_screensaverIdInUse.empty())
   {
+    return;
+  }
+  else if (m_screensaverIdInUse == "screensaver.xbmc.builtin.gameplay")
+  {
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+    auto& wm = CServiceBroker::GetGUI()->GetWindowManager();
+    auto* games = wm.GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
+    const auto profiles = CServiceBroker::GetSettingsComponent()->GetProfileManager();
+    if (games && !wm.HasModalDialog(false) && wm.GetActiveWindow() != WINDOW_LOGIN_SCREEN &&
+        profiles->GetCurrentProfile().getLockMode() == LOCK_MODE_EVERYONE &&
+        !(appPlayer && appPlayer->IsPlayingVideo()))
+    {
+      m_gameplaySaverOpenedGames = wm.GetActiveWindow() != WINDOW_PROGRAMS;
+      if (m_gameplaySaverOpenedGames)
+        wm.ActivateWindow(WINDOW_PROGRAMS, "consoles://platforms/all/");
+      if (wm.GetActiveWindow() == WINDOW_PROGRAMS && games->StartGameplayBrowser(true))
+        return;
+      if (m_gameplaySaverOpenedGames && wm.GetActiveWindow() == WINDOW_PROGRAMS)
+        wm.PreviousWindow();
+      m_gameplaySaverOpenedGames = false;
+    }
+#endif
+    m_screensaverIdInUse = "screensaver.xbmc.builtin.dim";
     return;
   }
   else if (CServiceBroker::GetAddonMgr().GetAddon(m_screensaverIdInUse, m_pythonScreenSaver,

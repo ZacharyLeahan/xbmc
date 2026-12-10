@@ -61,6 +61,8 @@ To reach Kodi outside your home with an SSH-enabled build, open **Settings → S
 
 ## Project credits
 
+Team Kodi and the Really Slick authors provide the graphical screensaver references. The Xbox guide lists the adaptations, source revisions, licenses and controller behavior. [Xbox screensavers](xbox/SCREENSAVERS.md)
+
 The ES-DE team’s interactive scraper guided our match-review workflow. ES-DE credits Aloshi for the original EmulationStation. Rocky5 and contributors established two Xbox precedents we use: bulk artwork and video installation in XBMC4Gamers, and per-console media packs with focus-triggered playback in XBMC-Emustation. Omega implements its own decoder checks, grouped-version accounting and missing-media export. [ES-DE credits and comparison](xbox/ES-DE-PARITY.md) · [XBMC4Gamers installer](https://github.com/Rocky5/XBMC4Gamers/blob/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts/XBMC4Gamers%20Extras/Run%20Artwork%20Installer/resources/lib/default.py) · [XBMC-Emustation preview player](https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/auto_play_preview.py)
 
 * Jez500 and Team Kodi provide the Chorus2 browser UI. Cameron Malone’s MicroLink supplies the embedded control handshake, peer access rules and Daniel Hope’s WireGuard driver for lwIP. The Xbox uses Koos’s XODK network stack. [Chorus2](https://github.com/xbmc/chorus2) · [MicroLink](https://github.com/CamM2325/microlink/tree/ebfd26ac770422f84492756efc298a11363d0f30) · [WireGuard for lwIP](https://github.com/smartalock/wireguard-lwip) · [XODK](https://github.com/kooscode/xodk)

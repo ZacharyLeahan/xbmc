@@ -19,7 +19,9 @@ class CGamePreview
 public:
   CGamePreview();
   ~CGamePreview();
-  void Focus(const CFileItem* item);
+  void Focus(const CFileItem* item, bool immediate = false);
+  bool Finished() const { return m_frames && m_frames->ended; }
+  bool Played() const { return m_frames && m_frames->serial != 0; }
   bool Draw(const std::string& path, const CRect& bounds);
   unsigned FrameFor(const std::string& path) const
   {

@@ -1,0 +1,9 @@
+<addon provider-name="Team Kodi" id="screensaver.xbmc.builtin.asterwave" name="AsterWave" version="1.0.0">
+  <extension point="xbmc.ui.screensaver" library="dummy.so" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">AsterWave screensaver</summary>
+    <platform>all</platform>
+    <source>https://github.com/xbmc/screensaver.asterwave</source>
+    <license>GPL-2.0-or-later</license>
+  </extension>
+</addon>

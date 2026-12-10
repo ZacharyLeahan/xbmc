@@ -8,6 +8,7 @@
 
 #include "GUIWindowVisualisation.h"
 
+#include "cores/XboxMusic.h"
 #include "GUIInfoManager.h"
 #include "GUIUserMessages.h"
 #include "ServiceBroker.h"
@@ -62,6 +63,8 @@ bool CGUIWindowVisualisation::OnAction(const CAction &action)
     CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_MUSIC_OSD);
     return true;
 
+  case ACTION_NAV_BACK:
+  case ACTION_PREVIOUS_MENU:
   case ACTION_SHOW_GUI:
     // save the settings
     CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
@@ -214,6 +217,18 @@ void CGUIWindowVisualisation::FrameMove()
   if (m_lockedTimer.IsRunning() && m_lockedTimer.GetElapsedSeconds() > START_FADE_LENGTH)
   {
     m_lockedTimer.Stop();
+  }
+  const bool levels = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
+      CSettings::SETTING_MUSICPLAYER_VISUALISATION) == "visualization.xbox.levels";
+  const auto peaks = CXboxMusic::Levels();
+  for (int channel = 0; channel < 2; ++channel)
+  {
+    auto* bar = GetControl(9010 + channel);
+    if (bar)
+    {
+      bar->SetVisible(levels && peaks[channel] > 0);
+      bar->SetWidth(1280.0f * peaks[channel]);
+    }
   }
   CGUIWindow::FrameMove();
 }

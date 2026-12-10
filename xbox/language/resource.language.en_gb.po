@@ -414,3 +414,15 @@ msgstr ""
 msgctxt "#39659"
 msgid "Turn remote access on or off. While connected, scan the code to open Chorus2 on your phone."
 msgstr ""
+
+msgctxt "#39467"
+msgid "Browse gameplay"
+msgstr ""
+
+msgctxt "#39468"
+msgid "Left / Right  Browse     A  Play     Y  Show in Games     B  Back"
+msgstr ""
+
+msgctxt "#39469"
+msgid "No playable previews in these results."
+msgstr ""

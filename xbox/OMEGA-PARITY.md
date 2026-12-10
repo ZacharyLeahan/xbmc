@@ -21,6 +21,7 @@ Keep the regular Home layout intact during the test. Use a temporary route to th
 
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |
+| **➕ Fork addition** | Browse local gameplay from the idle screensaver and launch the highlighted game. | The Xbox uses the existing Interface screensaver picker, wait time and audio inhibition setting. The graphical effects have Xbox-specific renderers. [Screensaver coverage and credits](SCREENSAVERS.md) |
 | **➕ Fork addition** | Audit local media from the Games side menu | Team Kodi supplies the Estuary menu and selection dialog conventions. The Xbox port adds original-console media-pack lookup, bulk confirmation and an export of missing media. [Xbox implementation](port/xbmc/programs/GamePreviewRepair.cpp) · [Hardware audit](ES-DE-PARITY.md#repair-a-gameplay-preview) |
 | **➕ Fork addition** | Launch original Xbox games and ports from Estuary | The Games wall launches installed XBE files on the original console and can group a native port and an emulated version under one cover. Stock Windows Omega provides its own game subsystem. The original-Xbox executable launcher is part of this fork. [Windows reference](https://github.com/xbmc/xbmc/tree/21.3-Omega/xbmc/games) · [Xbox launcher](port/xbmc/programs/GUIWindowPrograms.cpp) |
 | **➕ Fork addition** | Transfer files to Xbox drives while Kodi is running | The fork ships an opt-in incoming FTP server. Physical tests covered uploads, renames and resumed downloads beyond 2 GiB. [Upstream network services](https://github.com/xbmc/xbmc/tree/21.3-Omega/xbmc/network) · [Xbox FTP server](xodk/application/ftp/ftp_server.cpp) |
@@ -48,6 +49,10 @@ A combined genre and publisher search returned the predicted count. Every ID and
 ## Public MCP from the Xbox
 
 Kodi opened its own ngrok SSH tunnel. Over public HTTPS, the Python MCP client discovered both tools and returned matching games for a publisher-only search. Anonymous requests to `/mcp` returned 401 and `/jsonrpc` returned 404. Reconnect after network loss and performance on a 64 MiB console remain open. [Hardware result and merged implementation](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/32) · [Pairing instructions](tools/xssh-xodk/README.md)
+
+## Music playback
+
+🟡 **Local MP3 and full-screen visualisation.** On a 128 MiB xemu guest, a 44.1 kHz stereo MP3 opened Omega’s Visualisation window with **Switch to visualisation on playback** enabled. Framebuffer captures showed the upper and lower meters responding to their respective channel and clearing during silence. Back returned to Home during playback. A second run with the switch disabled played the track in the browser. Physical Xbox audio output and controller navigation remain unverified. [Playback instructions](SCREENSAVERS.md#play-an-mp3-with-stereo-levels)
 
 ## Startup
 

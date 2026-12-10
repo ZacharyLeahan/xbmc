@@ -51,3 +51,8 @@ When crediting another project, record which files, assets or behavior were used
 | [yyjson](https://github.com/ibireme/yyjson) and [cJSON](https://github.com/DaveGamble/cJSON/tree/c859b25da02955fef659d658b8f324b5cde87be3) | XODK’s JSON interface reads registration and peer updates. MicroLink’s access-rule parser consumes cJSON. |
 | [Project Nayuki](https://github.com/nayuki/QR-Code-generator) and [libspng](https://github.com/randy408/libspng) | Encode the approval and Chorus2 URLs as QR codes and write PNGs for Estuary. |
 | [Tailscale](https://github.com/tailscale/tailscale) | Protocol reference and official Go test client used to verify remote access. |
+
+
+## Local music playback
+
+The Xbox MP3 player uses David Reid’s [dr_mp3](https://github.com/mackron/dr_libs/blob/dfbebc36e7a17a0f9511798c1bd77d96f0e74413/dr_mp3.h), which offers the Unlicense or MIT No Attribution (MIT-0). The bundled minimp3 decoder carries a CC0 dedication. The [vendored header](port/lib/dr_mp3.h) contains both notices.

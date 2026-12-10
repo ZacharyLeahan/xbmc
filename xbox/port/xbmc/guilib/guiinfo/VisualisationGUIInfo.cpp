@@ -32,28 +32,8 @@ bool CVisualisationGUIInfo::InitCurrentItem(CFileItem *item)
 
 bool CVisualisationGUIInfo::GetLabel(std::string& value, const CFileItem *item, int contextWindow, const CGUIInfo &info, std::string *fallback) const
 {
-#if 0
   switch (info.m_info)
   {
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-    // VISUALISATION_*
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-    case VISUALISATION_PRESET:
-    {
-      CGUIMessage msg(GUI_MSG_GET_VISUALISATION, 0, 0);
-      CServiceBroker::GetGUI()->GetWindowManager().SendMessage(msg);
-      if (msg.GetPointer())
-      {
-        CGUIVisualisationControl* viz = static_cast<CGUIVisualisationControl*>(msg.GetPointer());
-        if (viz)
-        {
-          value = viz->GetActivePresetName();
-          URIUtils::RemoveExtension(value);
-          return true;
-        }
-      }
-      break;
-    }
     case VISUALISATION_NAME:
     {
       ADDON::AddonPtr addon;
@@ -67,7 +47,6 @@ bool CVisualisationGUIInfo::GetLabel(std::string& value, const CFileItem *item, 
       break;
     }
   }
-#endif
 
   return false;
 }
@@ -79,43 +58,13 @@ bool CVisualisationGUIInfo::GetInt(int& value, const CGUIListItem *gitem, int co
 
 bool CVisualisationGUIInfo::GetBool(bool& value, const CGUIListItem *gitem, int contextWindow, const CGUIInfo &info) const
 {
-#if 0
-  switch (info.m_info)
+  if (info.m_info == VISUALISATION_ENABLED)
   {
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-    // VISUALISATION_*
-    ///////////////////////////////////////////////////////////////////////////////////////////////
-    case VISUALISATION_LOCKED:
-    {
-      CGUIMessage msg(GUI_MSG_GET_VISUALISATION, 0, 0);
-      CServiceBroker::GetGUI()->GetWindowManager().SendMessage(msg);
-      if (msg.GetPointer())
-      {
-        CGUIVisualisationControl *pVis = static_cast<CGUIVisualisationControl*>(msg.GetPointer());
-        value = pVis->IsLocked();
-        return true;
-      }
-      break;
-    }
-    case VISUALISATION_ENABLED:
-    {
-      value = !CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(CSettings::SETTING_MUSICPLAYER_VISUALISATION).empty();
-      return true;
-    }
-    case VISUALISATION_HAS_PRESETS:
-    {
-      CGUIMessage msg(GUI_MSG_GET_VISUALISATION, 0, 0);
-      CServiceBroker::GetGUI()->GetWindowManager().SendMessage(msg);
-      if (msg.GetPointer())
-      {
-        CGUIVisualisationControl* viz = static_cast<CGUIVisualisationControl*>(msg.GetPointer());
-        value = (viz && viz->HasPresets());
-        return true;
-      }
-      break;
-    }
+    value = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
+        CSettings::SETTING_MUSICPLAYER_VISUALISATION) == "visualization.xbox.levels";
+    return true;
   }
-#endif
+
 
   return false;
 }

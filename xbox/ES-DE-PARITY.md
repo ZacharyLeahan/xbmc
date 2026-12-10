@@ -25,6 +25,12 @@ For remote use of the same console, the Xbox also serves the Chorus2 movie UI to
 
 **Bulk audit on the physical Xbox.** The XODK player decoded every thumbnail and found playable previews for most tiles, including clips supplied by grouped versions. The CSV and dashboard agreed on which missing previews had local candidates. A separate four-title test offered four exact matches. One confirmation saved two covers and two clips. Cam Link showed both repaired tiles playing as focus moved between them. Two competing clips for a third title stayed in review. The original catalog was restored and verified byte-for-byte before the full-library retest.
 
+## Browse gameplay from the Games wall
+
+ES-DE lets players skip clips in its video screensaver, launch the game on screen or jump to its library entry. Omega applies that idea to the current Games results. Open the side menu and choose **Browse gameplay**. Left and Right step through the shuffled games, A uses the regular launch and version chooser, Y highlights the game on the wall, and B returns to the starting tile. Clips use the existing muted preview decoder. Each grouped game occupies one place in the shuffle. [Official ES-DE walkthrough](https://www.youtube.com/watch?v=0N0suM40Lrs&t=135s) · [Xbox Games implementation](port/xbmc/programs/GUIWindowPrograms.cpp)
+
+**Physical Xbox check.** The Cam Link showed moving clips on the Games wall. Right switched games, Left returned to the previous clip, Y highlighted that game on the wall, and B restored the starting selection. A separate run opened the Xbox platform, played a preview and launched a native title. The multi-version chooser uses the existing Games launch path and still needs a separate browser test.
+
 ## View a game’s media full screen
 
 | ES-DE on Windows | Omega today and evidence | Gap |
