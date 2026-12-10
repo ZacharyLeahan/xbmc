@@ -10,6 +10,13 @@ Open **Games → All games → Audit game media** from the side menu to check in
 
 Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
 
+### Design principles
+
+- Show one cover per game. When multiple versions are installed, offer a choice at launch and remember the selection. Start a preview when focus settles and stop it when the player moves on.
+- Keep filters checked across fields. Match any selected value within a field and every selected field. Show the resulting game count before selection.
+- Measure controller response and time to the first page of covers separately on a stock 64 MiB configuration.
+- Pin tested SDK revisions. Revisit local fixes when updating either SDK and send generally useful fixes upstream with a small reproduction.
+
 ## Getting started
 
 Install it alongside your existing dashboard. Native 720p menus are opt-in. The current XODK build passed five movie stop/resume cycles on a physical Xbox and returned to Redux with an idle FTP client and during a download. A separate NXDK build is available for comparison.
