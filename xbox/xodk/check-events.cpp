@@ -6,19 +6,34 @@
 #include <cstdio>
 #include <thread>
 
+namespace
+{
+void WriteResult(const char* text)
+{
+  if (auto* file = std::fopen("D:\\kodi-event-check.txt", "w"))
+  {
+    std::fputs(text, file);
+    std::fclose(file);
+  }
+}
+} // namespace
+
 int main()
 {
   using namespace std::chrono_literals;
   using Clock = std::chrono::steady_clock;
+  WriteResult("running=initial-timeout\n");
   CEvent event;
   const auto start = Clock::now();
   const bool timedOut = !event.Wait(20ms);
   const auto timeoutMs = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start);
+  WriteResult("running=pre-signaled-auto-reset\n");
   event.Set();
   const bool preSignaled = event.Wait(0ms) && !event.Wait(0ms);
 
   unsigned int passed = 0;
   long long maxWakeMs = 0;
+  WriteResult("running=blocked-wake-reset\n");
   for (unsigned int trial = 0; trial < 32; ++trial)
   {
     bool woke = false;
@@ -49,10 +64,6 @@ int main()
                 "timeout=%d timeoutMs=%lld preSignaled=%d blockedWakeReset=%u/32 maxWakeMs=%lld\n",
                 timedOut, static_cast<long long>(timeoutMs.count()), preSignaled, passed, maxWakeMs);
   ::printf("%s", result);
-  if (auto* file = std::fopen("D:\\kodi-event-check.txt", "w"))
-  {
-    std::fputs(result, file);
-    std::fclose(file);
-  }
+  WriteResult(result);
   return !(timedOut && timeoutMs >= 15ms && preSignaled && passed == 32);
 }
