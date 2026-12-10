@@ -85,7 +85,7 @@ Launch the XODK application alongside your dashboard. Under **Settings → Servi
 
 Once the web server is listening, a QR code appears on the Control page. Scan it from a phone on the same LAN to open Movies in Chorus2, or enter `http://<xbox-ip>:<port>/#movies`. The code contains the LAN address and port. The browser prompts for your Kodi credentials when authentication is enabled. Pick a movie and tap **Play**. On a phone-sized screen, open the **Remote** icon in the top bar for the pause and play controls. The console supplies the movies and artwork from its Kodi library.
 
-Use the directional pad in **Remote** to navigate the Xbox menus. To search the Games library, open **Games → All games → Filter → Title**. When the Xbox opens its search keyboard, Chorus2 opens a text box on the phone. Enter a title and apply the filter on the Xbox.
+Use the directional pad in **Remote** to navigate the Xbox menus. To search the Games library, open **Play → All games → Filter → Title**. When the Xbox opens its search keyboard, Chorus2 opens a text box on the phone. Enter a title and apply the filter on the Xbox.
 
 Chorus2 receives playback and keyboard notifications over a WebSocket on the same port. Pausing or resuming with the Xbox controller updates the browser's Now Playing controls. Disabling **Allow remote control via HTTP** closes the connection. After enabling it again, reload Chorus2 to reconnect. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
 
@@ -128,7 +128,7 @@ sends credentials and file contents in clear text, so use it on a trusted LAN.
 Before uploading a large movie, a client can issue `AVBL /F` to read the free bytes on F.
 When resuming an interrupted upload, use `SIZE` to find the remote file length.
 
-From Home, choose **Games → All games** for the mixed library, or choose a platform logo to browse that system. Selecting a title with multiple installed versions opens a launcher chooser. See [Games library and artwork setup](GAMES-ARTWORK.md) to index emulator installations.
+From Home, choose **Play → All games** for the mixed library, or choose a platform logo to browse that system. Selecting a title with multiple installed versions opens a launcher chooser. See [Games library and artwork setup](GAMES-ARTWORK.md) to index emulator installations.
 
 For native Xbox titles, Omega looks in the Games folders on E, F and G until you configure a Programs source named
 **Games**. To choose a folder with the controller, open the Games wall's left menu and select
