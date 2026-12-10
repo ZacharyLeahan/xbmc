@@ -41,6 +41,8 @@ To reach Kodi outside your home with an SSH-enabled build, open **Settings → S
 
 **Chorus2 over Tailscale (XODK development build).** Connect the Xbox from **Settings → Services → Remote access → Set up Tailscale**. A phone on the same tailnet can then open Chorus2 away from home while Kodi runs. [TV and phone setup](xbox/README.md#tailscale-phone-setup) · [Hardware results](xbox/OMEGA-PARITY.md#chorus2-over-tailscale)
 
+**Chorus2 over Tailscale (XODK development build).** Connect the Xbox from **Settings → Services → Remote access → Set up Tailscale**. A phone on the same tailnet can then open Chorus2 away from home while Kodi runs. [TV and phone setup](xbox/README.md#tailscale-phone-setup) · [Hardware results](xbox/OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ## Feature comparisons
 
 | Reference | What we compare |
