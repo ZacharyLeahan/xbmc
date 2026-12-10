@@ -31,6 +31,8 @@ Keep the regular Home layout intact during the test. Use a temporary route to th
 
 The Xbox controller disabled HTTP under **Settings → Services → Control**. Port 8080 became unreachable while the FTP greeting on port 21 remained available. Re-enabling HTTP restored the Chorus2 page and JSON-RPC ping. A second LAN run used Playwright WebKit with the iPhone 13 device profile. It displayed 13 movie cards. Tapping a title, Play and the Remote page controls started, paused and resumed the movie on the physical Xbox. Two paused readings four seconds apart both showed 8.725 seconds. After resume the clock advanced to 14.250 seconds. The browser and Cam Link HDMI output were recorded together. Physical iPhone Safari acceptance remains open. The installed test XBE had SHA-256 `b6bcca8c3dba003da91f3e5f4e722ea321a21d8363aa51f4a179c68d806aaf4f`. [Xbox setup](README.md#chorus2-movie-control-over-the-lan) · [Upstream Chorus2](../addons/webinterface.default)
 
+The Control page on the 128 MiB physical Xbox displayed **Scan to open Chorus2** when HTTP was listening. Decoding the Cam Link frame yielded the console's LAN Movies URL. The code disappeared with HTTP disabled and decoded to the same URL after re-enabling it. WebKit using the iPhone 13 profile opened the decoded URL and displayed all 13 movies after authentication. A phone camera scan remains open. The QR test XBE had SHA-256 `7cfbeffadf15d2d10ba00e9e40e8b76ef8469312083282de70550711be64ba1f`.
+
 ## Startup
 
 **➕ Xbox build identification.** The packaged splash shows the upstream Omega version and the fork commit ID and subject. The generated image matched the copy read back from the test Xbox. Its appearance during boot still needs a Cam Link capture. [Splash generator](tools/build_splash.py)

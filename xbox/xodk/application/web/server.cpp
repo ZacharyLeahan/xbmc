@@ -26,6 +26,7 @@ namespace
 {
 std::thread listener;
 std::atomic<bool> stopping{true};
+std::atomic<int> listeningPort{0};
 struct Job
 {
   std::string input, output;
@@ -198,6 +199,19 @@ void Process()
   }
 }
 
+std::string ListeningAuthority()
+{
+  int port = listeningPort.load();
+  if (!port || stopping)
+    return {};
+  xodk_network_interface_addresses addresses{};
+  xodk_network_get_addresses(&addresses);
+  char address[XODK_IPV4_ADDRESS_TEXT_BYTES];
+  if (!addresses.link_up || std::string(xodk_network_format_address(addresses.address, address)) == "0.0.0.0")
+    return {};
+  return std::string(address) + ":" + std::to_string(port);
+}
+
 void Start(int port, bool authenticate, const std::string& user, const std::string& password)
 {
   if (listener.joinable() || port <= 0 || port > 65535 || (authenticate && password.empty()))
@@ -220,6 +234,7 @@ void Start(int port, bool authenticate, const std::string& user, const std::stri
         if (bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 &&
             listen(fd, 6) == 0)
         {
+          listeningPort = port;
           CLog::Log(LOGINFO, "Chorus2 listening on port {}", port);
           while (!stopping)
           {
@@ -243,6 +258,7 @@ void Start(int port, bool authenticate, const std::string& user, const std::stri
         }
         else
           CLog::Log(LOGERROR, "Chorus2 could not listen on port {}", port);
+        listeningPort = 0;
         close(fd);
       });
 }

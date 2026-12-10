@@ -334,3 +334,7 @@ msgstr ""
 msgctxt "#39466"
 msgid "Looking for matches in installed media packs"
 msgstr ""
+
+msgctxt "#39640"
+msgid "Scan to open Chorus2"
+msgstr ""

@@ -1520,7 +1520,6 @@ addons/skin.estuary/xml/MyWeather.xml
 addons/skin.estuary/xml/PlayerControls.xml
 addons/skin.estuary/xml/Pointer.xml
 addons/skin.estuary/xml/Settings.xml
-addons/skin.estuary/xml/SettingsCategory.xml
 addons/skin.estuary/xml/SettingsProfile.xml
 addons/skin.estuary/xml/SettingsScreenCalibration.xml
 addons/skin.estuary/xml/SettingsSystemInfo.xml

@@ -42,7 +42,11 @@
 #include "settings/AdvancedSettings.h"
 #include "settings/SettingsComponent.h"
 #include "settings/windows/GUIWindowSettings.h"
+#ifdef KODI_XODK_APPLICATION
+#include "ChorusSettings.h"
+#else
 #include "settings/windows/GUIWindowSettingsCategory.h"
+#endif
 #include "threads/SingleLock.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
@@ -142,7 +146,11 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIWindowFileManager);
   Add(new CGUIWindowSettings);
   Add(new CGUIWindowSystemInfo);
+#ifdef KODI_XODK_APPLICATION
+  Add(new CChorusSettings);
+#else
   Add(new CGUIWindowSettingsCategory);
+#endif
   Add(new CGUIWindowVideoNav);
   Add(new CGUIWindowVideoPlaylist);
   Add(new CGUIWindowLoginScreen);

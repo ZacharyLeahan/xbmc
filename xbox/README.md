@@ -81,7 +81,7 @@ includes the longest observed wake time in whole milliseconds.
 
 Launch the XODK application alongside your dashboard. Under **Settings → Services → Control**, set a web server password and enable **Allow remote control via HTTP**. The default username is `kodi` and the default port is `8080`.
 
-On the same LAN, open `http://<xbox-ip>:8080/#movies`. Pick a movie and tap **Play**. On a phone-sized screen, open the **Remote** icon in the top bar for the pause and play controls. The console supplies the movies and artwork from its Kodi library. Chorus2 uses HTTP polling for player updates. Disable **Allow remote control via HTTP** to stop the listener. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
+Once the web server is listening, a QR code appears on the Control page. Scan it from a phone on the same LAN to open Movies in Chorus2, or enter `http://<xbox-ip>:<port>/#movies`. The code contains the LAN address and port. The browser prompts for your Kodi credentials when authentication is enabled. Pick a movie and tap **Play**. On a phone-sized screen, open the **Remote** icon in the top bar for the pause and play controls. The console supplies the movies and artwork from its Kodi library. Chorus2 uses HTTP polling for player updates. Disable **Allow remote control via HTTP** to stop the listener. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
 
 ### FTP and Games
 
