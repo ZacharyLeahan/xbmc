@@ -9,7 +9,6 @@
 #include "life/types.h"
 
 #include <cassert>
-#include <cstring>
 namespace
 {
 struct Cell
@@ -127,10 +126,9 @@ void Animation::SetDefaults()
 
 void Animation::SeedGrid()
 {
-  memset(m_grid.cells, 0, m_grid.width * m_grid.height * sizeof(Cell));
+  std::fill_n(m_grid.cells, m_grid.width * m_grid.height, Cell{CRGBA(0, 0, 0, 0), 0, DEAD, DEAD});
   for (int i = 0; i < m_grid.width * m_grid.height; i++)
   {
-    m_grid.cells[i].lifetime = 0;
     if (rand() % 4 == 0)
     {
       m_grid.cells[i].state = ALIVE;

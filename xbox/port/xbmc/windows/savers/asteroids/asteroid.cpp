@@ -28,6 +28,8 @@ void CAsteroid::Update(f32 dt, int width, int height)
 {
   switch (m_State)
   {
+    case AS_NONE:
+      return;
     case AS_ACTIVE:
       m_Pos += m_Vel * dt;
       m_Rot += m_RotVel * dt;
