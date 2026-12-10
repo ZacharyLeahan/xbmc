@@ -1,0 +1,9 @@
+sdk,runtime,case,result,munmap_return,page_reserved,suffix_committed,first_reservation_free
+v0.1.11,stock,partial,FAIL,0,0,0,
+v0.1.11,stock,cross-reservation,FAIL,0,0,1,1
+v0.1.11,fixed,partial,PASS,0,1,1,
+v0.1.11,fixed,cross-reservation,PASS,0,1,1,1
+v0.1.13,stock,partial,FAIL,0,0,0,
+v0.1.13,stock,cross-reservation,FAIL,0,0,1,1
+v0.1.13,fixed,partial,PASS,0,1,1,
+v0.1.13,fixed,cross-reservation,PASS,0,1,1,1
