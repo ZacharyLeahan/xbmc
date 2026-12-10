@@ -78,6 +78,8 @@ private:
   bool m_subtitleSettingsChanged{false};
   std::atomic<bool> m_checkCaption{true};
   int64_t m_captionFrom{0}, m_captionUntil{0};
+  friend class CXboxMusic;
+  std::shared_ptr<class CXboxMusic> m_music;
   friend class CXboxMpeg2;
   std::shared_ptr<class CXboxMpeg2> m_mpeg2;
   friend class CXboxMP4;

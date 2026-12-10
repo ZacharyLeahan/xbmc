@@ -1,0 +1,9 @@
+<addon provider-name="spiff" id="screensaver.xbmc.builtin.greynetic" name="Greynetic" version="1.0.0">
+  <extension point="xbmc.ui.screensaver" library="dummy.so" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Draw random color rectangles</summary>
+    <platform>all</platform>
+    <source>https://github.com/xbmc/screensaver.greynetic</source>
+    <license>GPL-2.0-or-later</license>
+  </extension>
+</addon>

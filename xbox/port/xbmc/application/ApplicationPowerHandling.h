@@ -30,11 +30,16 @@ class CSetting;
  * \brief Class handling application support for screensavers, dpms and shutdown timers.
  */
 
+class CAction;
+
 class CApplicationPowerHandling : public IApplicationComponent
 {
   friend class CApplication;
 
 public:
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  bool HandleGameplaySaverAction(const CAction& action);
+#endif
   bool IsInScreenSaver() const { return m_screensaverActive; }
   bool IsScreenSaverInhibited() const;
   void ResetScreenSaver();
@@ -88,6 +93,10 @@ protected:
   bool m_bResetScreenSaver = false;
   ADDON::AddonPtr
       m_pythonScreenSaver; // @warning: Fallback for Python interface, for binaries not needed!
+#if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  bool m_gameplaySaverOpenedGames{false};
+  bool m_keepGameplayOnWake{false};
+#endif
   bool m_screensaverActive = false;
   // -1 = failed, 0 = locked, 1 = unlocked, 2 = check in progress
   int m_iScreenSaveLock = 0;

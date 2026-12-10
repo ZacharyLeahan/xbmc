@@ -161,6 +161,11 @@
                         <label>$LOCALIZE[653]</label>
                         <visible>[String.IsEqual(Container.FolderPath,xboxgames://installed/) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
                     </control>
+                    <control type="button" id="636">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$LOCALIZE[39467]</label>
+                        <visible>String.IsEqual(Container.Property(XboxMediaAudit),true)</visible>
+                    </control>
                     <control type="button" id="635">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[39453]</label>
@@ -244,6 +249,29 @@
                 <align>center</align><aligny>center</aligny><font>font60</font>
                 <textcolor>white</textcolor>
                 <label>$INFO[ListItem.SortLetter]</label>
+            </control>
+        </control>
+        <control type="group">
+            <visible>String.IsEqual(Window.Property(BrowseGameplay),true)</visible>
+            <control type="image">
+                <width>1920</width><height>1080</height>
+                <texture colordiffuse="FF000000">colors/white.png</texture>
+            </control>
+            <control type="image">
+                <width>1920</width><height>1080</height><gamepreview>true</gamepreview>
+                <texture colordiffuse="FF000000">colors/white.png</texture>
+            </control>
+            <control type="image">
+                <top>962</top><width>1920</width><height>118</height>
+                <texture colordiffuse="CD101820">colors/white.png</texture>
+            </control>
+            <control type="label">
+                <left>64</left><top>970</top><width>1792</width><height>50</height>
+                <font>font30</font><label>$INFO[Window.Property(BrowseGameplayTitle)]</label>
+            </control>
+            <control type="label">
+                <left>64</left><top>1020</top><width>1792</width><height>48</height>
+                <font>font25</font><label>$LOCALIZE[39468]</label>
             </control>
         </control>
 	</controls>
