@@ -1,7 +1,5 @@
 #include "Enrollment.h"
 
-
-
 #include <future>
 #include <mutex>
 #include <vector>
@@ -154,7 +152,80 @@ static Bytes Frame(uint8_t type, uint8_t flags, uint8_t stream, const Bytes& pay
          payload;
 }
 
-static std::string Register(ControlStream& io, const uint8_t* nodeKey, std::string& url)
+static Bytes Post(uint8_t stream, std::string_view path, const std::string& request)
+{
+  Bytes headers{0x83, 0x86};
+  for (auto [index, value] :
+       {std::pair<uint8_t, std::string_view>{4, path}, {1, "controlplane.tailscale.com"}})
+  {
+    headers.push_back(index);
+    headers.push_back(uint8_t(value.size()));
+    headers.insert(headers.end(), value.begin(), value.end());
+  }
+  return Frame(1, 4, stream, headers) + Frame(0, 1, stream, BytesOf(request));
+}
+
+static std::string ReadAddress(ControlStream& io, const std::string& pub)
+{
+  constexpr uint8_t stream = 3;
+  const auto request =
+      R"({"Version":131,"NodeKey":"nodekey:)" + pub +
+      R"(","Stream":true,"ReadOnly":true,"Compress":"","Hostinfo":{"Hostname":"kodi-xbox","OS":"xbox","GoArch":"386"}})";
+  if (!io.Send(Post(stream, "/machine/map", request)))
+    return {};
+  Bytes header, body, message;
+  constexpr size_t maxBytes = 1024 * 1024;
+  for (unsigned frame = 0; frame < 2048; ++frame)
+  {
+    if (!io.Take(9, header) || !io.Take((header[0] << 16) + (header[1] << 8) + header[2], body))
+      return {};
+    if (header[3] == 3 || header[3] == 7)
+      return {};
+    if (header[3] == 4 && !(header[4] & 1) && !io.Send(Frame(4, 1, 0, {})))
+      return {};
+    if (header[3] != 0 || header[5] || header[6] || header[7] || header[8] != stream)
+      continue;
+    if ((header[4] & 8) || body.size() > maxBytes - message.size())
+      return {};
+    message.insert(message.end(), body.begin(), body.end());
+    if (!body.empty())
+    {
+      uint32_t n = body.size();
+      Bytes credit{0, 0, uint8_t(n >> 8), uint8_t(n)};
+      if (!io.Send(Frame(8, 0, 0, credit) + Frame(8, 0, stream, credit)))
+        return {};
+    }
+    if (message.size() >= 4)
+    {
+      uint32_t size =
+          message[0] | (message[1] << 8) | (message[2] << 16) | (uint32_t(message[3]) << 24);
+      if (!size || size > maxBytes - 4)
+        return {};
+      if (message.size() >= 4 + size)
+      {
+        json::Document doc;
+        if (json::Document::ParseText({reinterpret_cast<const char*>(message.data() + 4), size}, {},
+                                      &doc, nullptr) != json::Result::SUCCESS)
+          return {};
+        auto addresses = doc.GetRoot().GetMember("Node").GetMember("Addresses");
+        for (size_t i = 0; i < addresses.CountItems(); ++i)
+        {
+          auto ip = addresses.GetElement(i).GetStringValue("");
+          if (ip.ends_with("/32") && ip.find_first_not_of("0123456789.") == ip.size() - 3)
+            return ip.substr(0, ip.size() - 3);
+        }
+        return {};
+      }
+    }
+    if (header[4] & 1)
+      return {};
+  }
+  return {};
+}
+static std::string Register(ControlStream& io,
+                            const uint8_t* nodeKey,
+                            std::string& url,
+                            const std::string& followup)
 {
   Bytes header, body;
   if (!io.Take(9, header) || memcmp(header.data(), "\xff\xff\xffTS", 5) || header[5] || header[6] ||
@@ -177,17 +248,14 @@ static std::string Register(ControlStream& io, const uint8_t* nodeKey, std::stri
   std::string request =
       R"({"Version":131,"Hostinfo":{"Hostname":"kodi-xbox","OS":"xbox","GoArch":"386"},"NodeKey":"nodekey:)" +
       Hex(pub) + R"(","NodeKeyChallengeResponse":"chalresp:)" + Hex(proof) + R"("})";
-  crypto_zero(proof, sizeof(proof));
-  Bytes headers{0x83, 0x86};
-  for (auto [index, value] : {std::pair<uint8_t, std::string_view>{4, "/machine/register"},
-                              {1, "controlplane.tailscale.com"}})
+  if (!followup.empty())
   {
-    headers.push_back(index);
-    headers.push_back(uint8_t(value.size()));
-    headers.insert(headers.end(), value.begin(), value.end());
+    request.pop_back();
+    request += R"(,"Followup":")" + followup + R"("})";
   }
+  crypto_zero(proof, sizeof(proof));
   if (!io.Send(BytesOf("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n") + Frame(4, 0, 0, {}) +
-               Frame(1, 4, 1, headers) + Frame(0, 1, 1, BytesOf(request))))
+               Post(1, "/machine/register", request)))
     return "Registration send failed";
   Bytes response;
   for (unsigned frames = 0; frames < 64; ++frames)
@@ -223,7 +291,10 @@ static std::string Register(ControlStream& io, const uint8_t* nodeKey, std::stri
               {reinterpret_cast<const char*>(response.data()), response.size()}, {}, &doc,
               nullptr) == json::Result::SUCCESS &&
           doc.GetRoot().GetMember("MachineAuthorized").GetBoolValue(false))
-        return "Device approved";
+      {
+        auto ip = ReadAddress(io, Hex(pub));
+        return ip.empty() ? "Device approved" : "Approved: " + ip;
+      }
       return "Tailscale declined registration";
     }
   }
@@ -253,7 +324,7 @@ static bool LoadIdentity(std::array<uint8_t, 64>& keys)
          files::Result::SUCCESS;
 }
 
-std::string kodi::tailscale::RequestApproval(std::string& approvalUrl)
+static std::string RequestRegistration(std::string& approvalUrl, const std::string& followup)
 {
   approvalUrl.clear();
   tls::CertificateAuthorities authorities;
@@ -318,7 +389,7 @@ std::string kodi::tailscale::RequestApproval(std::string& approvalUrl)
       if (ml_noise_read_msg2(&keys.state, frame + 3, 48))
         return "Control authentication failed";
       ControlStream io(connection, keys.state, Bytes(frame + 51, frame + reply.size() - end - 4));
-      return Register(io, keys.bytes.data() + 32, approvalUrl);
+      return Register(io, keys.bytes.data() + 32, approvalUrl, followup);
     }
     if (reply.size() > 8192)
       return "Invalid control response";
@@ -327,12 +398,30 @@ std::string kodi::tailscale::RequestApproval(std::string& approvalUrl)
 
 namespace kodi::tailscale
 {
+std::string RequestApproval(std::string& url)
+{
+  return RequestRegistration(url, {});
+}
+
 namespace
 {
 std::mutex enrollmentMutex;
 std::future<Pairing> pending;
 Pairing current;
 std::chrono::steady_clock::time_point expires;
+bool checkingApproval = false;
+std::chrono::steady_clock::time_point nextCheck;
+void StartRequest(const std::string& link)
+{
+  checkingApproval = !link.empty();
+  pending = std::async(std::launch::async,
+                       [link]
+                       {
+                         Pairing p;
+                         p.status = RequestRegistration(p.url, link);
+                         return p;
+                       });
+}
 } // namespace
 void BeginPairing()
 {
@@ -340,24 +429,32 @@ void BeginPairing()
   if (pending.valid())
     return;
   current = {"Contacting Tailscale...", {}};
-  pending = std::async(std::launch::async,
-                       []
-                       {
-                         Pairing p;
-                         p.status = RequestApproval(p.url);
-                         return p;
-                       });
+  StartRequest({});
 }
 Pairing PairingStatus()
 {
   std::lock_guard lock(enrollmentMutex);
+  auto now = std::chrono::steady_clock::now();
   if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
   {
-    current = pending.get();
-    expires = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+    auto result = pending.get();
+    // Followup long-polls can timeout while the phone is still signing in.
+    if (!checkingApproval || result.status == "Device approved" ||
+        result.status.starts_with("Approved: ") ||
+        (!result.url.empty() && result.url != current.url))
+    {
+      current = std::move(result);
+      expires = now + std::chrono::minutes(5);
+    }
+    nextCheck = now + std::chrono::seconds(2);
   }
-  if (!current.url.empty() && std::chrono::steady_clock::now() >= expires)
-    current = {"Select to request another approval link", {}};
+  if (!current.url.empty() && !pending.valid())
+  {
+    if (now >= expires)
+      current = {"Select to request another approval link", {}};
+    else if (now >= nextCheck)
+      StartRequest(current.url);
+  }
   return current;
 }
 } // namespace kodi::tailscale
