@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Materialize the original Xbox build from shared Omega files and Xbox overrides."""
 import filecmp
+import gzip
 import hashlib
 import shutil
 import tempfile
@@ -55,4 +56,18 @@ for name, source in inputs.items():
         pending.replace(target)
     finally:
         pending.unlink(missing_ok=True)
+# Safari and other browsers can fetch these precompressed startup assets.
+# Compress the staged copy, which includes the Xbox WebSocket-port change.
+for asset in ("js/kodi-webinterface.js", "themes/base/css/base.css"):
+    source = stage / "addons/webinterface.default" / asset
+    compressed = gzip.compress(source.read_bytes(), compresslevel=9, mtime=0)
+    target = source.with_suffix(source.suffix + ".gz")
+    if not target.is_file() or target.read_bytes() != compressed:
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+            temp.write(compressed)
+            pending = Path(temp.name)
+        try:
+            pending.replace(target)
+        finally:
+            pending.unlink(missing_ok=True)
 print(stage.as_posix())

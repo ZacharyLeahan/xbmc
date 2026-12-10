@@ -72,6 +72,40 @@ bool Send(int fd, const char* p, size_t len)
   return len == 0;
 }
 
+// A browser can explicitly disable gzip even when it accepts other codings.
+bool AcceptsGzip(const std::string& header)
+{
+  bool wildcard = false;
+  for (auto entry : StringUtils::Split(header, ","))
+  {
+    StringUtils::Trim(entry);
+    StringUtils::ToLower(entry);
+    const auto parts = StringUtils::Split(entry, ";");
+    if (parts.empty() || parts.size() > 2)
+      continue;
+    auto coding = parts.front();
+    StringUtils::Trim(coding);
+    bool allowed = true;
+    if (parts.size() == 2)
+    {
+      auto weight = parts.back();
+      StringUtils::Trim(weight);
+      if (weight.rfind("q=", 0) != 0)
+        continue;
+      const auto q = weight.substr(2);
+      allowed = q == "1" || q == "1." || q == "1.0" || q == "1.00" || q == "1.000" ||
+                (q.rfind("0.", 0) == 0 && q.size() <= 5 &&
+                 q.find_first_not_of("0123456789", 2) == q.npos &&
+                 q.find_first_of("123456789", 2) != q.npos);
+    }
+    if (coding == "gzip")
+      return allowed;
+    if (coding == "*")
+      wildcard = allowed;
+  }
+  return wildcard;
+}
+
 void Reply(int fd,
            const std::string& status,
            const std::string& body = {},
@@ -232,7 +266,9 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
                "/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == path.npos)
     file = "special://xbmc/addons/webinterface.default" + path;
   XFILE::CFile stream;
-  if (file.empty() || !stream.Open(file))
+  const bool startupAsset = path == "/js/kodi-webinterface.js" || path == "/themes/base/css/base.css";
+  const bool gzip = startupAsset && AcceptsGzip(headers["accept-encoding"]) && stream.Open(file + ".gz");
+  if (!gzip && (file.empty() || !stream.Open(file)))
     return Reply(fd, "404 Not Found");
   static const std::map<std::string, std::string> types = {
       {"html", "text/html"},    {"js", "application/javascript"},
@@ -246,7 +282,8 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
   const auto header =
       "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: " +
       (type == types.end() ? std::string("application/octet-stream") : type->second) +
-      "\r\n" + (!cookie.empty() && path == "/index.html" ? "Set-Cookie: " + cookie + "; Path=/jsonrpc; HttpOnly; SameSite=Strict\r\n" : "") + "Content-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
+      "\r\n" + (startupAsset ? "Vary: Accept-Encoding\r\nCache-Control: private, max-age=300\r\n" : "") +
+      (gzip ? "Content-Encoding: gzip\r\n" : "") + (!cookie.empty() && path == "/index.html" ? "Set-Cookie: " + cookie + "; Path=/jsonrpc; HttpOnly; SameSite=Strict\r\n" : "") + "Content-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
   if (!Send(fd, header.data(), header.size()) || method == "HEAD")
     return;
   ssize_t n;
