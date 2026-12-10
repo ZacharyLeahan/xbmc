@@ -87,6 +87,12 @@ Use the directional pad in **Remote** to navigate the Xbox menus. To search the 
 
 Chorus2 receives playback and keyboard notifications over a WebSocket on the same port. Pausing or resuming with the Xbox controller updates the browser's Now Playing controls. Disabling **Allow remote control via HTTP** closes the connection. After enabling it again, reload Chorus2 to reconnect. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
 
+### LAN MCP dashboard status
+
+In **Settings → Services → Control**, enable HTTP, then **Allow LAN MCP dashboard access**. Choose **Show LAN MCP address** to see the endpoint. Configure a Streamable HTTP client with that numeric LAN URL (for example, `http://192.168.1.20:8080/mcp`) and the same HTTP Basic credentials as Chorus2. The Xbox accepts MCP revision `2025-11-25`. Call `tools/list` to discover `dashboard_status`, then call it with an empty arguments object. It returns the active Kodi window ID, application version, volume, mute state and active players. Switching off MCP leaves Chorus2 available.
+
+The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
+
 ### FTP and Games
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,

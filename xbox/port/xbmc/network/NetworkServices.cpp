@@ -34,7 +34,7 @@ CNetworkServices::CNetworkServices()
 #ifdef KODI_XODK_APPLICATION
   settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
                 "services.webserver", "services.webserverport", "services.webserverauthentication",
-                "services.webserverusername", "services.webserverpassword"};
+                "services.webserverusername", "services.webserverpassword", "services.mcp", "services.mcpaddress"};
 #endif
   m_settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   m_settings->GetSettingsManager()->RegisterCallback(this, settingSet);
@@ -71,6 +71,11 @@ void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& s
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+  if (setting && setting->GetId() == "services.mcp")
+  {
+    kodi::web::SetMcpEnabled(m_settings->GetBool("services.mcp"));
+    return;
+  }
   if (setting && setting->GetId().find("services.webserver") == 0)
   {
     kodi::web::Stop(true);
@@ -95,6 +100,13 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 #ifdef KODI_XODK_APPLICATION
 void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
 {
+  if (setting && setting->GetId() == "services.mcpaddress")
+  {
+    const auto authority = kodi::web::ListeningAuthority();
+    if (!authority.empty())
+      KODI::MESSAGING::HELPERS::ShowOKDialogText(CVariant{39642}, CVariant{"http://" + authority + "/mcp"});
+    return;
+  }
   if (!setting || setting->GetId() != "services.ftpdetails")
     return;
   const auto address = kodi::ftp::GetListeningAddress();
@@ -113,6 +125,7 @@ void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& se
 #ifdef KODI_XODK_APPLICATION
 void CNetworkServices::StartWebServer()
 {
+  kodi::web::SetMcpEnabled(m_settings->GetBool("services.mcp"));
   if (m_settings->GetBool("services.webserver"))
     kodi::web::Start(m_settings->GetInt("services.webserverport"),
                      m_settings->GetBool("services.webserverauthentication"),

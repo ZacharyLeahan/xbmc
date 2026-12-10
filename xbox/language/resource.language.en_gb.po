@@ -338,3 +338,11 @@ msgstr ""
 msgctxt "#39640"
 msgid "Scan to open Chorus2"
 msgstr ""
+
+msgctxt "#39641"
+msgid "Allow LAN MCP dashboard access"
+msgstr ""
+
+msgctxt "#39642"
+msgid "Show LAN MCP address"
+msgstr ""

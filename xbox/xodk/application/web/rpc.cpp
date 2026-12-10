@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "FileItem.h"
+#include "McpDepth.h"
 #include "PlayListPlayer.h"
 #include "ServiceBroker.h"
 #include "TextureCache.h"
@@ -135,6 +136,10 @@ Json Methods(const std::string& method, const Json& args)
   auto& playlists = CServiceBroker::GetPlaylistPlayer();
   if (method.rfind("Input.", 0) == 0)
     return Input(method, args);
+  if (method == "Xbox.GetDashboardStatus")
+    return {{"windowid", CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow()},
+            {"application", Methods("Application.GetProperties", empty)},
+            {"players", Methods("Player.GetActivePlayers", empty)}};
   if (method == "JSONRPC.Ping")
     return "pong";
   if (method == "Addons.GetAddons")
@@ -326,6 +331,64 @@ Json Call(const Json& request)
   return reply;
 }
 } // namespace
+
+// Stateless Streamable HTTP, MCP revision used by issue #29.
+std::string DispatchMcp(const std::string& body)
+{
+  if (!WithinMcpDepthLimit(body))
+    return R"({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"JSON exceeds nesting limit"}})";
+  const auto request = Json::parse(body, nullptr, false);
+  Json reply = {{"jsonrpc", "2.0"}, {"id", nullptr}};
+  auto error = [&](int code, const char* message) {
+    reply["error"] = {{"code", code}, {"message", message}};
+    return reply.dump();
+  };
+  if (request.is_discarded())
+    return error(-32700, "Parse error");
+  if (!request.is_object() || !request.contains("method") || !request["method"].is_string() ||
+      !request.contains("jsonrpc") || request["jsonrpc"] != "2.0")
+    return error(-32600, "Invalid request");
+  if (!request.contains("id"))
+    return {};
+  if (!request["id"].is_string() && !request["id"].is_number_integer())
+    return error(-32600, "Invalid request ID");
+  reply["id"] = request["id"];
+  const auto params = request.value("params", empty);
+  if (!params.is_object())
+    return error(-32602, "Expected object parameters");
+  const auto& method = request["method"];
+  if (method == "initialize")
+  {
+    if (!params.contains("protocolVersion") || !params["protocolVersion"].is_string() ||
+        !params.contains("clientInfo") || !params["clientInfo"].is_object() ||
+        !params.contains("capabilities") || !params["capabilities"].is_object())
+      return error(-32602, "Invalid initialize parameters");
+    reply["result"] = {{"protocolVersion", "2025-11-25"}, {"capabilities", {{"tools", empty}}},
+                       {"serverInfo", {{"name", "kodi-xbox"}, {"version", "0.1"}}}};
+  }
+  else if (method == "ping")
+    reply["result"] = empty;
+  else if (method == "tools/list")
+  {
+    Json tool = {{"name", "dashboard_status"},
+                 {"description", "Read the active Kodi window, player and volume state."},
+                 {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
+                 {"annotations", {{"readOnlyHint", true}}}};
+    reply["result"] = {{"tools", Json::array({tool})}};
+  }
+  else if (method == "tools/call")
+  {
+    if (!params.contains("name") || params["name"] != "dashboard_status" ||
+        (params.contains("arguments") && params["arguments"] != empty))
+      return error(-32602, "Unknown tool or invalid arguments");
+    auto status = Methods("Xbox.GetDashboardStatus", empty);
+    reply["result"] = {{"structuredContent", status},
+                       {"content", Json::array({{{"type", "text"}, {"text", status.dump()}}})}};
+  }
+  else
+    return error(-32601, "Method not found");
+  return reply.dump();
+}
 
 std::string Dispatch(const std::string& body)
 {
