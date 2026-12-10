@@ -101,7 +101,14 @@
 							<param name="onclick_action" value="$VAR[MovieSetOnClickActionVar]"/>
 						</include>
 					</control>
-					<include content="ImageWidget" condition="!Library.HasContent(movies)">
+					<include content="ImageWidget" condition="!Library.HasContent(movies) + System.Platform.XODK">
+						<param name="text_label" value="$LOCALIZE[39663]" />
+						<param name="button_label" value="$LOCALIZE[39662]" />
+						<param name="button_onclick" value="Xbox.FindMovieArt()" />
+						<param name="button_id" value="5500"/>
+						<param name="visible_2" value="false"/>
+					</include>
+					<include content="ImageWidget" condition="!Library.HasContent(movies) + !System.Platform.XODK">
 						<param name="text_label" value="$LOCALIZE[31104]" />
 						<param name="button_label" value="$LOCALIZE[31110]" />
 						<param name="button_onclick" value="ActivateWindow(videos,files,return)"/>
@@ -943,7 +950,8 @@
 							<label>$LOCALIZE[39660]</label>
 							<onclick condition="Library.HasContent(movies)">ActivateWindow(Videos,videodb://movies/titles/,return)</onclick>
 							<onclick condition="Library.HasContent(movies)">Container.SetViewMode(500)</onclick>
-							<onclick condition="!Library.HasContent(movies)">ActivateWindow(Videos,sources://video/,return)</onclick>
+							<onclick condition="!Library.HasContent(movies) + System.Platform.XODK">Xbox.FindMovieArt()</onclick>
+							<onclick condition="!Library.HasContent(movies) + !System.Platform.XODK">ActivateWindow(Videos,sources://video/,return)</onclick>
 							<property name="menu_id">$NUMBER[5000]</property>
 							<thumb>icons/sidemenu/movies.png</thumb>
 							<property name="id">movies</property>

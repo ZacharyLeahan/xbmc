@@ -586,9 +586,16 @@ static int ToggleDirty(const std::vector<std::string>&)
 ///  \table_end
 ///
 
+#ifdef XODK
+int ScanXboxMovieArt(const std::vector<std::string>&);
+#endif
+
 CBuiltins::CommandMap CGUIBuiltins::GetOperations() const
 {
   return {
+#ifdef XODK
+           {"xbox.findmovieart", {"Find movie artwork on the Xbox", 0, ScanXboxMovieArt}},
+#endif
            {"action",                         {"Executes an action for the active window (same as in keymap)", 1, Action}},
            {"cancelalarm",                    {"Cancels an alarm", 1, CancelAlarm}},
            {"alarmclock",                     {"Prompt for a length of time and start an alarm clock", 2, AlarmClock}},

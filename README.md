@@ -24,6 +24,8 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 [Xbox build and setup](xbox/README.md) · [Games library and artwork setup](xbox/GAMES-ARTWORK.md) · [Blu-ray encoding settings](xbox/BLURAY-ENCODING.md)
 
+To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. In an existing library, open **Watch → Options → Find movie artwork**. [Movie artwork guide](xbox/README.md#movie-artwork)
+
 To add an Xbox game, copy its folder to a configured Games source over FTP and choose **Play → Update library**. On hardware, a title search found the newly installed game and launched it from its cover. On a warm reopen of the Xbox collection, the first 15 covers appeared together about 0.62 seconds after the controller command. Omega also imports XBMC-Emustation lists and remembers your choice when a game has multiple versions. [Retail Games results](xbox/REDUX-PARITY.md)
 
 [Contributing to the Xbox port](xbox/CONTRIBUTING.md) · [Working in this repository](AGENTS.md)
