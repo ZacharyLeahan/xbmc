@@ -12,6 +12,8 @@ ES-DE’s online multi-scraper is the reference for acquiring absent footage. Ro
 
 🟡 **Browsing after preview discovery.** On the physical Xbox, a missing preview retained its cover and the next playable selection showed motion. After rapid scrolling, one indexed preview still had a late start. Track time to visible motion independently from whether the library has found a file. [Controller and HDMI observations](tools/games-wall-timing/RESULTS.md#preview-behavior)
 
+For remote use of the same console, the Xbox also serves the Chorus2 movie UI to a phone on its tailnet. The ES-DE comparison below covers the Games library. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ## Repair a gameplay preview
 
 | Workflow | ES-DE on Windows | Omega today and evidence | Gap |

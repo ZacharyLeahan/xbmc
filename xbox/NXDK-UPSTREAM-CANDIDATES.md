@@ -12,6 +12,10 @@ The comparison build pins NXDK `848bc0e9`. At this review libc++ #13, PDCLib #64
 | 4 | **Preserve ordinary EOF on repeated reads. Source concern, independent reproduction pending.** [PDCLib read preparation](https://github.com/XboxDev/nxdk-pdclib/blob/9d257524e20e3e1ac90163b37f07702053e36321/functions/_PDCLIB/_PDCLIB_prepread.c) · [fork investigation #1](https://github.com/ZacharyLeahan/nxdk/issues/1) · [related fread work](https://github.com/XboxDev/nxdk-pdclib/pull/64) | The pinned implementation handles an existing EOF flag in the same branch as an invalid read and sets the error flag. Read twice past EOF, inspect `feof` and `ferror`, seek back, and verify the first byte. Compare stock and PR #64 on both small and large reads. If reproduced, separate the ordinary EOF case from the invalid-stream case in each affected path. |
 | 5 | **Convert local file timestamps to UTC. Existing upstream PR, xemu verification pending.** Nikola Antonić requested the API in [NXDK #705](https://github.com/XboxDev/nxdk/issues/705). Mohamed Rayan Bouchaibi implemented it in [NXDK PR #810](https://github.com/XboxDev/nxdk/pull/810). | Test the PR with a known nonzero timezone bias in xemu and link the NXDK Kodi comparison build without the two timezone hunks. Retire those hunks once the pinned SDK contains the verified implementation. [Patch scope and acceptance test](port/docs/NXDK-IMPROVEMENT-LEDGER.md#local-file-timestamps-to-utc) |
 
+## Feasibility check for a second network interface
+
+The Tailscale hardware run used XODK. Before proposing an NXDK change, build a minimal two-interface lwIP example on stock NXDK. Verify an IPv4 reply exits the intended interface and LAN traffic continues after detach. A reproducible failure or missing public API would justify a specific SDK candidate. [XODK integration notes](XODK-UPSTREAM-CANDIDATES.md#virtual-network-interface-integration)
+
 ## Contributions already made
 
 | Date | Contribution and measured result | Follow-up |

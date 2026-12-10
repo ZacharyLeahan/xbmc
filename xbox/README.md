@@ -87,6 +87,12 @@ Use the directional pad in **Remote** to navigate the Xbox menus. To search the 
 
 Chorus2 receives playback and keyboard notifications over a WebSocket on the same port. Pausing or resuming with the Xbox controller updates the browser's Now Playing controls. Disabling **Allow remote control via HTTP** closes the connection. After enabling it again, reload Chorus2 to reconnect. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
 
+### Tailscale phone setup
+
+In an XODK build with Tailscale support, open **Settings → Services → Remote access → Set up Tailscale**. Accept the web-server prompt if shown. Scan the approval code with the phone camera, sign in to Tailscale and approve **kodi-xbox**. Connect the [Tailscale app](https://tailscale.com/download) on the phone using that account. The TV then shows a new QR code and the HTTP address for Chorus2. Scan it while Kodi is running.
+
+If Safari asks for a login, use the Kodi web-server credentials under **Services → Control**. **Access Chorus2 over Tailscale** disconnects or reconnects the Xbox using its saved identity. [Physical test results](OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ### LAN MCP dashboard status
 
 In **Settings → Services → Control**, enable HTTP, then **Allow LAN MCP dashboard access**. Choose **Show LAN MCP address** to see the endpoint. Configure a Streamable HTTP client with that numeric LAN URL (for example, `http://192.168.1.20:8080/mcp`) and the same HTTP Basic credentials as Chorus2. The Xbox accepts MCP revision `2025-11-25`. Call `tools/list` to discover `games` and `dashboard`. Call `dashboard` with `{"action":"status"}` (older clients can still call `dashboard_status` with empty arguments). It returns the active Kodi window ID, application version, volume, mute state and active players. `kodi_uptime_seconds` measures this Kodi run and `xbox_uptime_seconds` measures time since the Xbox kernel started. Under `ftp`, `listening` reports whether the server accepts connections, `connections` counts open control sessions (including idle and pre-login clients), and `uploads` and `downloads` count active file transfers. Directory listings are excluded. Switching off MCP leaves Chorus2 available.
