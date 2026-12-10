@@ -113,6 +113,7 @@
 					<texture background="false">$INFO[Window.Property(ChorusQR)]</texture>
 				</control>
 				<control type="label">
+					<visible>!String.IsEqual(Window.Property(RemoteSetupQR),true)</visible>
 					<top>838</top>
 					<width>470</width>
 					<height>60</height>
@@ -120,6 +121,16 @@
 					<aligny>center</aligny>
 					<font>font25</font>
 					<label>$LOCALIZE[39640]</label>
+				</control>
+				<control type="label">
+					<visible>String.IsEqual(Window.Property(RemoteSetupQR),true)</visible>
+					<top>838</top>
+					<width>470</width>
+					<height>60</height>
+					<align>center</align>
+					<aligny>center</aligny>
+					<font>font25</font>
+					<label>$LOCALIZE[39652]</label>
 				</control>
 			</control>
 			<control type="button" id="10">

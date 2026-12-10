@@ -30,6 +30,9 @@
 
 #ifdef KODI_XBOX_NGROK
 #include "NgrokTunnel.h"
+#include "NgrokSetup.h"
+#include "messaging/helpers/DialogHelper.h"
+#include "guilib/GUIKeyboardFactory.h"
 static void ConfigureTunnel(const std::shared_ptr<CSettings>& settings)
 {
   kodi::web::StopTunnel();
@@ -48,7 +51,7 @@ CNetworkServices::CNetworkServices()
                 "services.webserverusername", "services.webserverpassword", "services.mcp", "services.mcpaddress"};
 #endif
 #ifdef KODI_XBOX_NGROK
-  settingSet.insert({"services.ngrok", "services.ngrokdomain", "services.ngroktoken"});
+  settingSet.insert({"services.ngrokpair", "services.ngrok", "services.ngrokdomain", "services.ngroktoken"});
 #endif
   m_settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   m_settings->GetSettingsManager()->RegisterCallback(this, settingSet);
@@ -124,6 +127,37 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 #ifdef KODI_XODK_APPLICATION
 void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
 {
+#ifdef KODI_XBOX_NGROK
+  if (setting && setting->GetId() == "services.ngrokpair")
+  {
+    using namespace KODI::MESSAGING::HELPERS;
+    if (!m_settings->GetBool("services.webserver"))
+    {
+      if (ShowYesNoDialogText(CVariant{39646}, CVariant{39653}) != DialogResponse::CHOICE_YES)
+        return;
+      if (m_settings->GetBool("services.webserverauthentication") &&
+          m_settings->GetString("services.webserverpassword").empty())
+      {
+        std::string password;
+        if (!CGUIKeyboardFactory::ShowAndGetNewPassword(password, CVariant{39654}, false) ||
+            !m_settings->SetString("services.webserverpassword", password))
+          return;
+      }
+      if (!m_settings->SetBool("services.webserver", true) || !m_settings->Save())
+      {
+        ShowOKDialogText(CVariant{39646}, CVariant{39650});
+        return;
+      }
+    }
+    const auto host = kodi::web::ListeningAuthority();
+    const auto code = kodi::web::NewNgrokPairingCode();
+    const auto message = code.empty() ? g_localizeStrings.Get(39651) :
+        host.empty() ? StringUtils::Format(g_localizeStrings.Get(39655), code) :
+                       StringUtils::Format(g_localizeStrings.Get(39649), code, host);
+    ShowOKDialogText(CVariant{39646}, CVariant{message});
+    return;
+  }
+#endif
   if (setting && setting->GetId() == "services.mcpaddress")
   {
     const auto authority = kodi::web::ListeningAuthority();

@@ -99,7 +99,7 @@ The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers
 
 ### Remote MCP directly from the Xbox
 
-Build Kodi with the XSSH transport, pair the console identity, and enable public MCP in Services. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)
+On an XSSH-enabled build, choose **Settings → Services → Remote access → Pair a phone**. Scan the QR code on your home Wi-Fi and follow the steps to register the Xbox with ngrok. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)
 
 ### Try remote MCP through ngrok from a LAN computer
 

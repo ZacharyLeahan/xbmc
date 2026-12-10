@@ -10,14 +10,17 @@ Check out the pinned NXDK fork for its libssh2 and Mbed TLS source trees, Xbox c
 python build.py --xssh PATH_TO_XSSH --sdk PATH_TO_XODK_SDK --source PATH_TO_XODK_SOURCE --output PATH_TO_LIBRARY
 ```
 
-Configure the Kodi application with `-DKODI_XBOX_XSSH_PREFIX=PATH_TO_LIBRARY`. Install its matching Xbox settings XML and English language strings with the XBE.
+Configure the Kodi application with `-DKODI_XBOX_XSSH_PREFIX=PATH_TO_LIBRARY`. Install the matching settings XML, Estuary skin and English language strings with the XBE. The installation directory must be writable so Kodi can save its private key.
 
-## Pair a console
+## Pair a phone
 
-1. Register the public half of a dedicated RSA SSH identity in the ngrok dashboard under **Settings → SSH Public Keys**. Keep the private half on the provisioning computer.
-2. In Kodi, enable its web server and MCP. Under **Services → Control**, enter the assigned ngrok domain without a scheme or path and a random MCP bearer token of at least 32 characters. Enable public MCP.
-3. On its first connection Kodi generates a device key in the XBE directory. Copy `ngrok-device.pub` to the provisioning computer. Keep `ngrok-device.bin` on the console.
-4. With Python's `cryptography` package installed, run `python provision.py --device-public-key ngrok-device.pub --identity PATH_TO_RSA_PEM --output OUTPUT_DIRECTORY`. Supply a dedicated RSA private key in PEM format. Copy the resulting `ngrok-peer.pub` and encrypted `ngrok-identity.pem` into the XBE directory. Kodi retries the connection automatically.
-5. Configure a Streamable HTTP MCP client with `https://YOUR_DOMAIN/mcp` and the header `Authorization: Bearer YOUR_MCP_TOKEN`. The token and SSH identity serve different purposes. Treat access to Kodi's profile and the console filesystem as privileged.
+Use this when an agent needs to reach Kodi from outside your home. For a client on the same network, use the LAN MCP address in Services → Control.
 
-The transport pins the US regional SSH endpoint's host key. A changed pin requires independent verification before updating the build. Turning off public MCP closes the SSH connection.
+1. Open **Settings → Services → Remote access → Pair a phone**. If prompted, enable the Kodi web server for your home network. Note the TV code, close the dialog and scan the QR code on a phone connected to your trusted home Wi-Fi. You can also type the displayed URL.
+2. Enter the code on the phone. Kodi prepares an SSH identity on the Xbox. Copy its public key, open **ngrok SSH keys**, sign in or create an account, and choose **Add SSH Key**. The page also offers a downloadable public key. Already registered this Xbox? Skip to the domain.
+3. Copy the hostname assigned to your account from **ngrok Domains**. Paste it into the setup page and select **Enable remote MCP**. Kodi saves the domain, enables MCP and starts the tunnel.
+4. Copy the MCP URL and bearer token into your agent’s Streamable HTTP connection. **Refresh status** shows the tunnel’s progress. Keep the token private. Switch off **Enable public MCP through ngrok** in Remote access to disconnect.
+
+Each TV code lasts ten minutes and allows five incorrect attempts. Choose **Pair a phone** again for a new code. The setup page uses local HTTP. The agent connects over public HTTPS. An existing console identity and bearer token carry forward when pairing another phone.
+
+[ngrok SSH keys](https://dashboard.ngrok.com/ssh-keys) · [ngrok domains](https://dashboard.ngrok.com/domains)

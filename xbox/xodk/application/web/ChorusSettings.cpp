@@ -15,9 +15,9 @@
 
 namespace
 {
-std::string WriteCode(const std::string& authority)
+std::string WriteCode(const std::string& authority, bool remote)
 {
-  const std::string url = "http://" + authority + "/#movies";
+  const std::string url = "http://" + authority + (remote ? "/ngrok" : "/#movies");
   uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(4)], work[sizeof(qr)];
   if (!qrcodegen_encodeText(url.c_str(), work, qr, qrcodegen_Ecc_MEDIUM, 1, 4, qrcodegen_Mask_AUTO,
                             true))
@@ -33,7 +33,7 @@ std::string WriteCode(const std::string& authority)
 
   std::string name = authority;
   name[name.find(':')] = '-';
-  const std::string path = "special://temp/chorus-" + name + ".png";
+  const std::string path = "special://temp/chorus-" + name + (remote ? "-remote.png" : ".png");
   XFILE::CFile file;
   std::unique_ptr<spng_ctx, decltype(&spng_ctx_free)> png(spng_ctx_new(SPNG_CTX_ENCODER),
                                                           spng_ctx_free);
@@ -60,9 +60,11 @@ std::string WriteCode(const std::string& authority)
 void CChorusSettings::FrameMove()
 {
   CGUIWindowSettingsCategory::FrameMove();
+  const bool valid = m_iCategory >= 0 && static_cast<size_t>(m_iCategory) < m_categories.size();
+  const bool remote = valid && m_categories[m_iCategory]->GetId() == "remoteaccess";
   if (GetID() != WINDOW_SETTINGS_SERVICE || m_iCategory < 0 ||
       static_cast<size_t>(m_iCategory) >= m_categories.size() ||
-      m_categories[m_iCategory]->GetId() != "control")
+      (!remote && m_categories[m_iCategory]->GetId() != "control"))
   {
     if (!m_authority.empty())
     {
@@ -77,9 +79,11 @@ void CChorusSettings::FrameMove()
     return;
   m_nextCheck = now + std::chrono::milliseconds(350);
   auto authority = kodi::web::ListeningAuthority();
-  if (authority == m_authority)
+  const auto target = authority.empty() ? std::string{} : authority + (remote ? "/ngrok" : "/#movies");
+  if (target == m_authority)
     return;
-  auto image = authority.empty() ? std::string{} : WriteCode(authority);
+  auto image = authority.empty() ? std::string{} : WriteCode(authority, remote);
   SetProperty("ChorusQR", image);
-  m_authority = image.empty() ? std::string{} : authority;
+  SetProperty("RemoteSetupQR", remote);
+  m_authority = image.empty() ? std::string{} : target;
 }

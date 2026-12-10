@@ -2,6 +2,8 @@
 #include "server.h"
 #ifdef KODI_XBOX_NGROK
 #include "NgrokTunnel.h"
+#include "NgrokSetup.h"
+#include "NgrokPage.h"
 #endif
 #include "Notifications.h"
 
@@ -37,6 +39,7 @@ struct Job
   std::string input, output;
   bool done{false};
   bool mcp{false};
+  bool setup{false};
 };
 std::mutex jobsLock;
 std::shared_ptr<Job> pending;
@@ -124,9 +127,25 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
     if (headers.count("mcp-protocol-version") && headers["mcp-protocol-version"] != "2025-11-25")
       return Reply(fd, "400 Bad Request");
   }
+  bool setup = false;
+#ifdef KODI_XBOX_NGROK
+  if (path == "/ngrok" || path == "/ngrok/key" || path == "/ngrok/setup")
+  {
+    const auto authority = ListeningAuthority();
+    if (authority.empty() || headers["host"] != authority) return Reply(fd, "403 Forbidden");
+    const std::string safe = "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\n";
+    if (path == "/ngrok" && method == "GET")
+      return Reply(fd,"200 OK",NGROK_SETUP_HTML,safe+"Content-Type: text/html; charset=utf-8\r\n");
+    if (method != "POST" || path == "/ngrok" || headers["origin"] != "http://"+authority ||
+        !AuthorizeNgrokSetup(headers["x-kodi-pair"])) return Reply(fd,"403 Forbidden",{},safe);
+    if (path == "/ngrok/key")
+      return Reply(fd,"200 OK",NgrokPublicKey(),safe+"Content-Type: application/json\r\n");
+    setup = true;
+  }
+#endif
   bool upgrade = method == "GET" && path == "/jsonrpc" &&
                  StringUtils::EqualsNoCase(headers["upgrade"], "websocket");
-  if (!auth.empty() && headers["authorization"] != auth)
+  if (!setup && !auth.empty() && headers["authorization"] != auth)
   {
     auto cookies = StringUtils::Split(headers["cookie"], ";");
     if (!upgrade || std::none_of(cookies.begin(), cookies.end(), [&](std::string& c) {
@@ -156,7 +175,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
     }
     return;
   }
-  if (method == "POST" && (path == "/jsonrpc" || mcp))
+  if (method == "POST" && (path == "/jsonrpc" || mcp || setup))
   {
     if (headers.count("origin") && headers["origin"] != "http://" + headers["host"])
       return Reply(fd, "403 Forbidden");
@@ -171,6 +190,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
       return Reply(fd, "413 Payload Too Large");
     auto job = std::make_shared<Job>();
     job->mcp = mcp;
+    job->setup = setup;
     job->input = request.substr(end + 4);
     while (job->input.size() < count && Ready(fd, false))
     {
@@ -195,7 +215,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
       if (done && mcp && job->output.empty())
         return Reply(fd, "202 Accepted");
       if (done)
-        return Reply(fd, "200 OK", job->output, "Content-Type: application/json\r\n");
+        return Reply(fd, "200 OK", job->output, "Content-Type: application/json\r\nCache-Control: no-store\r\n");
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     return;
@@ -260,7 +280,11 @@ void Process()
   }
   if (job)
   {
-    auto output = job->mcp ? DispatchMcp(job->input) : Dispatch(job->input);
+    auto output =
+#ifdef KODI_XBOX_NGROK
+        job->setup ? ApplyNgrokSetup(job->input) :
+#endif
+        job->mcp ? DispatchMcp(job->input) : Dispatch(job->input);
     std::lock_guard lock(jobsLock);
     job->output = std::move(output);
     job->done = true;
