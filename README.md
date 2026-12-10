@@ -29,16 +29,16 @@ To add an Xbox game, copy its folder to a configured Games source over FTP and c
 
 ## Xbox SDK revisions
 
-| Build | SDK version | Upstream commit |
-| --- | --- | --- |
-| Hardware-tested Kodi player | Koos’s [XODK v0.1.11](https://github.com/kooscode/xodk/releases/tag/v0.1.11) | [`384362beb7613fea3a4dabc43f4b5b6ab648748e`](https://github.com/kooscode/xodk/commit/384362beb7613fea3a4dabc43f4b5b6ab648748e) |
-| NXDK comparison build | XboxDev/nxdk, pinned by commit, plus local runtime and library patches | [`848bc0e9b4cfbc07905b95acd63d7a08f82f89dc`](https://github.com/XboxDev/nxdk/commit/848bc0e9b4cfbc07905b95acd63d7a08f82f89dc) |
+Each SDK has a report tracking proposed fixes, test evidence and when local workarounds can be retired.
+
+| Build | SDK version | Upstream commit | Upstream patch candidates |
+| --- | --- | --- | --- |
+| Hardware-tested Kodi player | Koos’s [XODK v0.1.11](https://github.com/kooscode/xodk/releases/tag/v0.1.11) | [`384362beb7613fea3a4dabc43f4b5b6ab648748e`](https://github.com/kooscode/xodk/commit/384362beb7613fea3a4dabc43f4b5b6ab648748e) | [XODK candidates](xbox/XODK-UPSTREAM-CANDIDATES.md) |
+| NXDK comparison build | XboxDev/nxdk, pinned by commit, plus local runtime and library patches | [`848bc0e9b4cfbc07905b95acd63d7a08f82f89dc`](https://github.com/XboxDev/nxdk/commit/848bc0e9b4cfbc07905b95acd63d7a08f82f89dc) | [NXDK candidates](xbox/NXDK-UPSTREAM-CANDIDATES.md) |
 
 The pinned NXDK runtime passed all 12 exception, RTTI and library checks in xemu. [Runtime validation](xbox/port/tools/nxdk/VALIDATION.md)
 
 The NXDK comparison build requires patches for C++ exceptions and RTTI, among other compatibility changes. [NXDK patch provenance](xbox/port/tools/nxdk/README.md)
-
-We track fixes to propose upstream, their evidence, and when to retire local workarounds in the [XODK patch queue](xbox/XODK-UPSTREAM-CANDIDATES.md) and [NXDK patch queue](xbox/NXDK-UPSTREAM-CANDIDATES.md).
 
 ## Remote control
 
