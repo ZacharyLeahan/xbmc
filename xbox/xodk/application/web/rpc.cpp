@@ -23,6 +23,8 @@
 #include "guilib/GUIWindowManager.h"
 #include "playlists/PlayList.h"
 #include "server.h"
+#include "../ftp/ftp_server.hpp"
+#include "runtime/kernel/kernel.h"
 #include "utils/JSONVariantWriter.h"
 #include "utils/Variant.h"
 #include "video/VideoDatabase.h"
@@ -35,6 +37,9 @@ namespace kodi::web
 namespace
 {
 using Json = nlohmann::json;
+// Xbox kernel interrupt time is monotonic and measured in 100 ns ticks.
+const auto kodiStartTicks = KeQueryInterruptTime();
+constexpr uint64_t ticksPerSecond = 10'000'000;
 const Json empty = Json::object();
 
 Json Arg(const Json& args, const char* key, size_t pos, Json fallback = nullptr)
@@ -144,9 +149,17 @@ Json Methods(const std::string& method, const Json& args)
     return window->QueryGames(args);
   }
   if (method == "Xbox.GetDashboardStatus")
+  {
+    const auto ticks = KeQueryInterruptTime();
+    const auto ftp = kodi::ftp::GetStatus();
     return {{"windowid", CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow()},
             {"application", Methods("Application.GetProperties", empty)},
-            {"players", Methods("Player.GetActivePlayers", empty)}};
+            {"players", Methods("Player.GetActivePlayers", empty)},
+            {"kodi_uptime_seconds", (ticks - kodiStartTicks) / ticksPerSecond},
+            {"xbox_uptime_seconds", ticks / ticksPerSecond},
+            {"ftp", {{"listening", ftp.listening}, {"connections", ftp.connections},
+                     {"uploads", ftp.uploads}, {"downloads", ftp.downloads}}}};
+  }
   if (method == "JSONRPC.Ping")
     return "pong";
   if (method == "Addons.GetAddons")
@@ -378,7 +391,7 @@ std::string DispatchMcp(const std::string& body)
   else if (method == "tools/list")
   {
     Json tool = {{"name", "dashboard_status"},
-                 {"description", "Read the active Kodi window, player and volume state."},
+                 {"description", "Read Kodi window, player and volume state, Kodi and Xbox uptime, and live FTP activity."},
                  {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
                  {"annotations", {{"readOnlyHint", true}}}};
     tool["name"] = "dashboard";

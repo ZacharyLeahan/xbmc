@@ -46,7 +46,8 @@ constexpr int MAX_SESSIONS = 3;
 std::mutex lifecycle;
 std::thread listenerThread;
 std::string username, password;
-std::atomic<bool> listening{false};
+std::mutex statusMutex;
+Status status;
 
 std::string ToUpper(std::string text)
 {
@@ -99,7 +100,23 @@ void CloseSocket(int fd)
         close(fd);
 }
 
-std::atomic<int> sessionCount{0};
+// One owner per accepted transfer, including final disk flush and socket cleanup.
+class ActiveTransfer {
+public:
+    explicit ActiveTransfer(int& count) : count(count) {
+        std::lock_guard guard(statusMutex);
+        ++count;
+    }
+    ~ActiveTransfer() {
+        std::lock_guard guard(statusMutex);
+        --count;
+    }
+    ActiveTransfer(const ActiveTransfer&) = delete;
+    ActiveTransfer& operator=(const ActiveTransfer&) = delete;
+
+private:
+    int& count;
+};
 
 // One client's control connection and what it has set up.
 class Session {
@@ -372,6 +389,7 @@ private:
             close(file);
             return;
         }
+        ActiveTransfer transfer(status.downloads);
         bool complete = true;
         int readError = 0;
         {
@@ -442,6 +460,7 @@ private:
             Reply(550, "Cannot seek");
             return;
         }
+        ActiveTransfer transfer(status.uploads);
         int64_t total = 0;
         bool connectionKept = true;
         int writeError = 0;
@@ -724,7 +743,8 @@ void RunSession(int control, std::string peer)
         session.Run();
     }
     CloseSocket(control);
-    sessionCount.fetch_sub(1);
+    std::lock_guard guard(statusMutex);
+    --status.connections;
 }
 
 void RunServer()
@@ -749,7 +769,10 @@ void RunServer()
         CLog::Log(LOGERROR, "Xbox FTP cannot listen on port 21");
         return;
     }
-    listening.store(true);
+    {
+        std::lock_guard guard(statusMutex);
+        status.listening = true;
+    }
     CLog::Log(LOGINFO, "Xbox FTP listening on {}:{}", GetListeningAddress(), CONTROL_PORT);
     while (!stopping.load()) {
         if (!WaitReady(listener, false, 1))
@@ -759,7 +782,7 @@ void RunServer()
         int control = accept(listener, reinterpret_cast<sockaddr *>(&from), &fromLength);
         if (control < 0)
             continue;
-        if (sessionCount.load() >= MAX_SESSIONS) {
+        if (GetStatus().connections >= MAX_SESSIONS) {
             constexpr char BUSY[] = "421 Too many connections\r\n";
             send(control, BUSY, sizeof(BUSY) - 1, 0);
             CloseSocket(control);
@@ -773,10 +796,16 @@ void RunServer()
         }
         char peerText[INET_ADDRSTRLEN] = "?";
         inet_ntop(AF_INET, &from.sin_addr, peerText, sizeof(peerText));
-        sessionCount.fetch_add(1);
+        {
+            std::lock_guard guard(statusMutex);
+            ++status.connections;
+        }
         std::thread(RunSession, control, std::string(peerText)).detach();
     }
-    listening.store(false);
+    {
+        std::lock_guard guard(statusMutex);
+        status.listening = false;
+    }
     CloseSocket(listener);
 }
 
@@ -784,16 +813,24 @@ void WaitForStop()
 {
     if (listenerThread.joinable())
         listenerThread.join();
-    while (sessionCount.load() != 0)
+    while (GetStatus().connections != 0)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     password.clear();
 }
 
 }  // namespace
 
+Status GetStatus()
+{
+    std::lock_guard guard(statusMutex);
+    Status snapshot = status;
+    snapshot.listening = snapshot.listening && !stopping.load();
+    return snapshot;
+}
+
 std::string GetListeningAddress()
 {
-    if (!listening.load() || stopping.load())
+    if (!GetStatus().listening)
         return {};
     xodk_network_interface_addresses addresses{};
     xodk_network_get_addresses(&addresses);
