@@ -24,7 +24,7 @@ Each CSV includes the active window, modal dialog and free memory at all three c
 
 ### Repeated window transitions
 
-The XODK test sampled available physical memory after each action on the same screen. The guest ran at 720×480 with four games. The retail Xbox ran at 1280×720 with 6,760 titles. Each Games cycle opened the wall from Home, moved down and returned Home. The Games readings below were taken on the wall after the move.
+The XODK test sampled available physical memory after each action on the same screen. The guest ran at 720×480 with four games. The retail Xbox ran at 1280×720 with a mixed-platform library. Each Games cycle opened the wall from Home, moved down and returned Home. The Games readings below were taken on the wall after the move.
 
 | Route | 64 MiB xemu, final ten cycles | 128 MiB Xbox, final ten cycles |
 | --- | ---: | ---: |
@@ -40,7 +40,7 @@ The XODK Games wall visited eight fixed positions, paused for four seconds at ea
 
 | Target | Last wall stop, pass 1 → pass 2 | Home, pass 1 → pass 2 | Lowest sampled on wall |
 | --- | ---: | ---: | ---: |
-| 128 MiB Xbox, 6,760 titles | 36,844 → 39,740 | 41,796 → 43,324 | 33,824 |
+| 128 MiB Xbox, mixed-platform library | 36,844 → 39,740 | 41,796 → 43,324 | 33,824 |
 | 64 MiB xemu, 966 titles | 5,832 → 6,204 | 8,392 → 9,272 | 3,792 |
 
 Both completed the second pass. Three early retail stops had less free memory on the repeat. The last stop and Home recovered on both systems. This bounds the observation to two passes. An earlier guest run paired the binary with an older movie-style wall skin and returned to the dashboard before the third sampled wall position. An experimental early cleanup of unused textures also failed with that skin. The successful run used the shipping skin and the existing production memory policy.

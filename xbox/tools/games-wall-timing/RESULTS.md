@@ -1,6 +1,6 @@
 # Games wall cover and preview timing
 
-On a 128 MiB original Xbox with 6,760 games, the median time from releasing the right trigger to seeing the surrounding covers settle fell from **1,131 ms to 732 ms**. The candidate finished sooner on 13 of 14 paired holds. Every page still took longer than 250 ms.
+On a 128 MiB original Xbox browsing a mixed-platform library, the median time from releasing the right trigger to seeing the surrounding covers settle fell from **1,131 ms to 732 ms**. The candidate finished sooner on 13 of 14 paired holds. Every page still took longer than 250 ms.
 
 ## Physical controller and HDMI
 
