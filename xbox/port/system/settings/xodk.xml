@@ -23,6 +23,11 @@
     </category>
     <category id="remoteaccess" label="39646" help="39648">
       <group id="2">
+        <setting id="services.tailscale" type="boolean" label="39658" help="39659">
+          <level>0</level><default>false</default>
+          <dependencies><dependency type="enable" setting="services.webserver">true</dependency></dependencies>
+          <control type="toggle" />
+        </setting>
         <setting id="services.tailscalepair" type="action" label="39656" help="39657">
           <level>0</level>
           <control type="button" format="action" />

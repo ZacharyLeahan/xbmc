@@ -406,3 +406,11 @@ msgstr ""
 msgctxt "#39657"
 msgid "Approve this Xbox on your private Tailscale network using your phone."
 msgstr ""
+
+msgctxt "#39658"
+msgid "Access Chorus2 over Tailscale"
+msgstr ""
+
+msgctxt "#39659"
+msgid "Connect your paired Xbox to your tailnet while Kodi is running."
+msgstr ""

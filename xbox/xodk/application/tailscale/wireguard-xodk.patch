@@ -1,0 +1,98 @@
+--- a/wireguard-platform.h
++++ b/wireguard-platform.h
+@@ -63 +63 @@
+-void wireguard_random_bytes(void *bytes, size_t size);
++bool wireguard_random_bytes(void *bytes, size_t size);
+--- a/wireguard.h
++++ b/wireguard.h
+@@ -334 +334 @@
+-void wireguard_create_cookie_reply(struct wireguard_device *device, struct message_cookie_reply *dst, const uint8_t *mac1, uint32_t index, uint8_t *source_addr_port, size_t source_length);
++bool wireguard_create_cookie_reply(struct wireguard_device *device, struct message_cookie_reply *dst, const uint8_t *mac1, uint32_t index, uint8_t *source_addr_port, size_t source_length);
+--- a/wireguard.c
++++ b/wireguard.c
+@@ -167,2 +167,2 @@
+-static void generate_cookie_secret(struct wireguard_device *device) {
+-	wireguard_random_bytes(device->cookie_secret, WIREGUARD_HASH_LEN);
++static bool generate_cookie_secret(struct wireguard_device *device) {
++	if (!wireguard_random_bytes(device->cookie_secret, WIREGUARD_HASH_LEN)) return false;
+@@ -170,3 +170,4 @@
+-}
+-
+-static void generate_peer_cookie(struct wireguard_device *device, uint8_t *cookie, uint8_t *source_addr_port, size_t source_length) {
++	return true;
++}
++
++static bool generate_peer_cookie(struct wireguard_device *device, uint8_t *cookie, uint8_t *source_addr_port, size_t source_length) {
+@@ -177 +178 @@
+-		generate_cookie_secret(device);
++		if (!generate_cookie_secret(device)) return false;
+@@ -187,0 +189 @@
++	return true;
+@@ -342 +344 @@
+-			wireguard_random_bytes(buf, 4);
++			if (!wireguard_random_bytes(buf, 4)) return 0;
+@@ -369,2 +371,2 @@
+-static void wireguard_generate_private_key(uint8_t *key) {
+-	wireguard_random_bytes(key, WIREGUARD_PRIVATE_KEY_LEN);
++static bool wireguard_generate_private_key(uint8_t *key) {
++	if (!wireguard_random_bytes(key, WIREGUARD_PRIVATE_KEY_LEN)) return false;
+@@ -371,0 +374 @@
++	return true;
+@@ -398 +401 @@
+-	generate_peer_cookie(device, cookie, source_addr_port, source_length);
++	if (!generate_peer_cookie(device, cookie, source_addr_port, source_length)) return false;
+@@ -748 +751 @@
+-	wireguard_generate_private_key(handshake->ephemeral_private);
++	if (!wireguard_generate_private_key(handshake->ephemeral_private)) return false;
+@@ -785 +788 @@
+-			dst->sender = wireguard_generate_unique_index(device);
++			if (!(dst->sender = wireguard_generate_unique_index(device))) return false;
+@@ -829 +832 @@
+-		wireguard_generate_private_key(handshake->ephemeral_private);
++		if (!wireguard_generate_private_key(handshake->ephemeral_private)) return false;
+@@ -867 +870 @@
+-					dst->sender = wireguard_generate_unique_index(device);
++					if (!(dst->sender = wireguard_generate_unique_index(device))) return false;
+@@ -906 +909 @@
+-void wireguard_create_cookie_reply(struct wireguard_device *device, struct message_cookie_reply *dst, const uint8_t *mac1, uint32_t index, uint8_t *source_addr_port, size_t source_length) {
++bool wireguard_create_cookie_reply(struct wireguard_device *device, struct message_cookie_reply *dst, const uint8_t *mac1, uint32_t index, uint8_t *source_addr_port, size_t source_length) {
+@@ -911,2 +914,2 @@
+-	wireguard_random_bytes(dst->nonce, COOKIE_NONCE_LEN);
+-	generate_peer_cookie(device, cookie, source_addr_port, source_length);
++	if (!wireguard_random_bytes(dst->nonce, COOKIE_NONCE_LEN)) return false;
++	if (!generate_peer_cookie(device, cookie, source_addr_port, source_length)) return false;
+@@ -913,0 +917 @@
++	return true;
+@@ -957 +961 @@
+-		generate_cookie_secret(device);
++		if (!generate_cookie_secret(device)) return false;
+--- a/wireguardif.c
++++ b/wireguardif.c
+@@ -135,6 +135 @@
+-static void netif_set_link_up_in_tcpip(void *arg) {
+-	netif_set_link_up((struct netif *)arg);
+-}
+-static void netif_set_link_down_in_tcpip(void *arg) {
+-	netif_set_link_down((struct netif *)arg);
+-}
++/* XODK invokes driver operations with the lwIP core lock held. */
+@@ -142,10 +137,4 @@
+-	if (sys_thread_tcpip(LWIP_CORE_LOCK_QUERY_HOLDER)) {
+-		if (up) {
+-			netif_set_link_up(netif);
+-		} else {
+-			netif_set_link_down(netif);
+-		}
+-		return;
+-	}
+-	if (tcpip_try_callback(up ? netif_set_link_up_in_tcpip : netif_set_link_down_in_tcpip, netif) != ERR_OK) {
+-		WG_DEBUG("[WG] link %s post dropped (tcpip mailbox full), will retry", up ? "up" : "down");
++	if (up) {
++		netif_set_link_up(netif);
++	} else {
++		netif_set_link_down(netif);
+@@ -828 +817 @@
+-	wireguard_create_cookie_reply(device, &packet, mac1, index, source_buf, source_len);
++	if (!wireguard_create_cookie_reply(device, &packet, mac1, index, source_buf, source_len)) return;
+@@ -1466,0 +1456 @@
++	if (!s_wg_tx_lock || !s_wg_hs_lock) return ERR_MEM;

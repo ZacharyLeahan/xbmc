@@ -47,7 +47,7 @@ CNetworkServices::CNetworkServices()
 {
   std::set<std::string> settingSet{};
 #ifdef KODI_XODK_APPLICATION
-  settingSet = {"services.tailscalepair", "services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
+  settingSet = {"services.tailscale", "services.tailscalepair", "services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
                 "services.webserver", "services.webserverport", "services.webserverauthentication",
                 "services.webserverusername", "services.webserverpassword", "services.mcp", "services.mcpaddress"};
 #endif
@@ -96,6 +96,11 @@ void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& s
     return;
   }
 #endif
+  if (setting && setting->GetId() == "services.tailscale")
+  {
+    kodi::tailscale::StartMesh(m_settings->GetBool("services.tailscale") && m_settings->GetBool("services.webserver") ? m_settings->GetInt("services.webserverport") : 0);
+    return;
+  }
   if (setting && setting->GetId() == "services.mcp")
   {
 #ifdef KODI_XBOX_NGROK
@@ -192,6 +197,7 @@ void CNetworkServices::StartWebServer()
 #ifdef KODI_XBOX_NGROK
   ConfigureTunnel(m_settings);
 #endif
+  kodi::tailscale::StartMesh(m_settings->GetBool("services.tailscale") && m_settings->GetBool("services.webserver") ? m_settings->GetInt("services.webserverport") : 0);
   kodi::web::SetMcpEnabled(m_settings->GetBool("services.mcp"));
   if (m_settings->GetBool("services.webserver"))
     kodi::web::Start(m_settings->GetInt("services.webserverport"),
@@ -227,6 +233,7 @@ void CNetworkServices::Stop(bool bWait)
 #ifdef KODI_XBOX_NGROK
   kodi::web::StopTunnel();
 #endif
+  kodi::tailscale::StopMesh();
   kodi::web::Stop(bWait);
   kodi::ftp::Stop(bWait);
   if (bWait && m_networkStartup.joinable())

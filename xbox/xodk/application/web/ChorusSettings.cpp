@@ -88,19 +88,22 @@ void CChorusSettings::FrameMove()
   auto button = remote ? GetSettingControl("services.tailscalepair") : nullptr;
   const bool tailscale = button && button->GetID() == GetFocusedControlID();
   auto pairing = tailscale ? kodi::tailscale::PairingStatus() : kodi::tailscale::Pairing{};
-  SetProperty("TailscaleStatus", pairing.status);
-  auto url = tailscale ? pairing.url : authority.empty() ? std::string{} :
+  auto toggle=remote?GetSettingControl("services.tailscale"):nullptr;
+  bool mesh=toggle && toggle->GetID()==GetFocusedControlID();
+  auto status=mesh?kodi::tailscale::MeshStatus():pairing.status;
+  SetProperty("TailscaleStatus", status);
+  auto url = mesh ? (status.rfind("http://",0)==0 ? status : std::string{}) : tailscale ? pairing.url : authority.empty() ? std::string{} :
       "http://" + authority + (remote ? "/ngrok" : "/#movies");
   if (url == m_authority)
     return;
   auto name = authority;
   std::replace(name.begin(), name.end(), ':', '-');
-  if (tailscale)
+  if (mesh || tailscale)
     name = "tailscale-" + std::to_string(++m_pairSerial);
   auto image = url.empty() ? std::string{} : WriteCode(url, name + (remote ? "-remote" : ""));
   if (!m_pairImage.empty())
     XFILE::CFile::Delete(m_pairImage);
-  m_pairImage = tailscale ? image : "";
+  m_pairImage = mesh || tailscale ? image : "";
   SetProperty("ChorusQR", image);
   SetProperty("RemoteSetupQR", remote);
   m_authority = image.empty() ? std::string{} : url;
