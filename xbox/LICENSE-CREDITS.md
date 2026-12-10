@@ -40,6 +40,14 @@ When crediting another project, record which files, assets or behavior were used
 | [NevolutionX](https://github.com/dracc/NevolutionX/tree/dd90919) | Additional NXDK dashboard reviewed for comparison. | MIT |
 | [XODK console settings](https://github.com/kooscode/xodk/blob/v0.1.11/src/console/settings/settings.cpp) and [XboxDevWiki](https://xboxdevwiki.net/Xbox_Manufacturing_Process) | Settings field meanings and retail serial structure. | XODK component SPDX notices apply. Wiki used as a factual reference. |
 | [XbFoundry Xbox MCP sample](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp/http.cpp) | Request nesting limit in `xodk/application/web/McpDepth.h`. | [MIT](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/LICENSES/MIT.txt) |
-| [MicroLink](https://github.com/CamM2325/microlink/tree/ebfd26ac770422f84492756efc298a11363d0f30) | Cameron Malone’s embedded Tailscale implementation supplied the control handshake, packet-policy parser, NaCl routines and adapted WireGuard driver. | [MIT and component notices](https://github.com/CamM2325/microlink/tree/ebfd26ac770422f84492756efc298a11363d0f30/components/microlink) |
-| [WireGuard for lwIP](https://github.com/smartalock/wireguard-lwip) | Daniel Hope’s WireGuard network interface, via MicroLink. | [BSD notice](https://github.com/CamM2325/microlink/blob/ebfd26ac770422f84492756efc298a11363d0f30/components/microlink/components/wireguard_lwip/LICENSE) |
-| [cJSON](https://github.com/DaveGamble/cJSON) | Parses network access rules for the Xbox tunnel. | [MIT](https://github.com/DaveGamble/cJSON/blob/master/LICENSE) |
+
+## Remote browser access
+
+| Project | Contribution |
+| --- | --- |
+| [Chorus2](https://github.com/xbmc/chorus2) | Jez500 and Team Kodi’s browser interface, distributed with Kodi Omega. |
+| [MicroLink](https://github.com/CamM2325/microlink/tree/ebfd26ac770422f84492756efc298a11363d0f30) and [WireGuard for lwIP](https://github.com/smartalock/wireguard-lwip) | Cameron Malone’s embedded Tailscale control, NaCl and packet-filter code, and Daniel Hope’s WireGuard network interface with MicroLink’s relay adaptations. [MicroLink MIT license](https://github.com/CamM2325/microlink/blob/ebfd26ac770422f84492756efc298a11363d0f30/LICENSE) · [WireGuard BSD notice](https://github.com/CamM2325/microlink/blob/ebfd26ac770422f84492756efc298a11363d0f30/components/microlink/components/wireguard_lwip/LICENSE) |
+| [XODK](https://github.com/kooscode/xodk), [lwIP](https://github.com/lwip-tcpip/lwip), [XODK’s lwIP fork](https://github.com/kooscode/lwip), [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) | Console sockets, the virtual IPv4 interface and certificate-verified TLS connections to coordination and relay servers. |
+| [yyjson](https://github.com/ibireme/yyjson) and [cJSON](https://github.com/DaveGamble/cJSON/tree/c859b25da02955fef659d658b8f324b5cde87be3) | XODK’s JSON interface reads registration and peer updates. MicroLink’s access-rule parser consumes cJSON. |
+| [Project Nayuki](https://github.com/nayuki/QR-Code-generator) and [libspng](https://github.com/randy408/libspng) | Encode the approval and Chorus2 URLs as QR codes and write PNGs for Estuary. |
+| [Tailscale](https://github.com/tailscale/tailscale) | Protocol reference and official Go test client used to verify remote access. |

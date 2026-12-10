@@ -8,6 +8,8 @@ The left side below follows the original project's published checklist, includin
 
 🔍 **Episodic video library.** Omega retains the TV scanner path. Importing a show from local metadata, navigating seasons and resuming the correct episode on a physical console remain open. [Source and acceptance criteria](OMEGA-PARITY.md#tv-shows-library)
 
+The XODK development build served Chorus2 over Tailscale on a physical Xbox. Porting the virtual network interface to NXDK remains untested. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ## What this fork adds beyond the original Kodi4Xbox NXDK port
 
 | Status | Addition | Reference and evidence |
