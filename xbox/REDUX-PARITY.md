@@ -1,6 +1,6 @@
 # Original Xbox dashboard features
 
-XBMC4Xbox Redux is the reference for using the console from the couch. Retail testing covers copying a game over FTP, finding it through a title filter, launching it, and returning to Redux with FTP connected. Earlier tests include [the 32X launch fix](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/8). The emulator rows also include physical Xbox tests of [PR #10](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/10) on December 7, 2026. A physical test used a separate application folder and a copy of the library. The existing dashboard remained the boot dashboard. [Redux source at the comparison revision](https://github.com/antonic901/xbmc4xbox-redux/tree/8d587df1f0df297c991e298893198197a4cf5c1e)
+Redux is the reference for controller navigation and launch behavior. Omega served a remote Games search and sorted launch history using the Redux catalog and its own launch records. Earlier hardware tests covered FTP, launch and return to Redux. [Remote MCP results](OMEGA-PARITY.md#public-mcp-from-the-xbox) · [32X launch fix](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/8) · [Emulator tests](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/10) · [Redux reference revision](https://github.com/antonic901/xbmc4xbox-redux/tree/8d587df1f0df297c991e298893198197a4cf5c1e)
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
