@@ -736,7 +736,7 @@ bool CJpegIO::CreateThumbnailFromSurface(unsigned char* bufferin, unsigned int w
   else
   {
     CLog::Log(LOGWARNING, "JpegIO::CreateThumbnailFromSurface Unsupported format");
-    free(m_thumbnailbuffer);
+    ReleaseThumbnailBuffer();
     return false;
   }
 
@@ -747,7 +747,7 @@ bool CJpegIO::CreateThumbnailFromSurface(unsigned char* bufferin, unsigned int w
   if (setjmp(jerr.setjmp_buffer))
   {
     jpeg_destroy_compress(&cinfo);
-    free(m_thumbnailbuffer);
+    ReleaseThumbnailBuffer();
     if(format != XB_FMT_RGB8)
       delete [] rgbbuf;
     return false;
