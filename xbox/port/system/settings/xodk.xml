@@ -19,6 +19,29 @@
           </dependencies>
           <control type="button" format="action" />
         </setting>
+        <setting id="services.ngrokdomain" type="string" label="39643" parent="services.mcp">
+          <requirement>HAS_XBOX_NGROK</requirement>
+          <level>1</level>
+          <default></default>
+          <constraints><allowempty>true</allowempty></constraints>
+          <dependencies><dependency type="enable" setting="services.mcp">true</dependency></dependencies>
+          <control type="edit" format="string" />
+        </setting>
+        <setting id="services.ngroktoken" type="string" label="39644" parent="services.mcp">
+          <requirement>HAS_XBOX_NGROK</requirement>
+          <level>1</level>
+          <default></default>
+          <constraints><allowempty>true</allowempty></constraints>
+          <dependencies><dependency type="enable" setting="services.mcp">true</dependency></dependencies>
+          <control type="edit" format="string"><hidden>true</hidden></control>
+        </setting>
+        <setting id="services.ngrok" type="boolean" label="39645" parent="services.mcp">
+          <requirement>HAS_XBOX_NGROK</requirement>
+          <level>1</level>
+          <default>false</default>
+          <dependencies><dependency type="enable" setting="services.mcp">true</dependency></dependencies>
+          <control type="toggle" />
+        </setting>
       </group>
     </category>
     <category id="ftp" label="728">

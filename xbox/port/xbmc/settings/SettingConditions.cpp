@@ -332,6 +332,9 @@ void CSettingConditions::Initialize()
 
   // add simple conditions
   m_simpleConditions.emplace("true");
+#ifdef KODI_XBOX_NGROK
+  m_simpleConditions.emplace("has_xbox_ngrok");
+#endif
 #ifdef HAS_UPNP
   m_simpleConditions.emplace("has_upnp");
 #endif

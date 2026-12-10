@@ -346,3 +346,15 @@ msgstr ""
 msgctxt "#39642"
 msgid "Show LAN MCP address"
 msgstr ""
+
+msgctxt "#39643"
+msgid "ngrok domain"
+msgstr ""
+
+msgctxt "#39644"
+msgid "MCP bearer token"
+msgstr ""
+
+msgctxt "#39645"
+msgid "Enable public MCP through ngrok"
+msgstr ""

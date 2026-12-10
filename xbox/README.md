@@ -97,6 +97,10 @@ Search and details return `last_played` (Xbox local date and time, or `null` whe
 
 The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
 
+### Remote MCP directly from the Xbox
+
+Build Kodi with the XSSH transport, pair the console identity, and enable public MCP in Services. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)
+
 ### Try remote MCP through ngrok from a LAN computer
 
 Enable LAN MCP on the Xbox. On a computer that can reach it, install the ngrok Python SDK (`python -m pip install ngrok`) and run the relay from the repository root:

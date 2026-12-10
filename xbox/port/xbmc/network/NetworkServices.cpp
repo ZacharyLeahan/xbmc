@@ -28,6 +28,17 @@
 #include <xodk/network/network.h>
 #endif
 
+#ifdef KODI_XBOX_NGROK
+#include "NgrokTunnel.h"
+static void ConfigureTunnel(const std::shared_ptr<CSettings>& settings)
+{
+  kodi::web::StopTunnel();
+  if (settings->GetBool("services.ngrok") && settings->GetBool("services.mcp") &&
+      settings->GetBool("services.webserver"))
+    kodi::web::StartTunnel(settings->GetString("services.ngrokdomain"), settings->GetString("services.ngroktoken"));
+}
+#endif
+
 CNetworkServices::CNetworkServices()
 {
   std::set<std::string> settingSet{};
@@ -35,6 +46,9 @@ CNetworkServices::CNetworkServices()
   settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
                 "services.webserver", "services.webserverport", "services.webserverauthentication",
                 "services.webserverusername", "services.webserverpassword", "services.mcp", "services.mcpaddress"};
+#endif
+#ifdef KODI_XBOX_NGROK
+  settingSet.insert({"services.ngrok", "services.ngrokdomain", "services.ngroktoken"});
 #endif
   m_settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   m_settings->GetSettingsManager()->RegisterCallback(this, settingSet);
@@ -71,8 +85,18 @@ void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& s
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+#ifdef KODI_XBOX_NGROK
+  if (setting && setting->GetId().find("services.ngrok") == 0)
+  {
+    ConfigureTunnel(m_settings);
+    return;
+  }
+#endif
   if (setting && setting->GetId() == "services.mcp")
   {
+#ifdef KODI_XBOX_NGROK
+    ConfigureTunnel(m_settings);
+#endif
     kodi::web::SetMcpEnabled(m_settings->GetBool("services.mcp"));
     return;
   }
@@ -125,6 +149,9 @@ void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& se
 #ifdef KODI_XODK_APPLICATION
 void CNetworkServices::StartWebServer()
 {
+#ifdef KODI_XBOX_NGROK
+  ConfigureTunnel(m_settings);
+#endif
   kodi::web::SetMcpEnabled(m_settings->GetBool("services.mcp"));
   if (m_settings->GetBool("services.webserver"))
     kodi::web::Start(m_settings->GetInt("services.webserverport"),
@@ -157,6 +184,9 @@ void CNetworkServices::Stop(bool bWait)
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+#ifdef KODI_XBOX_NGROK
+  kodi::web::StopTunnel();
+#endif
   kodi::web::Stop(bWait);
   kodi::ftp::Stop(bWait);
   if (bWait && m_networkStartup.joinable())

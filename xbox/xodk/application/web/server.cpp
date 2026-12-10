@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "server.h"
+#ifdef KODI_XBOX_NGROK
+#include "NgrokTunnel.h"
+#endif
 #include "Notifications.h"
 
 #include "filesystem/File.h"
@@ -240,6 +243,9 @@ void SetMcpEnabled(bool enabled)
 
 void Process()
 {
+#ifdef KODI_XBOX_NGROK
+  ProcessTunnel();
+#endif
   std::shared_ptr<Job> job;
   {
     std::lock_guard lock(jobsLock);

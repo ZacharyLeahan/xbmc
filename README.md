@@ -33,9 +33,13 @@ The NXDK comparison build requires patches for C++ exceptions and RTTI, among ot
 
 We track fixes to propose upstream, their evidence, and when to retire local workarounds in the [XODK patch queue](xbox/XODK-UPSTREAM-CANDIDATES.md) and [NXDK patch queue](xbox/NXDK-UPSTREAM-CANDIDATES.md).
 
-## Feature comparisons
+## Remote control
 
-For remote control, the first open milestone is to browse Movies in upstream Chorus2 from a phone on the LAN and start playback on the Xbox. The same roadmap covers a local MCP endpoint and an Xbox-initiated tunnel for remote agents. [Acceptance tests and implementation order](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/29)
+Open Chorus2 from a browser on the same LAN to browse movies and control playback on the Xbox. For an MCP client, enable HTTP and LAN MCP under **Settings → Services → Control**. The `games` tool searches the library by attributes such as publisher and reports play count and last-played time. The `dashboard` tool reports the current Kodi state. [LAN setup and example queries](xbox/README.md#lan-mcp-dashboard-status)
+
+With the optional SSH transport built and paired, Kodi can open its own ngrok tunnel. Point a Streamable HTTP client at `https://YOUR_DOMAIN/mcp` and authenticate with the MCP bearer token. Kodi must be running, and Redux can stay the boot dashboard. [Xbox tunnel setup](xbox/tools/xssh-xodk/README.md) · [Remote control roadmap](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/29)
+
+## Feature comparisons
 
 | Reference | What we compare |
 | --- | --- |
@@ -51,7 +55,9 @@ For remote control, the first open milestone is to browse Movies in upstream Cho
 The ES-DE team’s interactive scraper guided our match-review workflow. ES-DE credits Aloshi for the original EmulationStation. Rocky5 and contributors established two Xbox precedents we use: bulk artwork and video installation in XBMC4Gamers, and per-console media packs with focus-triggered playback in XBMC-Emustation. Omega implements its own decoder checks, grouped-version accounting and missing-media export. [ES-DE credits and comparison](xbox/ES-DE-PARITY.md) · [XBMC4Gamers installer](https://github.com/Rocky5/XBMC4Gamers/blob/f99d9de56e861adc1c1eaec77f4bbb076b110e95/Mod%20Files/system/scripts/XBMC4Gamers%20Extras/Run%20Artwork%20Installer/resources/lib/default.py) · [XBMC-Emustation preview player](https://github.com/Rocky5/XBMC-Emustation/blob/7d8606abe6d5dbc9415f6b2f326b578ddcfdfa5a/Mod%20Files/emustation/scripts/auto_play_preview.py)
 
 * Team Kodi, the XBMC Foundation and contributors maintain the upstream media center and Estuary. This fork tracks their Omega maintenance branch, starting from the 21.3 release. [Synced upstream revision](https://github.com/xbmc/xbmc/commit/f8815ee40f49a700c047982d752be4b2a61420e2) [Upstream Kodi features and documentation](https://github.com/xbmc/xbmc/blob/21.3-Omega/README.md)
-* Nikola Antonić (antonic901) and the kodi4xbox contributors developed the original NXDK port in a separate repository. Its code reached this fork through Zach’s earlier playback work. [kodi4xbox](https://github.com/xbmc4xbox/kodi4xbox) · [XboxDev project listing](https://github.com/XboxDev/nxdk/wiki/Projects-using-nxdk) · [Earlier playback fork](https://github.com/ZacharyLeahan/kodi4xbox)
+* Nikola Antonić (antonic901) and the kodi4xbox contributors brought Kodi’s GUI, fonts, textures and Home screen to the original Xbox in the original NXDK port. Its code reached this fork through Zach’s earlier playback work. [kodi4xbox](https://github.com/xbmc4xbox/kodi4xbox) · [XboxDev project listing](https://github.com/XboxDev/nxdk/wiki/Projects-using-nxdk) · [Earlier playback fork](https://github.com/ZacharyLeahan/kodi4xbox)
+* jws325 and the XSSH contributors built the original Xbox SSH client. The Kodi tunnel builds libssh2 and Mbed TLS using the source lists and Xbox configuration from Zach’s NXDK fork of XSSH. [Original Xbox SSH client](https://github.com/jws325/Xbox-ssh-client) · [NXDK fork at the revision used](https://github.com/ZacharyLeahan/xbox-ssh-client-nxdk/tree/e0717c3197c38abae6c6adead82b6d2d3e94569f)
+* XbFoundry’s xbdk Xbox MCP sample supplied the request nesting check used by Kodi’s MCP endpoint. [Original sample](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp/http.cpp) · [License notice](xbox/LICENSE-CREDITS.md)
 * XboxDev and the nxdk community built the open-source SDK. Koos (kooscode) and contributors started XODK as an nxdk fork. This port adapts Koos’s MPEG-2 decoder. [nxdk](https://github.com/XboxDev/nxdk) · [XODK lineage](https://github.com/kooscode/xodk#standing-on-the-shoulders-of-nxdk)
 * Nikola Antonić and the Redux contributors maintain the original-XDK dashboard that guides our emulator selection and compatibility with installed game metadata. [Redux metadata reader](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/addons/metadata.programs.xbmc4gamers/default.py) [XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux)
 * HVR88 created the Monochrome Gaming Logos collection used for the Games platform picker and badges. [Original collection](https://github.com/HVR88/Monochrome-Gaming-Logos) · [Xbox logo credits and individual sources](xbox/GAME-LOGO-CREDITS.md)
