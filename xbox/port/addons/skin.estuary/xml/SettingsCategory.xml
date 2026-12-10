@@ -102,8 +102,14 @@
 				<onup>3</onup>
 				<ondown>20</ondown>
 			</control>
-			<control type="group">
-				<visible>!String.IsEmpty(Window.Property(ChorusQR))</visible>
+			<control type="label">
+                <visible>!String.IsEmpty(Window.Property(TailscaleStatus))</visible>
+                <top>850</top><width>470</width><height>60</height>
+                <align>center</align><font>font20</font>
+                <label>$INFO[Window.Property(TailscaleStatus)]</label>
+            </control>
+            <control type="group">
+                <visible>!String.IsEmpty(Window.Property(ChorusQR))</visible>
 				<control type="image">
 					<left>55</left>
 					<top>478</top>
@@ -123,7 +129,7 @@
 					<label>$LOCALIZE[39640]</label>
 				</control>
 				<control type="label">
-					<visible>String.IsEqual(Window.Property(RemoteSetupQR),true)</visible>
+					<visible>String.IsEqual(Window.Property(RemoteSetupQR),true) + String.IsEmpty(Window.Property(TailscaleStatus))</visible>
 					<top>838</top>
 					<width>470</width>
 					<height>60</height>

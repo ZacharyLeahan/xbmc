@@ -19,6 +19,7 @@
 #include <utility>
 
 #ifdef KODI_XODK_APPLICATION
+#include "Enrollment.h"
 #include "ftp_server.hpp"
 #include "server.h"
 #include "guilib/LocalizeStrings.h"
@@ -46,7 +47,7 @@ CNetworkServices::CNetworkServices()
 {
   std::set<std::string> settingSet{};
 #ifdef KODI_XODK_APPLICATION
-  settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
+  settingSet = {"services.tailscalepair", "services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
                 "services.webserver", "services.webserverport", "services.webserverauthentication",
                 "services.webserverusername", "services.webserverpassword", "services.mcp", "services.mcpaddress"};
 #endif
@@ -127,6 +128,11 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 #ifdef KODI_XODK_APPLICATION
 void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
 {
+  if (setting && setting->GetId() == "services.tailscalepair")
+  {
+    kodi::tailscale::BeginPairing();
+    return;
+  }
 #ifdef KODI_XBOX_NGROK
   if (setting && setting->GetId() == "services.ngrokpair")
   {

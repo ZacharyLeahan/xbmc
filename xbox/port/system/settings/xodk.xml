@@ -22,9 +22,15 @@
       </group>
     </category>
     <category id="remoteaccess" label="39646" help="39648">
-      <requirement>HAS_XBOX_NGROK</requirement>
+      <group id="2">
+        <setting id="services.tailscalepair" type="action" label="39656" help="39657">
+          <level>0</level>
+          <control type="button" format="action" />
+        </setting>
+      </group>
       <group id="1">
         <setting id="services.ngrokpair" type="action" label="39647" help="39648">
+          <requirement>HAS_XBOX_NGROK</requirement>
           <level>0</level>
           <control type="button" format="action" />
         </setting>

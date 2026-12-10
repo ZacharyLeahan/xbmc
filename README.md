@@ -39,6 +39,8 @@ Open Chorus2 from a browser on the same LAN to browse movies and control playbac
 
 To reach Kodi outside your home with an SSH-enabled build, open **Settings → Services → Remote access → Pair a phone**. The QR code opens a guide to connect your ngrok account. Point a Streamable HTTP client at `https://YOUR_DOMAIN/mcp` and authenticate with the MCP bearer token. The endpoint is available while Kodi is running. [Xbox tunnel setup](xbox/tools/xssh-xodk/README.md) · [Remote control roadmap](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/29)
 
+**Experimental Tailscale pairing.** In XODK builds, choose **Settings → Services → Remote access → Pair Xbox with Tailscale** to request a device sign-in. Kodi keeps the device identity on the Xbox. Browsing Chorus2 over the tailnet still requires the Xbox tunnel implementation. The control handshake is adapted from [Cameron Malone’s MicroLink](https://github.com/CamM2325/microlink). [Tailscale milestone](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/31)
+
 ## Feature comparisons
 
 | Reference | What we compare |

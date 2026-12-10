@@ -12,4 +12,6 @@ public:
 private:
   std::chrono::steady_clock::time_point m_nextCheck{};
   std::string m_authority;
+  std::string m_pairImage;
+  unsigned m_pairSerial{};
 };

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "ChorusSettings.h"
+#include "Enrollment.h"
+#include "settings/windows/GUIControlSettings.h"
 
 #include "filesystem/File.h"
 #include "guilib/WindowIDs.h"
@@ -8,6 +10,7 @@
 #include "settings/lib/SettingSection.h"
 #include "utils/Variant.h"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -15,11 +18,10 @@
 
 namespace
 {
-std::string WriteCode(const std::string& authority, bool remote)
+std::string WriteCode(const std::string& url, const std::string& name)
 {
-  const std::string url = "http://" + authority + (remote ? "/ngrok" : "/#movies");
-  uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(4)], work[sizeof(qr)];
-  if (!qrcodegen_encodeText(url.c_str(), work, qr, qrcodegen_Ecc_MEDIUM, 1, 4, qrcodegen_Mask_AUTO,
+  uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(10)], work[sizeof(qr)];
+  if (!qrcodegen_encodeText(url.c_str(), work, qr, qrcodegen_Ecc_MEDIUM, 1, 10, qrcodegen_Mask_AUTO,
                             true))
     return {};
 
@@ -31,9 +33,7 @@ std::string WriteCode(const std::string& authority, bool remote)
       pixels[y * side + x] =
           qrcodegen_getModule(qr, x / scale - quietZone, y / scale - quietZone) ? 0 : 255;
 
-  std::string name = authority;
-  name[name.find(':')] = '-';
-  const std::string path = "special://temp/chorus-" + name + (remote ? "-remote.png" : ".png");
+  const std::string path = "special://temp/chorus-" + name + ".png";
   XFILE::CFile file;
   std::unique_ptr<spng_ctx, decltype(&spng_ctx_free)> png(spng_ctx_new(SPNG_CTX_ENCODER),
                                                           spng_ctx_free);
@@ -71,6 +71,12 @@ void CChorusSettings::FrameMove()
       SetProperty("ChorusQR", "");
       m_authority.clear();
     }
+    SetProperty("TailscaleStatus", "");
+    if (!m_pairImage.empty())
+    {
+      XFILE::CFile::Delete(m_pairImage);
+      m_pairImage.clear();
+    }
     m_nextCheck = {};
     return;
   }
@@ -79,11 +85,23 @@ void CChorusSettings::FrameMove()
     return;
   m_nextCheck = now + std::chrono::milliseconds(350);
   auto authority = kodi::web::ListeningAuthority();
-  const auto target = authority.empty() ? std::string{} : authority + (remote ? "/ngrok" : "/#movies");
-  if (target == m_authority)
+  auto button = remote ? GetSettingControl("services.tailscalepair") : nullptr;
+  const bool tailscale = button && button->GetID() == GetFocusedControlID();
+  auto pairing = tailscale ? kodi::tailscale::PairingStatus() : kodi::tailscale::Pairing{};
+  SetProperty("TailscaleStatus", pairing.status);
+  auto url = tailscale ? pairing.url : authority.empty() ? std::string{} :
+      "http://" + authority + (remote ? "/ngrok" : "/#movies");
+  if (url == m_authority)
     return;
-  auto image = authority.empty() ? std::string{} : WriteCode(authority, remote);
+  auto name = authority;
+  std::replace(name.begin(), name.end(), ':', '-');
+  if (tailscale)
+    name = "tailscale-" + std::to_string(++m_pairSerial);
+  auto image = url.empty() ? std::string{} : WriteCode(url, name + (remote ? "-remote" : ""));
+  if (!m_pairImage.empty())
+    XFILE::CFile::Delete(m_pairImage);
+  m_pairImage = tailscale ? image : "";
   SetProperty("ChorusQR", image);
   SetProperty("RemoteSetupQR", remote);
-  m_authority = image.empty() ? std::string{} : target;
+  m_authority = image.empty() ? std::string{} : url;
 }

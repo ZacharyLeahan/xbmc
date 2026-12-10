@@ -398,3 +398,11 @@ msgstr ""
 msgctxt "#39655"
 msgid "Your pairing code is {0}. Close this dialog and scan the QR code once the Xbox joins your home network. The code expires in 10 minutes."
 msgstr ""
+
+msgctxt "#39656"
+msgid "Pair Xbox with Tailscale"
+msgstr ""
+
+msgctxt "#39657"
+msgid "Approve this Xbox on your private Tailscale network using your phone."
+msgstr ""
