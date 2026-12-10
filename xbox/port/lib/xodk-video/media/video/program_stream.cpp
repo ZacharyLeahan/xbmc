@@ -17,6 +17,7 @@
 //     the PTS in it), MPEG-1's otherwise (stuffing bytes, the buffer size, then a PTS, a PTS and a DTS, or 0x0F).
 
 #include "media/video/program_stream.h"
+#include "filesystem/File.h"
 
 #include <algorithm>
 #include <array>
@@ -225,27 +226,39 @@ AudioFormat FindAudioFormat(const std::vector<uint8_t> &bytes)
 
 // --- Opening and closing
 
-ProgramStream::~ProgramStream()
-{
-
+namespace {
+class KodiReader final : public ProgramStream::Reader {
+public:
+    XFILE::CFile file;
+    int64_t Read(void* destination, size_t count) override { return file.Read(destination, count); }
+    int64_t Seek(int64_t offset, int origin) override { return file.Seek(offset, origin); }
+};
 }
+
+ProgramStream::~ProgramStream() = default;
 
 OpenResult ProgramStream::Open(const char *path)
 {
-    if (!file.Open(path))
+    auto source = std::make_unique<KodiReader>();
+    if (!source->file.Open(path))
         return OpenResult::CANNOT_OPEN;
-    // The file must start with a pack header, of either systems layer.
-    std::array<uint8_t, 5> start{};
-    const bool packHeader = file.Read(start.data(), start.size()) == start.size() && start[0] == 0 && start[1] == 0 && start[2] == 1
-                            && start[3] == PACK_START_CODE
-                            && ((start[4] & MPEG1_PACK_MASK) == MPEG1_PACK_BITS || (start[4] & MPEG2_PACK_MASK) == MPEG2_PACK_BITS);
-    if (!packHeader || file.Seek(0, SEEK_END) < 0)
-        return OpenResult::NOT_A_PROGRAM_STREAM;
-    fileSize = file.GetPosition();
-    if (fileSize < 0 || file.Seek(0) != 0)
+    return Open(std::move(source));
+}
+
+OpenResult ProgramStream::Open(std::unique_ptr<Reader> source)
+{
+    *this = ProgramStream{};
+    file = std::move(source);
+    if (!file)
+        return OpenResult::CANNOT_OPEN;
+    fileSize = file->Seek(0, SEEK_END);
+    if (fileSize < 5 || file->Seek(0, SEEK_SET) != 0)
         return OpenResult::NOT_A_PROGRAM_STREAM;
     buffer.resize(LARGEST_PACKET + READ_BYTES);
-
+    if (FillBuffer(5) < 5 || buffer[0] != 0 || buffer[1] != 0 || buffer[2] != 1 ||
+        buffer[3] != PACK_START_CODE ||
+        ((buffer[4] & MPEG1_PACK_MASK) != MPEG1_PACK_BITS && (buffer[4] & MPEG2_PACK_MASK) != MPEG2_PACK_BITS))
+        return OpenResult::NOT_A_PROGRAM_STREAM;
     OpenResult probed = Probe();
     if (probed != OpenResult::SUCCESS)
         return probed;
@@ -359,10 +372,11 @@ size_t ProgramStream::FillBuffer(size_t count)
     bufferStart = 0;
     while (bufferEnd < count && !fileEnded) {
         const size_t room = std::min(READ_BYTES, buffer.size() - bufferEnd);
-        const size_t read = std::max<ssize_t>(0, file.Read(buffer.data() + bufferEnd, room));
-        bufferEnd += read;
-        if (read < room)
+        const auto read = file->Read(buffer.data() + bufferEnd, room);
+        if (read <= 0 || static_cast<uint64_t>(read) > room)
             fileEnded = true;
+        else
+            bufferEnd += static_cast<size_t>(read);
     }
     return bufferEnd - bufferStart;
 }
@@ -446,11 +460,7 @@ bool ProgramStream::ReadPacket(Packet *packet)
 
 double ProgramStream::FindLastVideoTime(long offset, bool& earlierGroup)
 {
-    // fseeko and ftello take 64-bit offsets, so files over 2 GB find their end (long is 32 bits).
-    if (file.Seek(0, SEEK_END) < 0)
-        return -1.0;
-    const int64_t size = file.GetPosition();
-    if (size < 0 || !MoveFileTo(std::max<int64_t>(0, size - offset)))
+    if (!MoveFileTo(std::max<int64_t>(0, fileSize - offset)))
         return -1.0;
     // From the first pack header on, so that packets are read from their starts.
     for (;;) {
@@ -466,7 +476,7 @@ double ProgramStream::FindLastVideoTime(long offset, bool& earlierGroup)
     std::vector<StampedPacket> stamps;
     const bool measure = progressiveRate > 0 && offset <= DURATION_FIRST_BYTES * 4;
     if (measure)
-        tail.reserve(static_cast<size_t>(std::min<int64_t>(size, offset)));
+        tail.reserve(static_cast<size_t>(std::min<int64_t>(fileSize, offset)));
     Packet packet;
     while (ReadPacket(&packet)) {
         if (packet.stream != videoStream)
@@ -479,9 +489,9 @@ double ProgramStream::FindLastVideoTime(long offset, bool& earlierGroup)
                 stamps.push_back({begin, tail.size(), packet.presentationTime});
         }
     }
-    if (const auto times = MeasurePictures(tail, stamps, progressiveRate, size <= offset))
+    if (const auto times = MeasurePictures(tail, stamps, progressiveRate, fileSize <= offset))
         last = std::max(last, times->last);
-    else if (offset == DURATION_FIRST_BYTES && size > offset && !stamps.empty())
+    else if (offset == DURATION_FIRST_BYTES && fileSize > offset && !stamps.empty())
         earlierGroup = FindStartCode(tail, 0, 0xb8) >= stamps.back().end;
     return last;
 }
@@ -603,7 +613,7 @@ bool ProgramStream::MoveFileTo(int64_t offset)
     bufferEnd = 0;
     bufferPosition = offset;
     fileEnded = false;
-    return file.Seek(offset) == offset;
+    return file->Seek(offset, SEEK_SET) == offset;
 }
 
 double ProgramStream::FromFirstPicture(double stamp) const
