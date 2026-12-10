@@ -137,8 +137,14 @@ std::string Response(LIBSSH2_CHANNEL* channel, const std::string& domain, const 
   return Reply("503 Service Unavailable");
 }
 
+std::mutex phaseLock;
+std::string phaseText = "Off";
 void Report(const char* phase, int code = 0)
 {
+  {
+    std::lock_guard guard(phaseLock);
+    phaseText = phase;
+  }
   if (FILE* file = fopen("Q:\\ngrok-status.txt", "w"))
   {
     fprintf(file, "%s (%d)\n", phase, code);
@@ -160,20 +166,31 @@ void Serve(int fd, LIBSSH2_SESSION* session, const std::string& domain, const st
   }
   Report("Loading Xbox identity");
   char pass[65]{};
-  if (!KodiNgrokIdentityPassword(pass))
-    return;
   std::unique_ptr<FILE, decltype(&fclose)> file(fopen("Q:\\ngrok-identity.pem", "rb"), fclose);
-  if (!file)
-    return;
+  if (file)
+  {
+    if (!KodiNgrokIdentityPassword(pass))
+      return;
+  }
+  else
+  {
+    file.reset(fopen("Q:\\ngrok-local.pem", "rb"));
+    if (!file)
+    {
+      Report("Pair this Xbox in Remote access settings");
+      return;
+    }
+  }
   std::string identity(8192, '\0');
   size_t size = fread(identity.data(), 1, identity.size(), file.get());
   if (!size || size == identity.size())
     return;
   Report("Signing in");
   int auth = libssh2_userauth_publickey_frommemory(session, "v2", 2, nullptr, 0, identity.data(),
-                                                   size, pass);
+                                                   size, pass[0] ? pass : nullptr);
   if (auth)
   {
+    Report("Register the public key in your ngrok account", auth);
     CLog::Log(LOGERROR, "ngrok SSH authentication failed ({})", auth);
     return;
   }
@@ -291,6 +308,11 @@ void Connect(const std::string& domain, const std::string& token)
   freeaddrinfo(answer);
 }
 } // namespace
+std::string TunnelStatus()
+{
+  std::lock_guard guard(phaseLock);
+  return phaseText;
+}
 void StartTunnel(std::string domain, std::string token)
 {
   Report("Validating tunnel configuration");
@@ -307,7 +329,12 @@ void StartTunnel(std::string domain, std::string token)
         while (!stopping)
         {
           if (!ListeningAuthority().empty())
+          {
             Connect(domain, token);
+            std::lock_guard guard(phaseLock);
+            if (phaseText == "Accepting HTTPS requests")
+              phaseText = "Disconnected. Reconnecting";
+          }
           for (int i = 0; i < 50 && !stopping; ++i)
             std::this_thread::sleep_for(100ms);
         }
@@ -325,6 +352,8 @@ void StopTunnel()
   }
   if (worker.joinable())
     worker.join();
+  std::lock_guard guard(phaseLock);
+  phaseText = "Off";
 }
 void ProcessTunnel()
 {

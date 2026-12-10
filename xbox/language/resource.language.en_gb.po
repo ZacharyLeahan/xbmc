@@ -358,3 +358,59 @@ msgstr ""
 msgctxt "#39645"
 msgid "Enable public MCP through ngrok"
 msgstr ""
+
+msgctxt "#39646"
+msgid "Remote access"
+msgstr ""
+
+msgctxt "#39647"
+msgid "Pair a phone"
+msgstr ""
+
+msgctxt "#39648"
+msgid "Use an ngrok account to reach Kodi from an agent outside your home. Pair on your home Wi-Fi."
+msgstr ""
+
+msgctxt "#39649"
+msgid "On your home Wi-Fi, scan the QR code or open http://{1}/ngrok and enter {0}. This code expires in 10 minutes."
+msgstr ""
+
+msgctxt "#39650"
+msgid "First enable Allow remote control via HTTP under Services → Control. Return here once the Xbox is on your home network."
+msgstr ""
+
+msgctxt "#39651"
+msgid "Could not generate a pairing code. Try again."
+msgstr ""
+
+msgctxt "#39652"
+msgid "Scan for remote access setup"
+msgstr ""
+
+msgctxt "#39653"
+msgid "Enable the Kodi web server on your home network for phone setup and Chorus2?"
+msgstr ""
+
+msgctxt "#39654"
+msgid "Choose a password for the Kodi web server"
+msgstr ""
+
+msgctxt "#39655"
+msgid "Your pairing code is {0}. Close this dialog and scan the QR code once the Xbox joins your home network. The code expires in 10 minutes."
+msgstr ""
+
+msgctxt "#39656"
+msgid "Set up Tailscale"
+msgstr ""
+
+msgctxt "#39657"
+msgid "Scan the first code with your phone camera and approve Kodi Xbox. Connect the Tailscale app to the same account, then scan the Chorus2 code."
+msgstr ""
+
+msgctxt "#39658"
+msgid "Access Chorus2 over Tailscale"
+msgstr ""
+
+msgctxt "#39659"
+msgid "Turn remote access on or off. While connected, scan the code to open Chorus2 on your phone."
+msgstr ""

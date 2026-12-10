@@ -17,6 +17,8 @@
 #include "guilib/GUIKeyboardFactory.h"
 #include "guilib/GUIWindow.h"
 #include "guilib/GUIComponent.h"
+#include "input/WindowTranslator.h"
+#include "utils/MemUtils.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
 #include "messaging/ApplicationMessenger.h"
@@ -152,7 +154,12 @@ Json Methods(const std::string& method, const Json& args)
   {
     const auto ticks = KeQueryInterruptTime();
     const auto ftp = kodi::ftp::GetStatus();
-    return {{"windowid", CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow()},
+    KODI::MEMORY::MemoryStatus memory{};
+    KODI::MEMORY::GetMemoryStatus(&memory);
+    const int window = CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow();
+    return {{"windowid", window},
+            {"window_name", CWindowTranslator::TranslateWindow(window)},
+            {"memory", {{"total_bytes", memory.totalPhys}, {"available_bytes", memory.availPhys}}},
             {"application", Methods("Application.GetProperties", empty)},
             {"players", Methods("Player.GetActivePlayers", empty)},
             {"kodi_uptime_seconds", (ticks - kodiStartTicks) / ticksPerSecond},
@@ -391,7 +398,7 @@ std::string DispatchMcp(const std::string& body)
   else if (method == "tools/list")
   {
     Json tool = {{"name", "dashboard_status"},
-                 {"description", "Read Kodi window, player and volume state, Kodi and Xbox uptime, and live FTP activity."},
+                 {"description", "Read Kodi window, player and volume state, Kodi and Xbox uptime, physical memory and live FTP activity."},
                  {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
                  {"annotations", {{"readOnlyHint", true}}}};
     tool["name"] = "dashboard";

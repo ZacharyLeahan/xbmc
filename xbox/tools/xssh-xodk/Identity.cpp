@@ -2,11 +2,16 @@
 #include "network/tls/mbedtls_platform.h"
 #include "network/tls/random.h"
 
+#include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <mbedtls/ecdh.h>
 #include <mbedtls/md.h>
+#include <mbedtls/pk.h>
+#include <mbedtls/platform_util.h>
+#include <mbedtls/rsa.h>
 
 // Keep the device provisioning scalar on the console. Only its public point is exported.
 extern "C" int KodiNgrokIdentityPassword(char pass[65])
@@ -79,4 +84,101 @@ extern "C" int mbedtls_hardware_poll(void*, unsigned char* out, size_t size, siz
     return -1;
   *written = size;
   return 0;
+}
+extern "C" int KodiNgrokRandom(unsigned char* bytes, size_t length)
+{
+  using namespace xodk::network::tls;
+  return StartMbedTls() && GenerateRandomBytes(nullptr, bytes, length) == 0;
+}
+
+// The SSH string format uses unsigned big-endian lengths and signed mpints.
+static void WriteLength(unsigned char*& out, size_t n)
+{
+  *out++ = 0;
+  *out++ = 0;
+  *out++ = static_cast<unsigned char>(n >> 8);
+  *out++ = static_cast<unsigned char>(n);
+}
+
+static bool WriteInteger(unsigned char*& out, const mbedtls_mpi& number)
+{
+  const size_t size = mbedtls_mpi_size(&number);
+  if (size == 0 || size > 1024)
+    return false;
+  const bool pad = mbedtls_mpi_bitlen(&number) % 8 == 0;
+  WriteLength(out, size + pad);
+  if (pad)
+    *out++ = 0;
+  if (mbedtls_mpi_write_binary(&number, out, size))
+    return false;
+  out += size;
+  return true;
+}
+
+// Called serially by the LAN web listener after TV authorization.
+// output must hold two 1024-byte SSH integers plus their headers.
+extern "C" int KodiNgrokPublicKey(unsigned char output[2080])
+{
+  using namespace xodk::network::tls;
+  if (!StartMbedTls())
+    return 0;
+  auto* pem = static_cast<unsigned char*>(calloc(8192, 1));
+  if (!pem)
+    return 0;
+  mbedtls_pk_context key;
+  mbedtls_pk_init(&key);
+  char password[65]{};
+  int result = 0;
+  FILE* file = fopen("Q:\\ngrok-identity.pem", "rb");
+  bool legacy = file != nullptr;
+  if (!legacy && errno == ENOENT)
+    file = fopen("Q:\\ngrok-local.pem", "rb");
+  if (file)
+  {
+    size_t n = fread(pem, 1, 8191, file);
+    fclose(file);
+    if (n == 8191 || (legacy && !KodiNgrokIdentityPassword(password)))
+      goto done;
+    if (mbedtls_pk_parse_key(&key, pem, n + 1, legacy ? (unsigned char*)password : nullptr,
+                             strlen(password), GenerateRandomBytes, nullptr))
+      goto done;
+  }
+  else
+  {
+    if (errno != ENOENT || mbedtls_pk_setup(&key, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA)) ||
+        mbedtls_rsa_gen_key(mbedtls_pk_rsa(key), GenerateRandomBytes, nullptr, 2048, 65537) ||
+        mbedtls_pk_write_key_pem(&key, pem, 8192))
+      goto done;
+    FILE* temp = fopen("Q:\\ngrok-local.tmp", "wb");
+    if (!temp)
+      goto done;
+    size_t n = strlen((char*)pem);
+    bool saved = fwrite(pem, 1, n, temp) == n;
+    if (fclose(temp) || !saved || rename("Q:\\ngrok-local.tmp", "Q:\\ngrok-local.pem"))
+    {
+      remove("Q:\\ngrok-local.tmp");
+      goto done;
+    }
+  }
+  if (mbedtls_pk_can_do(&key, MBEDTLS_PK_RSA))
+  {
+    mbedtls_mpi modulus, exponent;
+    mbedtls_mpi_init(&modulus);
+    mbedtls_mpi_init(&exponent);
+    unsigned char* cursor = output;
+    WriteLength(cursor, 7);
+    memcpy(cursor, "ssh-rsa", 7);
+    cursor += 7;
+    if (!mbedtls_rsa_export(mbedtls_pk_rsa(key), &modulus, nullptr, nullptr, nullptr, &exponent) &&
+        WriteInteger(cursor, exponent) && WriteInteger(cursor, modulus))
+      result = cursor - output;
+    mbedtls_mpi_free(&modulus);
+    mbedtls_mpi_free(&exponent);
+  }
+done:
+  mbedtls_platform_zeroize(password, sizeof(password));
+  mbedtls_platform_zeroize(pem, 8192);
+  free(pem);
+  mbedtls_pk_free(&key);
+  return result;
 }

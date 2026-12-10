@@ -29,7 +29,7 @@ def build(xssh, sdk, source, output):
     flags = ["--target=i686-pc-windows-gnu", "-march=pentium3", "-mstackrealign",
              "-femulated-tls", "-fms-extensions", "-U__MINGW32__", "-U__MINGW64__",
              "-U_WIN32", "-nostdlibinc", "-DXODK=1", "-D_XBOX=1", "-DHAVE_CONFIG_H",
-             "-DLIBSSH2_MBEDTLS", '-DMBEDTLS_CONFIG_FILE="mbedtls_config_xbox.h"', "-O2",
+             "-DLIBSSH2_MBEDTLS", "-DMBEDTLS_GENPRIME", '-DMBEDTLS_CONFIG_FILE="mbedtls_config_xbox.h"', "-O2",
              "-include", str(Path(__file__).with_name("iovec.h"))]
     for directory in includes:
         flags.extend(["-I", str(directory)])
