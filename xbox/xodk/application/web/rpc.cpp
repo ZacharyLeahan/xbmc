@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "FileItem.h"
 #include "McpDepth.h"
+#include "programs/GUIWindowPrograms.h"
 #include "PlayListPlayer.h"
 #include "ServiceBroker.h"
 #include "TextureCache.h"
@@ -136,6 +137,12 @@ Json Methods(const std::string& method, const Json& args)
   auto& playlists = CServiceBroker::GetPlaylistPlayer();
   if (method.rfind("Input.", 0) == 0)
     return Input(method, args);
+  if (method == "Xbox.Games")
+  {
+    auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
+    if (!window) throw -32603;
+    return window->QueryGames(args);
+  }
   if (method == "Xbox.GetDashboardStatus")
     return {{"windowid", CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow()},
             {"application", Methods("Application.GetProperties", empty)},
@@ -374,14 +381,43 @@ std::string DispatchMcp(const std::string& body)
                  {"description", "Read the active Kodi window, player and volume state."},
                  {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
                  {"annotations", {{"readOnlyHint", true}}}};
-    reply["result"] = {{"tools", Json::array({tool})}};
+    tool["name"] = "dashboard";
+    Json action = {{"type", "string"}, {"enum", {"status"}}};
+    tool["inputSchema"]["properties"]["action"] = action;
+    tool["inputSchema"]["required"] = {"action"};
+    action["enum"] = {"filters", "filter_values", "search", "details", "show_results", "focus"};
+    Json properties = {{"action", action},
+      {"filters", {{"type", "object"}, {"description", "Field names from filters; each value is an array of alternatives. Use null for unknown metadata."},
+                   {"additionalProperties", {{"type", "array"}, {"items", {{"type", {"string", "null"}}}}}}}},
+      {"field", {{"type", "string"}, {"description", "Field for filter_values; counts predict toggling each choice."}}},
+      {"game_id", {{"type", "string"}, {"description", "ID from search for details or focus. Focus selects a cover on the current results wall."}}},
+      {"offset", {{"type", "integer"}, {"minimum", 0}}},
+      {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}}};
+    Json games = {{"name", "games"}, {"description", "Search the Xbox Games library, refine filters, show results on the TV or focus a cover."},
+      {"inputSchema", {{"type", "object"}, {"properties", properties}, {"required", {"action"}}, {"additionalProperties", false}}}};
+    reply["result"] = {{"tools", Json::array({games, tool})}};
   }
   else if (method == "tools/call")
   {
-    if (!params.contains("name") || params["name"] != "dashboard_status" ||
-        (params.contains("arguments") && params["arguments"] != empty))
-      return error(-32602, "Unknown tool or invalid arguments");
-    auto status = Methods("Xbox.GetDashboardStatus", empty);
+    auto args = params.value("arguments", empty);
+    auto name = params.value("name", std::string{});
+    Json status;
+    try
+    {
+      if (!args.is_object()) throw -32602;
+      if (name == "games") status = Methods("Xbox.Games", args);
+      else if ((name == "dashboard_status" && args.empty()) ||
+               (name == "dashboard" && args == Json{{"action", "status"}}))
+        status = Methods("Xbox.GetDashboardStatus", empty);
+      else throw -32602;
+    }
+    catch (int) { return error(-32602, "Unknown tool or invalid arguments"); }
+    catch (const Json::exception&) { return error(-32602, "Invalid tool arguments"); }
+    catch (const std::runtime_error& e)
+    {
+      reply["result"] = {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", e.what()}}})}};
+      return reply.dump();
+    }
     reply["result"] = {{"structuredContent", status},
                        {"content", Json::array({{{"type", "text"}, {"text", status.dump()}}})}};
   }

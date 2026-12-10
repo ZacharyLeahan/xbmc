@@ -13,6 +13,10 @@
 #include <memory>
 #include <vector>
 
+#ifdef KODI_XODK_APPLICATION
+#include <nlohmann/json_fwd.hpp>
+#endif
+
 #include "ThumbLoader.h"
 #include "dialogs/GUIDialogProgress.h"
 #include "windows/GUIMediaWindow.h"
@@ -32,6 +36,7 @@ public:
   void FrameMove() override;
 #ifdef KODI_XODK_APPLICATION
   bool OnAction(const CAction& action) override;
+  nlohmann::json QueryGames(const nlohmann::json& args);
 #endif
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
   unsigned PreviewFrame(const std::string& path) const { return m_preview.FrameFor(path.empty() ? m_overviewPath : path); }

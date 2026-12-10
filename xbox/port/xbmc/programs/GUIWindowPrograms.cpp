@@ -45,6 +45,7 @@
 #include "filesystem/File.h"
 #include "utils/XBMCTinyXML.h"
 #ifdef KODI_XODK_APPLICATION
+#include <nlohmann/json.hpp>
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
 #ifdef KODI_XBOX_FFMPEG
@@ -407,6 +408,145 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
   }
 }
 }
+
+#ifdef KODI_XODK_APPLICATION
+nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
+{
+  using Json = nlohmann::json;
+  constexpr const char* allGames = "consoles://platforms/all/";
+  static const std::array<std::string, FIELD_COUNT> keys = {"title", "genre", "publisher",
+      "developer", "year", "platform", "version_type", "from_year", "to_year", "feature"};
+  auto fieldIndex = [&](const std::string& name) -> int {
+    const auto it = std::find(keys.begin(), keys.end(), name);
+    if (it == keys.end()) throw -32602;
+    return static_cast<int>(it - keys.begin());
+  };
+  const auto action = args.at("action").get<std::string>();
+  if (action == "filters")
+    return {{"fields", keys}, {"unknown_value", nullptr}};
+  Filters filters{};
+  auto criteria = args.value("filters", Json::object());
+  if (!criteria.is_object()) throw -32602;
+  for (const auto& [key, choices] : criteria.items())
+  {
+    int field = fieldIndex(key);
+    if (!choices.is_array() || choices.size() > 32 || (IsYearRange(field) && choices.size() > 1))
+      throw -32602;
+    for (const auto& choice : choices)
+    {
+      const auto value = choice.is_null() ? missing : choice.get<std::string>();
+      if (value.empty()) throw -32602;
+      filters[field].push_back(value);
+    }
+  }
+  const int offset = args.value("offset", 0), limit = args.value("limit", 20);
+  if (offset < 0 || limit < 1 || limit > 50) throw -32602;
+  auto& manager = CServiceBroker::GetGUI()->GetWindowManager();
+  auto onWall = [&] {
+    return manager.GetActiveWindow() == WINDOW_PROGRAMS && m_vecItems->IsPath(allGames);
+  };
+  if (action == "focus")
+  {
+    const auto id = args.at("game_id").get<std::string>();
+    if (!onWall()) throw std::runtime_error("Show results on the Games wall before focusing a game");
+    for (int i = 0; i < m_vecItems->Size(); ++i)
+    {
+      const auto& item = (*m_vecItems)[i];
+      if (!item->m_bIsFolder && item->GetPath() == id)
+      {
+        m_viewControl.SetFocused();
+        m_viewControl.SetSelectedItem(i);
+        return {{"game_id", id}, {"title", item->GetLabel()}};
+      }
+    }
+    throw std::runtime_error("Game ID is not on the current wall");
+  }
+  if (action == "show_results")
+  {
+    if (manager.HasModalDialog(false)) throw std::runtime_error("Close the current dialog first");
+    if (manager.GetActiveWindow() != WINDOW_PROGRAMS)
+      manager.ActivateWindow(WINDOW_PROGRAMS, allGames);
+    if (!onWall() && !Update(allGames)) throw std::runtime_error("Cannot open All games");
+    m_gameFilters = filters;
+    m_confirmedMatches.reset();
+    OnFilterItems("");
+    m_focusAfterFilter = true;
+  }
+  CFileItemList loaded;
+  const CFileItemList* library;
+  if (onWall())
+    library = action == "show_results" ? m_vecItems : m_unfilteredItems;
+  else
+  {
+    if (!XFILE::CConsoleDirectory().GetDirectory(CURL(allGames), loaded))
+      throw std::runtime_error("Cannot read All games");
+    library = &loaded;
+  }
+  if (action == "filter_values")
+  {
+    const int field = fieldIndex(args.at("field").get<std::string>());
+    std::set<std::string, sortstringbyname> choices;
+    std::vector<Selections> rows;
+    for (const auto& item : *library)
+      if (!item->m_bIsFolder && Matches(*item, filters, field))
+      {
+        rows.push_back(Values(*item, field));
+        choices.insert(rows.back().begin(), rows.back().end());
+      }
+    choices.insert(filters[field].begin(), filters[field].end());
+    Json values = Json::array();
+    int index = 0;
+    for (const auto& value : choices)
+    {
+      if (index++ < offset) continue;
+      auto next = filters[field];
+      auto it = std::find_if(next.begin(), next.end(), [&](const auto& s) { return StringUtils::EqualsNoCase(s, value); });
+      bool selected = it != next.end();
+      if (selected) next.erase(it);
+      else if (IsYearRange(field)) next = {value};
+      else next.push_back(value);
+      const auto count = std::count_if(rows.begin(), rows.end(), [&](const auto& row) {
+        return next.empty() || std::any_of(next.begin(), next.end(), [&](const auto& choice) {
+          return Accepts(row, field, choice);
+        });
+      });
+      values.push_back({{"value", value == missing ? Json(nullptr) : Json(value)}, {"selected", selected}, {"predicted_count", count}});
+      if (values.size() == static_cast<size_t>(limit)) break;
+    }
+    return {{"values", values}, {"total_values", choices.size()}};
+  }
+  Json results = Json::array();
+  int total = 0;
+  const bool details = action == "details";
+  const auto id = details ? args.at("game_id").get<std::string>() : std::string{};
+  if (!details && action != "search" && action != "show_results") throw -32602;
+  for (const auto& item : *library)
+  {
+    if (item->m_bIsFolder) continue;
+    if (details)
+    {
+      if (item->GetPath() != id) continue;
+      Json attributes = Json::object();
+      for (int i = GENRE; i < FIELD_COUNT; ++i)
+      {
+        if (IsYearRange(i)) continue;
+        auto values = Values(*item, i);
+        if (values.size() != 1 || values.front() != missing) attributes[keys[i]] = values;
+      }
+      Json versions = Json::array({item->GetPath()});
+      const auto& variants = item->GetProperty("game.other");
+      for (unsigned i = 0; variants.isArray() && i < variants.size(); ++i)
+        versions.push_back(variants[i]["path"].asString());
+      return {{"game_id", id}, {"title", item->GetLabel()}, {"attributes", attributes}, {"version_paths", versions}};
+    }
+    if (action != "show_results" && !Matches(*item, filters)) continue;
+    if (total++ >= offset && results.size() < static_cast<size_t>(limit))
+      results.push_back({{"game_id", item->GetPath()}, {"title", item->GetLabel()}});
+  }
+  if (details) throw std::runtime_error("Game ID not found");
+  return {{"total", total}, {"offset", offset}, {"games", results}};
+}
+#endif
 
 void CGUIWindowPrograms::FormatItemLabels(CFileItemList& items, const LABEL_MASKS& masks)
 {
