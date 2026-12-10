@@ -2,6 +2,10 @@
 
 The [roadmap comparison](../../KODI4XBOX-PARITY.md) summarizes coverage and open work. These runs identify the SDK, hardware or guest, and measurement method for each result.
 
+### Remote browser control
+
+Cellular Safari rendered Chorus2 from the 128 MiB Xbox. A separate tailnet client verified movie playback, pause and resume. The existing GUI timings below measure local rendering. [Test conditions and open checks](../../OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ### Physical idle refresh and NXDK memory
 
 On a 128 MiB original Xbox, patched NXDK and XODK each launched SD Estuary with the same isolated video source and playlist. With the controller idle, Cam Link showed kernel version 5838.1, three category tiles, one media source and one playlist on each build. The times below are single observations from job completion to the GUI reading the result. HDMI confirmed the visible outcome independently.

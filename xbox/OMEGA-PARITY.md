@@ -27,9 +27,17 @@ Keep the regular Home layout intact during the test. Use a temporary route to th
 
 ## Chorus2 movie control
 
-**🟡 Partial.** In WebKit with an iPhone 13 profile, Chorus2 displayed the movie library on the LAN and started playback on the physical Xbox. During pause the player stayed at 8.725 seconds for four seconds. After resume it reached 14.250 seconds. HDMI capture confirmed picture and sound. Physical iPhone Safari and camera scanning remain open. [Xbox setup](README.md#chorus2-movie-control-over-the-lan)
+**🟡 Partial.** In WebKit with an iPhone 13 profile, Chorus2 displayed the movie library on the LAN and started playback on the physical Xbox. During pause the player stayed at 8.725 seconds for four seconds. After resume it reached 14.250 seconds. HDMI capture confirmed picture and sound. The physical iPhone LAN playback and camera-scan checks remain open. [Xbox setup](README.md#chorus2-movie-control-over-the-lan)
 
 The Settings QR code decoded to the Movies URL. Disabling HTTP removed the code and closed the browser connection. Re-enabling HTTP restored both. Chorus2’s keyboard returned matching titles on the TV, and the browser reflected pause and resume from the Xbox controller. [Upstream Chorus2](../addons/webinterface.default)
+
+## Chorus2 over Tailscale
+
+**Partial, physical 128 MiB Xbox, XODK development build.** An iPhone on cellular reached Kodi’s login prompt and rendered the upstream Chorus2 home screen in Safari. A separate authorized tailnet client browsed Movies and started playback on the Xbox. Two reads returned the same playback time while paused, and time advanced after resume. The session used WireGuard over a Tailscale DERP relay.
+
+Kodi reused its approved identity after a restart. Turning access back on restored the Chorus2 URL. With HTTP authentication disabled, a fresh LAN request returned the UI without credentials. The Xbox also served its startup JavaScript and CSS in 316,328 compressed bytes, down from 1,642,370 bytes. Cellular load time remains unmeasured.
+
+Remaining checks include movie selection, pause/resume and TV picture/audio in one cellular iPhone run, camera scanning through a fresh install, a policy-denied peer, independent reachability checks after disconnect, and matched memory/playback measurements with the tunnel off and on, including stock 64 MiB hardware. [Acceptance checklist](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/31)
 
 ## LAN MCP dashboard access
 

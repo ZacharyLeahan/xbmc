@@ -10,6 +10,8 @@ Reviewed December 6, 2026, against XBMC4Gamers `f99d9de` with the initial [Omega
 
 🟡 **Native Games wall on retail hardware.** Omega opened the Games wall. An MCP client focused a search result and the controller moved to the next cover. Matched timings against XBMC4Gamers remain open. [Controller handoff](OMEGA-PARITY.md#lan-mcp-dashboard-access) · [Timing results](tools/games-wall-timing/RESULTS.md)
 
+The XODK build adds private browser access to Kodi’s movie controls. The per-profile save and game-utility comparisons below cover the local dashboard. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ## What this fork adds beyond XBMC4Gamers
 
 | Status | Addition | Reference and evidence |

@@ -10,6 +10,8 @@ Rocky5 and the XBMC-Emustation contributors made the original Xbox a controller-
 
 🟡 **Cross-console preview landing.** Two previously late selections showed moving footage on 16 of 16 targeted retests combined. An earlier N64 landing delayed the first clip-open attempt until 5.74 seconds after release. A genuinely missing clip kept its cover and the next working preview played. [Physical checks and remaining gap](tools/games-wall-timing/RESULTS.md#preview-behavior)
 
+Cellular Safari reached the running Xbox through Tailscale. The verified browser workflow covers movies; emulator discovery and launch are assessed separately below. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ## From choosing a console to playing a game
 
 | Status and workflow | What Emustation does | What Omega does today | Evidence and remaining gap |
