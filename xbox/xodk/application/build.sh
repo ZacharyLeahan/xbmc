@@ -25,8 +25,7 @@ python3 -I "$tools/check_kernel_imports.py" "$(command -v llvm-readobj)" "$out/x
 python3 -I "$tools/compact_unwind_tables.py" "$out/xbmc"
 llvm-objcopy --strip-debug "$out/xbmc" "$out/kodi-stripped.exe"
 mkdir -p "$out/xiso"
-"$tools/cxbe" "-OUT:$out/xiso/default.xbe" "-TITLE:Kodi Omega XODK" "$out/kodi-stripped.exe"
-python3 "$src/scripts/configure-xbe.py" "$out/xiso/default.xbe"
+"$tools/cxbe" "-OUT:$out/xiso/default.xbe" "-TITLE:Kodi Omega XODK" -LIMIT64MB:no "$out/kodi-stripped.exe"
 cp "$XODK_SDK/share/certificates/mozilla_ca_bundle.pem" "$out/xiso/ca_bundle.pem"
 for assets in media system userdata addons; do
   cmake -E copy_directory "$src/$assets" "$out/xiso/$assets"

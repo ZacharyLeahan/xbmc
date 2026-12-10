@@ -73,7 +73,7 @@ The HTTP test used a PC-hosted, 1,087,476,578-byte AVI on a 64 MiB guest. Forwar
 
 The initial HTTP-enabled build streamed the full 1:42:02 feature in 64 MiB xemu and returned to Estuary at natural EOF. It decoded 146,782 frames, matching a host FFmpeg decode, presented 146,666 and logged four audio underruns. The final branch build separately opened a 35-second AVI through a local `.strm` file, presented all 842 frames, logged zero audio underruns and returned to Home. Physical LAN playback and HDMI frame pacing remain unverified.
 
-The full HTTP run logged about 148 minutes of player elapsed time for 102 minutes of media. Natural EOF and the decoder totals establish completion; retail real-time pacing remains open. For the memory-release regression, retain the stock and patched standalone results and run the pair on a physical console before proposing the XODK runtime change. [XODK contribution queue](../../XODK-UPSTREAM-CANDIDATES.md) · [Separate NXDK runtime investigations](../../NXDK-UPSTREAM-CANDIDATES.md)
+The full HTTP run logged about 148 minutes of player elapsed time for 102 minutes of media. Natural EOF and the decoder totals establish completion; retail real-time pacing remains open. The memory-release regression now has matched stock and patched results from a physical 128 MiB Xbox. [Physical hardware measurements](../xodk-hardware/RESULTS.md) [XODK contribution queue](../../XODK-UPSTREAM-CANDIDATES.md) · [Separate NXDK runtime investigations](../../NXDK-UPSTREAM-CANDIDATES.md)
 
 ### Event wakes and idle synopsis refresh
 

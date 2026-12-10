@@ -7,6 +7,11 @@ XODK_CXXFLAGS_EXTRA := -I$(XODK_SOURCE)/src -I$(XODK_SOURCE)/src/runtime/win32/i
 ifeq ($(USE_PORT_FIX),yes)
 XODK_SOURCES += xbox/port/xbmc/platform/xbox/XodkMemoryMapping.cpp
 endif
+else ifeq ($(CHECK),ram)
+XODK_TITLE := Kodi Memory Check
+XODK_SOURCES := xbox/xodk/tests/ram/ram.cpp
+XODK_MEMORY_128MB ?= yes
+XODK_BUILD_DIR := xbox/build/xodk-ram-$(XODK_MEMORY_128MB)
 else
 XODK_TITLE := Kodi Omega event check
 XODK_SOURCES := xbox/xodk/check-events.cpp xbox/port/xbmc/threads/Event.cpp
