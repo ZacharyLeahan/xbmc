@@ -12,7 +12,7 @@
 #include <cstddef>
 #include <deque>
 #include <cstdint>
-#include "filesystem/File.h"
+#include <memory>
 #include <vector>
 #include "media/video/video.hpp"
 
@@ -28,6 +28,15 @@ struct AudioFormat {
 
 class ProgramStream {
 public:
+    class Reader {
+    public:
+        virtual ~Reader() = default;
+        // Return bytes read (a positive short read is valid), zero at EOF, or negative on error.
+        virtual int64_t Read(void* destination, size_t count) = 0;
+        // Return the absolute position after the seek, or negative on error.
+        virtual int64_t Seek(int64_t offset, int origin) = 0;
+    };
+
     ProgramStream() = default;
     ProgramStream(const ProgramStream &) = delete;
     ProgramStream &operator=(const ProgramStream &) = delete;
@@ -37,6 +46,7 @@ public:
     // sound's format. MPEG2_NOT_SUPPORTED says the file uses what the player does not decode (GetUnsupportedReason
     // says what).
     [[nodiscard]] OpenResult Open(const char *path);
+    [[nodiscard]] OpenResult Open(std::unique_ptr<Reader> source);
 
     // The video stream's bytes not taken yet: at least wanted of them unless the stream ends first (fewer are then
     // available), reading packets as needed; valid until the next call. available says how many there are.
@@ -154,7 +164,8 @@ private:
     // Reads the first packets for the time stamps, the streams and the formats.
     [[nodiscard]] OpenResult Probe();
 
-    XFILE::CFile file;
+    ProgramStream& operator=(ProgramStream&&) = default;
+    std::unique_ptr<Reader> file;
     int64_t fileSize = 0;
     std::vector<uint8_t> buffer;
     int64_t bufferPosition = 0;  // the file offset of buffer[0]

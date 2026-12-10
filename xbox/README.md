@@ -25,7 +25,9 @@ give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
 ## Playing a movie from a PC over HTTP
 
-Put an Xbox-compatible AVI or MP4 on an HTTP server on your LAN that supplies the file length and supports byte-range requests. Save the movie URL on one line in a plain-text file such as `Movie.strm`. Copy that small file to a video source on the Xbox and open it in Kodi. The PC serves the movie data as Kodi reads or seeks. A 64 MiB xemu guest played a test AVI to the end through this route with stereo audio. [Encoding guide](BLURAY-ENCODING.md) · [Playback measurements](KODI4XBOX-PARITY.md#movie-transitions-and-lan-playback)
+Put a compatible AVI, MP4 or MPEG-2 program stream (`.mpg` or `.mpeg`) on an HTTP server on your LAN that supplies the file length and supports byte-range requests. Save the movie URL on one line in a plain-text file such as `Movie.strm`. Copy that small file to a video source on the Xbox and open it in Kodi. The PC serves the movie data as Kodi reads or seeks. A physical Xbox played and sought through an MPEG-2 clip over the LAN. [Hardware results](tools/xodk-hardware/RESULTS.md#mpeg-program-stream-input)
+
+A 64 MiB xemu guest played a test AVI to the end through this route with stereo audio. [Encoding guide](BLURAY-ENCODING.md) · [Playback measurements](KODI4XBOX-PARITY.md#movie-transitions-and-lan-playback)
 
 ## Source layout
 

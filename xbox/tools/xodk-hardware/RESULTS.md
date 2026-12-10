@@ -34,3 +34,20 @@ To repeat, build the [probe](../../xodk/tests/ram/ram.cpp) with `make -f xbox/xo
 A second CMake probe built against the installed v0.1.13 SDK with `XODK_SOURCE` unset. It used the SDK’s `xodk-c++` and `xodk-link` wrappers, LLVM’s archiver, and the public `<xodk/runtime/memory.hpp>` and `<cstdio>` headers. The resulting title booted and reported 133,169,152 bytes available. This covers one small C++ title. Kodi still uses private runtime and networking headers.
 
 To repeat, set `XODK_SDK` to the extracted SDK and `XODK_LLVM` to LLVM 21, and put LLVM’s tools on PATH. Configure the [sample](../../xodk/tests/ram/CMakeLists.txt) with the [release-only toolchain](../../xodk/tests/ram/release-toolchain.cmake). After linking, run the kernel import check, compact unwind tables, strip debug info and invoke CXBE with `-LIMIT64MB:no`. On the Windows test host the SDK shell wrappers ran under MSYS2 and CXBE was built from the XODK source shipped for the host tool.
+
+## MPEG program stream input
+
+A physical 128 MiB Xbox running Kodi on XODK v0.1.11 played the same generated 24-second MPEG-2 program stream (320×180, 24 fps, stereo MP2) from disk and from a LAN HTTP server through a local `.strm` file. Both runs sought to 65%, then back to 15%, and reached natural EOF. The HTTP server recorded byte-range requests in both directions.
+
+| Source | Frames presented across seeks | Audio gaps | Skipped uploads |
+| --- | ---: | ---: | ---: |
+| Disk | 696 | 0 | 0 |
+| HTTP | 694 | 0 | 0 |
+
+On the host, the fork and the stock v0.1.13 path reader produced identical elementary-stream bytes and picture timestamps through EOF, including after seeking to 15 s, back to 3 s and back to the start. The first pass contained 576 pictures. Both readers landed at 14.791667 s and 2.791667 s for the two nonzero seeks. The [regression test](../../port/tests/playback/program_stream.cpp) also splits the opening header across reads and checks fragmented input against the path reader.
+
+## Virtual interface and Ethernet
+
+Build the [probe](../../xodk/check-virtual-interface.cpp) with `make -f xbox/xodk/Makefile CHECK=netif` and the matching v0.1.11 source and SDK. Launch it from a writable directory. From the LAN, request `/before`, `/during` and `/after` on the Xbox's TCP port 18469 in that order. Each returned HTTP 200 with its phase name. The title also checked an IPv4 echo reply through the test interface, verified its removal, and checked that the original default interface remained selected. All six checks in `net-result.txt` passed.
+
+The v0.1.13 public-header build stopped at the missing `lwip/netif.h`. The hardware result covers the source-backed interface lifecycle. Phone enrollment and the full tunnel have [separate coverage](../../OMEGA-PARITY.md#chorus2-over-tailscale).

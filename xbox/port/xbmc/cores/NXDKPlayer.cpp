@@ -47,9 +47,11 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   {
     mediaName = url.GetFileName();
     if (!StringUtils::EndsWithNoCase(mediaName, ".avi") &&
-        !StringUtils::EndsWithNoCase(mediaName, ".mp4"))
+        !StringUtils::EndsWithNoCase(mediaName, ".mp4") &&
+        !StringUtils::EndsWithNoCase(mediaName, ".mpg") &&
+        !StringUtils::EndsWithNoCase(mediaName, ".mpeg"))
     {
-      CLog::Log(LOGERROR, "Xbox HTTP movie playback requires an AVI or MP4 source");
+      CLog::Log(LOGERROR, "Xbox HTTP movie playback requires an AVI, MP4 or MPEG program stream");
       return false;
     }
   }

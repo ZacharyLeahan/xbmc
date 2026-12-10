@@ -7,6 +7,12 @@ XODK_CXXFLAGS_EXTRA := -I$(XODK_SOURCE)/src -I$(XODK_SOURCE)/src/runtime/win32/i
 ifeq ($(USE_PORT_FIX),yes)
 XODK_SOURCES += xbox/port/xbmc/platform/xbox/XodkMemoryMapping.cpp
 endif
+else ifeq ($(CHECK),netif)
+XODK_TITLE := XODK virtual interface check
+XODK_SOURCES := xbox/xodk/check-virtual-interface.cpp
+XODK_BUILD_DIR := xbox/build/xodk-netif
+XODK_CXXFLAGS_EXTRA := -I$(XODK_SOURCE)/src -I$(XODK_SOURCE)/src/runtime/win32/include \
+  -I$(XODK_SOURCE)/src/network/lwip_port/include -I$(XODK_SOURCE)/third_party/lwip/src/include
 else ifeq ($(CHECK),ram)
 XODK_TITLE := Kodi Memory Check
 XODK_SOURCES := xbox/xodk/tests/ram/ram.cpp
