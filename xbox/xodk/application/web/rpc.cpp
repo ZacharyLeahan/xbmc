@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "FileItem.h"
 #include "McpDepth.h"
+#include "guilib/JpegIO.h"
+#include "guilib/TextureFormats.h"
+#include "utils/Base64.h"
+#include <xodk/graphics/gpu.hpp>
 #include "programs/GUIWindowPrograms.h"
 #include "PlayListPlayer.h"
 #include "ServiceBroker.h"
@@ -43,6 +47,43 @@ using Json = nlohmann::json;
 const auto kodiStartTicks = KeQueryInterruptTime();
 constexpr uint64_t ticksPerSecond = 10'000'000;
 const Json empty = Json::object();
+
+Json Screenshot()
+{
+  namespace gpu = xodk::graphics::gpu;
+  const auto* pixels = gpu::GetFrontBuffer();
+  const auto width = gpu::GetFramebufferWidth();
+  const auto height = gpu::GetFramebufferHeight();
+  const auto pitch = gpu::GetFramebufferPitch();
+  if (!pixels || !width || !height || width > 1920 || height > 1080 ||
+      pitch < width * sizeof(*pixels) || pitch % sizeof(*pixels))
+    throw std::runtime_error("Kodi has no readable display frame.");
+
+  // Snapshot the displayed frame on the GUI thread before compressing it.
+  const unsigned step = width > 960 ? 2 : 1;
+  const unsigned w = width / step;
+  const unsigned h = height / step;
+  std::vector<unsigned char> rgb(w * h * 3);
+  auto* dst = rgb.data();
+  for (unsigned y = 0; y < h; ++y)
+  {
+    const auto* row = pixels + y * step * (pitch / sizeof(*pixels));
+    for (unsigned x = 0; x < w; ++x)
+    {
+      const auto color = row[x * step];
+      *dst++ = static_cast<unsigned char>(color >> 16);
+      *dst++ = static_cast<unsigned char>(color >> 8);
+      *dst++ = static_cast<unsigned char>(color);
+    }
+  }
+  CJpegIO encoder;
+  unsigned char* data = nullptr;
+  unsigned size = 0;
+  if (!encoder.CreateThumbnailFromSurface(rgb.data(), w, h, XB_FMT_RGB8, w * 3, "", data, size))
+    throw std::runtime_error("Kodi could not encode the screenshot.");
+  return {{"type", "image"}, {"mimeType", "image/jpeg"},
+          {"data", Base64::Encode(reinterpret_cast<const char*>(data), size)}};
+}
 
 Json Arg(const Json& args, const char* key, size_t pos, Json fallback = nullptr)
 {
@@ -417,7 +458,10 @@ std::string DispatchMcp(const std::string& body)
       {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}}};
     Json games = {{"name", "games"}, {"description", "Search the Xbox Games library, refine filters, show results on the TV or focus a cover."},
       {"inputSchema", {{"type", "object"}, {"properties", properties}, {"required", {"action"}}, {"additionalProperties", false}}}};
-    reply["result"] = {{"tools", Json::array({games, tool})}};
+    Json screenshot = {{"name", "screenshot"}, {"description", "Capture the current Kodi screen on the Xbox and return it as a JPEG image."},
+      {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
+      {"annotations", {{"readOnlyHint", true}}}};
+    reply["result"] = {{"tools", Json::array({games, tool, screenshot})}};
   }
   else if (method == "tools/call")
   {
@@ -427,6 +471,11 @@ std::string DispatchMcp(const std::string& body)
     try
     {
       if (!args.is_object()) throw -32602;
+      if (name == "screenshot" && args.empty())
+      {
+        reply["result"] = {{"content", Json::array({Screenshot()})}};
+        return reply.dump();
+      }
       if (name == "games") status = Methods("Xbox.Games", args);
       else if ((name == "dashboard_status" && args.empty()) ||
                (name == "dashboard" && args == Json{{"action", "status"}}))

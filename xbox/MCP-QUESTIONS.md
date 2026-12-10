@@ -8,7 +8,7 @@ Each question was mapped to MCP calls and checked against the returned fields or
 
 - **Dashboard status.** Add the active window name and total and available physical RAM. Clients can calculate used RAM. The retest checked the installed memory against the hardware configuration and verified the available reading was within its bounds.
 - **Games.** Search, filter refinement, details and history already cover the read-only questions. Put launch under `games.launch` so the same game ID can carry through from search. It needs its own launch-and-return test.
-- **Screenshots.** Add `dashboard.capture` on demand. Image capture has a different cost and response type from a status read.
+- **Screenshots.** The follow-up hardware test called the new `screenshot` tool with empty arguments over LAN and authenticated ngrok. Both returned a 720×480 JPEG of the current Kodi screen in an MCP image content block.
 - **Media.** Movie search, now playing and playback control would share one `media` tool. Test it with a known movie playing so its title, pause state and resume can be checked independently.
 - **Temperature and disk capacity.** Consider more read-only dashboard fields after validating the temperature sensor and per-drive free space. Neither needs a separate tool.
 - **Restart.** If exposed, make it an explicit dashboard action. Its integration test should verify that the Xbox restarts and the client reconnects.
@@ -54,7 +54,7 @@ Each question was mapped to MCP calls and checked against the returned fields or
 | Which games did I play most recently? | games.search | Answered | Answered |
 | Can I find games with missing publisher information? | games.search | Answered | Answered |
 | Can I narrow a publisher search by genre? | games.filter_values + search | Answered | Answered |
-| Can you show me a screenshot? | MCP discovery only | Gap | Gap |
+| Can you show me a screenshot? | `screenshot` | Gap | Verified in follow-up |
 | Can you launch the selected game? | MCP discovery only | Gap | Gap |
 | Which movies match this title? | MCP discovery only | Gap | Gap |
 | Can you pause playback? | MCP discovery only | Gap | Gap |
