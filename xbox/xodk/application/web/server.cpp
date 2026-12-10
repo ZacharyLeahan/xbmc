@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "server.h"
+
+#include "filesystem/File.h"
+#include "utils/Base64.h"
+#include "utils/StringUtils.h"
+#include "utils/log.h"
+
+#include <atomic>
+#include <chrono>
+#include <map>
+#include <mutex>
+#include <sstream>
+#include <thread>
+
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <xodk/network/network.h>
+
+namespace kodi::web
+{
+namespace
+{
+std::thread listener;
+std::atomic<bool> stopping{true};
+struct Job
+{
+  std::string input, output;
+  bool done{false};
+};
+std::mutex jobsLock;
+std::shared_ptr<Job> pending;
+
+bool Ready(int fd, bool write)
+{
+  for (int i = 0; i < 40 && !stopping; ++i)
+  {
+    fd_set set;
+    FD_ZERO(&set);
+    FD_SET(fd, &set);
+    timeval delay{0, 100000};
+    int n = select(fd + 1, write ? nullptr : &set, write ? &set : nullptr, nullptr, &delay);
+    if (n != 0)
+      return n > 0;
+  }
+  return false;
+}
+
+bool Send(int fd, const char* p, size_t len)
+{
+  while (len && Ready(fd, true))
+  {
+    const auto n = send(fd, p, len, 0);
+    if (n <= 0)
+      return false;
+    p += n;
+    len -= n;
+  }
+  return len == 0;
+}
+
+void Reply(int fd,
+           const std::string& status,
+           const std::string& body = {},
+           const std::string& extra = {})
+{
+  const auto header = "HTTP/1.1 " + status + "\r\nConnection: close\r\n" + extra +
+                      "Content-Length: " + std::to_string(body.size()) + "\r\n\r\n";
+  if (Send(fd, header.data(), header.size()))
+    Send(fd, body.data(), body.size());
+}
+
+void Handle(int fd, const std::string& auth)
+{
+  std::string request;
+  char buf[8192];
+  size_t end;
+  while ((end = request.find("\r\n\r\n")) == std::string::npos)
+  {
+    if (request.size() > 16384 || !Ready(fd, false))
+      return;
+    int n = recv(fd, buf, sizeof(buf), 0);
+    if (n <= 0)
+      return;
+    request.append(buf, n);
+  }
+  std::istringstream in(request.substr(0, end));
+  std::string method, path, version, line;
+  in >> method >> path >> version;
+  std::getline(in, line);
+  std::map<std::string, std::string> headers;
+  while (std::getline(in, line))
+  {
+    auto pos = line.find(':');
+    if (pos == std::string::npos)
+      return;
+    auto key = line.substr(0, pos), value = line.substr(pos + 1);
+    StringUtils::ToLower(key);
+    StringUtils::Trim(value);
+    headers[key] = value;
+  }
+  if (!auth.empty() && headers["authorization"] != auth)
+    return Reply(fd, "401 Unauthorized", {}, "WWW-Authenticate: Basic realm=\"Kodi\"\r\n");
+  path = path.substr(0, path.find('?'));
+  if (method == "POST" && path == "/jsonrpc")
+  {
+    if (headers.count("origin") && headers["origin"] != "http://" + headers["host"])
+      return Reply(fd, "403 Forbidden");
+    if (headers["content-type"].find("application/json") != 0)
+      return Reply(fd, "415 Unsupported Media Type");
+    auto length = headers["content-length"];
+    if (length.empty() || length.size() > 5 ||
+        length.find_first_not_of("0123456789") != length.npos)
+      return Reply(fd, "400 Bad Request");
+    size_t count = std::stoul(length);
+    if (count > 32768)
+      return Reply(fd, "413 Payload Too Large");
+    auto job = std::make_shared<Job>();
+    job->input = request.substr(end + 4);
+    while (job->input.size() < count && Ready(fd, false))
+    {
+      int n = recv(fd, buf, std::min(sizeof(buf), count - job->input.size()), 0);
+      if (n <= 0)
+        return;
+      job->input.append(buf, n);
+    }
+    if (job->input.size() != count)
+      return;
+    {
+      std::lock_guard lock(jobsLock);
+      pending = job;
+    }
+    while (!stopping)
+    {
+      bool done;
+      {
+        std::lock_guard lock(jobsLock);
+        done = job->done;
+      }
+      if (done)
+        return Reply(fd, "200 OK", job->output, "Content-Type: application/json\r\n");
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return;
+  }
+  if (method != "GET" && method != "HEAD")
+    return Reply(fd, "405 Method Not Allowed");
+  if (path == "/")
+    path = "/index.html";
+  std::string file;
+  if (path.rfind("/image/", 0) == 0)
+    file = Artwork(path.substr(7));
+  else if (path.size() < 255 && path.front() == '/' && path.find("..") == path.npos &&
+           path.find_first_not_of(
+               "/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == path.npos)
+    file = "special://xbmc/addons/webinterface.default" + path;
+  XFILE::CFile stream;
+  if (file.empty() || !stream.Open(file))
+    return Reply(fd, "404 Not Found");
+  static const std::map<std::string, std::string> types = {
+      {"html", "text/html"},    {"js", "application/javascript"},
+      {"css", "text/css"},      {"json", "application/json"},
+      {"png", "image/png"},     {"jpg", "image/jpeg"},
+      {"jpeg", "image/jpeg"},   {"gif", "image/gif"},
+      {"svg", "image/svg+xml"}, {"woff", "font/woff"},
+      {"woff2", "font/woff2"},  {"ttf", "font/ttf"},
+      {"po", "text/plain"}};
+  auto type = types.find(file.substr(file.find_last_of('.') + 1));
+  const auto header =
+      "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: " +
+      (type == types.end() ? std::string("application/octet-stream") : type->second) +
+      "\r\nContent-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
+  if (!Send(fd, header.data(), header.size()) || method == "HEAD")
+    return;
+  ssize_t n;
+  while ((n = stream.Read(buf, sizeof(buf))) > 0 && Send(fd, buf, n))
+  {
+  }
+}
+} // namespace
+
+void Process()
+{
+  std::shared_ptr<Job> job;
+  {
+    std::lock_guard lock(jobsLock);
+    job.swap(pending);
+  }
+  if (job)
+  {
+    auto output = Dispatch(job->input);
+    std::lock_guard lock(jobsLock);
+    job->output = std::move(output);
+    job->done = true;
+  }
+}
+
+void Start(int port, bool authenticate, const std::string& user, const std::string& password)
+{
+  if (listener.joinable() || port <= 0 || port > 65535 || (authenticate && password.empty()))
+    return;
+  const auto auth = authenticate ? "Basic " + Base64::Encode(user + ":" + password) : "";
+  stopping = false;
+  listener = std::thread(
+      [port, auth]
+      {
+        if (xodk_network_initialize(nullptr) != XODK_NETWORK_INITIALIZE_SUCCESS || stopping)
+          return;
+        int fd = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (fd < 0)
+          return;
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_port = htons(port);
+        int reuse = 1;
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+        if (bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 &&
+            listen(fd, 6) == 0)
+        {
+          CLog::Log(LOGINFO, "Chorus2 listening on port {}", port);
+          while (!stopping)
+          {
+            if (!Ready(fd, false))
+              continue;
+            int client = accept(fd, nullptr, nullptr);
+            if (client >= 0)
+            {
+              fcntl(client, F_SETFL, O_NONBLOCK);
+              try
+              {
+                Handle(client, auth);
+              }
+              catch (const std::exception&)
+              {
+                Reply(client, "400 Bad Request");
+              }
+              close(client);
+            }
+          }
+        }
+        else
+          CLog::Log(LOGERROR, "Chorus2 could not listen on port {}", port);
+        close(fd);
+      });
+}
+
+void Stop(bool wait)
+{
+  stopping = true;
+  if (wait && listener.joinable())
+    listener.join();
+  std::lock_guard lock(jobsLock);
+  pending.reset();
+}
+} // namespace kodi::web

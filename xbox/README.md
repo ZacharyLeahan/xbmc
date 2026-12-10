@@ -77,6 +77,12 @@ pre-signaled auto-reset case and all 32 wake/reset trials. Each trial waits
 until the event reports a blocked waiter before signaling it. The output
 includes the longest observed wake time in whole milliseconds.
 
+### Chorus2 movie control over the LAN
+
+Launch the XODK application alongside your dashboard. Under **Settings → Services → Control**, set a web server password and enable **Allow remote control via HTTP**. The default username is `kodi` and the default port is `8080`.
+
+On the same LAN, open `http://<xbox-ip>:8080/#movies`. Pick a movie and tap **Play**. On a phone-sized screen, open the **Remote** icon in the top bar for the pause and play controls. The console supplies the movies and artwork from its Kodi library. Chorus2 uses HTTP polling for player updates. Disable **Allow remote control via HTTP** to stop the listener. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
+
 ### FTP and Games
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,

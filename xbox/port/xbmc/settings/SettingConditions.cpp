@@ -356,7 +356,7 @@ void CSettingConditions::Initialize()
 #ifdef HAS_TIME_SERVER
   m_simpleConditions.emplace("has_time_server");
 #endif
-#ifdef HAS_WEB_SERVER
+#if defined(HAS_WEB_SERVER) || defined(KODI_XODK_APPLICATION)
   m_simpleConditions.emplace("has_web_server");
 #endif
 #ifdef HAS_FILESYSTEM_SMB

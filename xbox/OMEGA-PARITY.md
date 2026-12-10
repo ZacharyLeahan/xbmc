@@ -25,6 +25,12 @@ Keep the regular Home layout intact during the test. Use a temporary route to th
 | **➕ Fork addition** | Launch original Xbox games and ports from Estuary | The Games wall launches installed XBE files on the original console and can group a native port and an emulated version under one cover. Stock Windows Omega provides its own game subsystem. The original-Xbox executable launcher is part of this fork. [Windows reference](https://github.com/xbmc/xbmc/tree/21.3-Omega/xbmc/games) · [Xbox launcher](port/xbmc/programs/GUIWindowPrograms.cpp) |
 | **➕ Fork addition** | Transfer files to Xbox drives while Kodi is running | The fork ships an opt-in incoming FTP server. Physical tests covered uploads, renames and resumed downloads beyond 2 GiB. [Upstream network services](https://github.com/xbmc/xbmc/tree/21.3-Omega/xbmc/network) · [Xbox FTP server](xodk/application/ftp/ftp_server.cpp) |
 
+## Chorus2 movie control
+
+**🟡 Partial · Physical Xbox playback verified.** The XODK 0.1.11 test application used the upstream Omega Chorus2 assets and the retail console's 13-movie library. From a phone-sized Chromium touch session on the LAN, tapping a movie title and **Play** started the movie on HDMI. The **Remote** page paused and resumed it. The Xbox reported 15.295 seconds on both paused samples, four seconds apart. After resume it reported 17.280 and 20.309 seconds. The Cam Link recording showed a stationary picture and silent audio during the pause, with picture changes and audio after resume.
+
+The Xbox controller disabled HTTP under **Settings → Services → Control**. Port 8080 became unreachable while the FTP greeting on port 21 remained available. Re-enabling HTTP restored the Chorus2 page and JSON-RPC ping. Playwright WebKit with the iPhone 13 device profile also displayed all 13 cards and opened the selected movie's detail page. Physical iPhone Safari acceptance remains open. The installed test XBE had SHA-256 `b6bcca8c3dba003da91f3e5f4e722ea321a21d8363aa51f4a179c68d806aaf4f`. [Xbox setup](README.md#chorus2-movie-control-over-the-lan) · [Upstream Chorus2](../addons/webinterface.default)
+
 ## Startup
 
 **➕ Xbox build identification.** The packaged splash shows the upstream Omega version and the fork commit ID and subject. The generated image matched the copy read back from the test Xbox. Its appearance during boot still needs a Cam Link capture. [Splash generator](tools/build_splash.py)

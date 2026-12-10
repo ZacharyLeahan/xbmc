@@ -20,6 +20,7 @@
 
 #ifdef KODI_XODK_APPLICATION
 #include "ftp_server.hpp"
+#include "server.h"
 #include "guilib/LocalizeStrings.h"
 #include "messaging/helpers/DialogOKHelper.h"
 #include "utils/StringUtils.h"
@@ -31,7 +32,9 @@ CNetworkServices::CNetworkServices()
 {
   std::set<std::string> settingSet{};
 #ifdef KODI_XODK_APPLICATION
-  settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails"};
+  settingSet = {"services.ftp", "services.ftpusername", "services.ftppassword", "services.ftpdetails",
+                "services.webserver", "services.webserverport", "services.webserverauthentication",
+                "services.webserverusername", "services.webserverpassword"};
 #endif
   m_settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   m_settings->GetSettingsManager()->RegisterCallback(this, settingSet);
@@ -49,6 +52,9 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
   if (!setting)
     return true;
   const auto& id = setting->GetId();
+  if (id == "services.webserver" && std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
+    return !m_settings->GetBool("services.webserverauthentication") ||
+           !m_settings->GetString("services.webserverpassword").empty();
   if ((id == "services.ftpusername" || id == "services.ftppassword") &&
       m_settings->GetBool("services.ftp"))
     return !std::static_pointer_cast<const CSettingString>(setting)->GetValue().empty();
@@ -65,6 +71,13 @@ void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& s
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+  if (setting && setting->GetId().find("services.webserver") == 0)
+  {
+    kodi::web::Stop(true);
+    if (m_networkStartup.joinable())
+      StartWebServer();
+    return;
+  }
   kodi::ftp::Stop(true);
   if (m_settings->GetBool("services.ftp") && m_networkStartup.joinable())
     kodi::ftp::Start(m_settings->GetString("services.ftpusername"),
@@ -97,6 +110,17 @@ void CNetworkServices::OnSettingAction(const std::shared_ptr<const CSetting>& se
 }
 #endif
 
+#ifdef KODI_XODK_APPLICATION
+void CNetworkServices::StartWebServer()
+{
+  if (m_settings->GetBool("services.webserver"))
+    kodi::web::Start(m_settings->GetInt("services.webserverport"),
+                     m_settings->GetBool("services.webserverauthentication"),
+                     m_settings->GetString("services.webserverusername"),
+                     m_settings->GetString("services.webserverpassword"));
+}
+#endif
+
 void CNetworkServices::Start()
 {
 #ifdef KODI_XODK_APPLICATION
@@ -109,6 +133,7 @@ void CNetworkServices::Start()
       if (result != XODK_NETWORK_INITIALIZE_SUCCESS)
         CLog::Log(LOGWARNING, "Xbox network startup: {}", xodk_network_describe_initialize_result(result));
     });
+  StartWebServer();
   if (m_settings->GetBool("services.ftp"))
     kodi::ftp::Start(m_settings->GetString("services.ftpusername"),
                      m_settings->GetString("services.ftppassword"));
@@ -119,6 +144,7 @@ void CNetworkServices::Stop(bool bWait)
 {
 #ifdef KODI_XODK_APPLICATION
   std::lock_guard lock(m_startStopMutex);
+  kodi::web::Stop(bWait);
   kodi::ftp::Stop(bWait);
   if (bWait && m_networkStartup.joinable())
     m_networkStartup.join();
