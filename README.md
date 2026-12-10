@@ -35,6 +35,8 @@ We track fixes to propose upstream, their evidence, and when to retire local wor
 
 ## Feature comparisons
 
+For remote control, the first open milestone is to browse Movies in upstream Chorus2 from a phone on the LAN and start playback on the Xbox. The same roadmap covers a local MCP endpoint and an Xbox-initiated tunnel for remote agents. [Acceptance tests and implementation order](https://github.com/ZacharyLeahan/xbmc-nxdk/issues/29)
+
 | Reference | What we compare |
 | --- | --- |
 | [Windows Kodi Omega](xbox/OMEGA-PARITY.md) | Estuary, movie filtering, playback, seeking and resume |

@@ -13,3 +13,7 @@ This fork tracks Team Kodi’s `Omega` maintenance branch. Its default branch is
 When merging upstream Omega, compare the changed upstream paths with `xbox/port/`. Review overlapping changes hunk by hunk and carry applicable fixes into the Xbox copy. For example, the movie-set SQL fix reached the shared video database through the merge, while the database wrapper and SQLite overrides needed the same quoting fix applied locally.
 
 Build the SDK path affected by the change and exercise the user-visible workflow. The two build recipes and their dependencies live in the [XODK player guide](xbox/README.md#xodk-application) and the [NXDK build guide](xbox/README.md#build-the-xbox-application). For test evidence, attribution, and parity updates, follow the [Xbox contributor guide](xbox/CONTRIBUTING.md).
+
+## Continuing parity work
+
+Start with the matching [reference comparison](README.md#feature-comparisons). Keep the observed user-visible result and the open acceptance test in the report. Link detailed measurements beside their fixtures, and distinguish source inspection, xemu and physical Xbox results. A dashboard return alone cannot establish that a probe passed.
