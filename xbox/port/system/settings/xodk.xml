@@ -1,6 +1,49 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <settings version="1">
   <section id="services">
+    <category id="control">
+      <group id="1">
+        <setting id="services.mcp" type="boolean" label="39641" parent="services.webserver">
+          <level>1</level>
+          <default>false</default>
+          <dependencies>
+            <dependency type="enable" setting="services.webserver">true</dependency>
+          </dependencies>
+          <control type="toggle" />
+        </setting>
+        <setting id="services.mcpaddress" type="action" label="39642" parent="services.mcp">
+          <level>1</level>
+          <dependencies>
+            <dependency type="enable" setting="services.webserver">true</dependency>
+            <dependency type="enable" setting="services.mcp">true</dependency>
+          </dependencies>
+          <control type="button" format="action" />
+        </setting>
+        <setting id="services.ngrokdomain" type="string" label="39643" parent="services.mcp">
+          <requirement>HAS_XBOX_NGROK</requirement>
+          <level>1</level>
+          <default></default>
+          <constraints><allowempty>true</allowempty></constraints>
+          <dependencies><dependency type="enable" setting="services.mcp">true</dependency></dependencies>
+          <control type="edit" format="string" />
+        </setting>
+        <setting id="services.ngroktoken" type="string" label="39644" parent="services.mcp">
+          <requirement>HAS_XBOX_NGROK</requirement>
+          <level>1</level>
+          <default></default>
+          <constraints><allowempty>true</allowempty></constraints>
+          <dependencies><dependency type="enable" setting="services.mcp">true</dependency></dependencies>
+          <control type="edit" format="string"><hidden>true</hidden></control>
+        </setting>
+        <setting id="services.ngrok" type="boolean" label="39645" parent="services.mcp">
+          <requirement>HAS_XBOX_NGROK</requirement>
+          <level>1</level>
+          <default>false</default>
+          <dependencies><dependency type="enable" setting="services.mcp">true</dependency></dependencies>
+          <control type="toggle" />
+        </setting>
+      </group>
+    </category>
     <category id="ftp" label="728">
       <group id="1">
         <setting id="services.ftpusername" type="string" label="1014">

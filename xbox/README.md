@@ -87,6 +87,30 @@ Use the directional pad in **Remote** to navigate the Xbox menus. To search the 
 
 Chorus2 receives playback and keyboard notifications over a WebSocket on the same port. Pausing or resuming with the Xbox controller updates the browser's Now Playing controls. Disabling **Allow remote control via HTTP** closes the connection. After enabling it again, reload Chorus2 to reconnect. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
 
+### LAN MCP dashboard status
+
+In **Settings → Services → Control**, enable HTTP, then **Allow LAN MCP dashboard access**. Choose **Show LAN MCP address** to see the endpoint. Configure a Streamable HTTP client with that numeric LAN URL (for example, `http://192.168.1.20:8080/mcp`) and the same HTTP Basic credentials as Chorus2. The Xbox accepts MCP revision `2025-11-25`. Call `tools/list` to discover `games` and `dashboard`. Call `dashboard` with `{"action":"status"}` (older clients can still call `dashboard_status` with empty arguments). It returns the active Kodi window ID, application version, volume, mute state and active players. Switching off MCP leaves Chorus2 available.
+
+Call `games` with `{"action":"search","filters":{"genre":["Action","Racing"],"publisher":["Activision"]}}`. Use `filters` to list fields and `filter_values` with a field name and current filters to predict the count after toggling each value. Pass `null` as a choice to match missing metadata. Search and filter values accept `offset` and `limit` (1–50). Use `details` with a returned `game_id` for metadata and version paths. Use `show_results` with the same filters to display the wall, then `focus` with an ID from those results. IDs are the collection items' full paths and stay valid while those paths stay the same.
+
+Search and details return `last_played` (Xbox local date and time, or `null` when unknown) and `play_count` (recorded launches). Grouped titles combine the counts for their distinct installed paths and use the latest launch date. Pass `"sort":"play_count"` or `"sort":"last_played"` to search for the most played or most recently played games first. Filters apply before sorting and pagination.
+
+The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
+
+### Remote MCP directly from the Xbox
+
+Build Kodi with the XSSH transport, pair the console identity, and enable public MCP in Services. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)
+
+### Try remote MCP through ngrok from a LAN computer
+
+Enable LAN MCP on the Xbox. On a computer that can reach it, install the ngrok Python SDK (`python -m pip install ngrok`) and run the relay from the repository root:
+
+```sh
+python xbox/tools/ngrok-mcp.py --xbox 192.168.1.20 --url https://YOUR-ASSIGNED-DOMAIN.ngrok-free.dev
+```
+
+Enter the ngrok authtoken, the Xbox HTTP password, and a separate random agent bearer token of at least 32 ASCII characters at the hidden prompts. The relay also accepts `NGROK_AUTHTOKEN`, `KODI_PASSWORD`, and `XBOX_MCP_BEARER`. Use `--port` or `--username` for nondefault Xbox HTTP settings. When ngrok finishes connecting, the relay prints the public URL ending in `/mcp`. Configure a Streamable HTTP client with that URL and `Authorization: Bearer <agent token>`. The relay runs on the LAN computer for the duration of the trial. Ctrl+C stops it.
+
 ### FTP and Games
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,

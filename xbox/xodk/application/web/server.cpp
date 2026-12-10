@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "server.h"
+#ifdef KODI_XBOX_NGROK
+#include "NgrokTunnel.h"
+#endif
 #include "Notifications.h"
 
 #include "filesystem/File.h"
@@ -27,11 +30,13 @@ namespace
 {
 std::thread listener;
 std::atomic<bool> stopping{true};
+std::atomic<bool> mcpEnabled{false};
 std::atomic<int> listeningPort{0};
 struct Job
 {
   std::string input, output;
   bool done{false};
+  bool mcp{false};
 };
 std::mutex jobsLock;
 std::shared_ptr<Job> pending;
@@ -105,6 +110,20 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
     headers[key] = value;
   }
   path = path.substr(0, path.find('?'));
+  const bool mcp = path == "/mcp";
+  if (mcp)
+  {
+    if (!mcpEnabled)
+      return Reply(fd, "404 Not Found");
+    const auto authority = ListeningAuthority();
+    if (authority.empty() || headers["host"] != authority ||
+        (headers.count("origin") && headers["origin"] != "http://" + authority))
+      return Reply(fd, "403 Forbidden");
+    if (method != "POST")
+      return Reply(fd, "405 Method Not Allowed", {}, "Allow: POST\r\n");
+    if (headers.count("mcp-protocol-version") && headers["mcp-protocol-version"] != "2025-11-25")
+      return Reply(fd, "400 Bad Request");
+  }
   bool upgrade = method == "GET" && path == "/jsonrpc" &&
                  StringUtils::EqualsNoCase(headers["upgrade"], "websocket");
   if (!auth.empty() && headers["authorization"] != auth)
@@ -137,7 +156,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
     }
     return;
   }
-  if (method == "POST" && path == "/jsonrpc")
+  if (method == "POST" && (path == "/jsonrpc" || mcp))
   {
     if (headers.count("origin") && headers["origin"] != "http://" + headers["host"])
       return Reply(fd, "403 Forbidden");
@@ -151,6 +170,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
     if (count > 32768)
       return Reply(fd, "413 Payload Too Large");
     auto job = std::make_shared<Job>();
+    job->mcp = mcp;
     job->input = request.substr(end + 4);
     while (job->input.size() < count && Ready(fd, false))
     {
@@ -172,6 +192,8 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
         std::lock_guard lock(jobsLock);
         done = job->done;
       }
+      if (done && mcp && job->output.empty())
+        return Reply(fd, "202 Accepted");
       if (done)
         return Reply(fd, "200 OK", job->output, "Content-Type: application/json\r\n");
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -214,16 +236,31 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
 }
 } // namespace
 
+void SetMcpEnabled(bool enabled)
+{
+  mcpEnabled = enabled;
+}
+
 void Process()
 {
+#ifdef KODI_XBOX_NGROK
+  ProcessTunnel();
+#endif
   std::shared_ptr<Job> job;
   {
     std::lock_guard lock(jobsLock);
     job.swap(pending);
   }
+  if (job && job->mcp && !mcpEnabled)
+  {
+    std::lock_guard lock(jobsLock);
+    job->output = R"({"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"MCP disabled"}})";
+    job->done = true;
+    return;
+  }
   if (job)
   {
-    auto output = Dispatch(job->input);
+    auto output = job->mcp ? DispatchMcp(job->input) : Dispatch(job->input);
     std::lock_guard lock(jobsLock);
     job->output = std::move(output);
     job->done = true;

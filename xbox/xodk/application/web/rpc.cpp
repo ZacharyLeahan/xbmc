@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "FileItem.h"
+#include "McpDepth.h"
+#include "programs/GUIWindowPrograms.h"
 #include "PlayListPlayer.h"
 #include "ServiceBroker.h"
 #include "TextureCache.h"
@@ -135,6 +137,16 @@ Json Methods(const std::string& method, const Json& args)
   auto& playlists = CServiceBroker::GetPlaylistPlayer();
   if (method.rfind("Input.", 0) == 0)
     return Input(method, args);
+  if (method == "Xbox.Games")
+  {
+    auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
+    if (!window) throw -32603;
+    return window->QueryGames(args);
+  }
+  if (method == "Xbox.GetDashboardStatus")
+    return {{"windowid", CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow()},
+            {"application", Methods("Application.GetProperties", empty)},
+            {"players", Methods("Player.GetActivePlayers", empty)}};
   if (method == "JSONRPC.Ping")
     return "pong";
   if (method == "Addons.GetAddons")
@@ -326,6 +338,95 @@ Json Call(const Json& request)
   return reply;
 }
 } // namespace
+
+// Stateless Streamable HTTP, MCP revision used by issue #29.
+std::string DispatchMcp(const std::string& body)
+{
+  if (!WithinMcpDepthLimit(body))
+    return R"({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"JSON exceeds nesting limit"}})";
+  const auto request = Json::parse(body, nullptr, false);
+  Json reply = {{"jsonrpc", "2.0"}, {"id", nullptr}};
+  auto error = [&](int code, const char* message) {
+    reply["error"] = {{"code", code}, {"message", message}};
+    return reply.dump();
+  };
+  if (request.is_discarded())
+    return error(-32700, "Parse error");
+  if (!request.is_object() || !request.contains("method") || !request["method"].is_string() ||
+      !request.contains("jsonrpc") || request["jsonrpc"] != "2.0")
+    return error(-32600, "Invalid request");
+  if (!request.contains("id"))
+    return {};
+  if (!request["id"].is_string() && !request["id"].is_number_integer())
+    return error(-32600, "Invalid request ID");
+  reply["id"] = request["id"];
+  const auto params = request.value("params", empty);
+  if (!params.is_object())
+    return error(-32602, "Expected object parameters");
+  const auto& method = request["method"];
+  if (method == "initialize")
+  {
+    if (!params.contains("protocolVersion") || !params["protocolVersion"].is_string() ||
+        !params.contains("clientInfo") || !params["clientInfo"].is_object() ||
+        !params.contains("capabilities") || !params["capabilities"].is_object())
+      return error(-32602, "Invalid initialize parameters");
+    reply["result"] = {{"protocolVersion", "2025-11-25"}, {"capabilities", {{"tools", empty}}},
+                       {"serverInfo", {{"name", "kodi-xbox"}, {"version", "0.1"}}}};
+  }
+  else if (method == "ping")
+    reply["result"] = empty;
+  else if (method == "tools/list")
+  {
+    Json tool = {{"name", "dashboard_status"},
+                 {"description", "Read the active Kodi window, player and volume state."},
+                 {"inputSchema", {{"type", "object"}, {"properties", empty}, {"additionalProperties", false}}},
+                 {"annotations", {{"readOnlyHint", true}}}};
+    tool["name"] = "dashboard";
+    Json action = {{"type", "string"}, {"enum", {"status"}}};
+    tool["inputSchema"]["properties"]["action"] = action;
+    tool["inputSchema"]["required"] = {"action"};
+    action["enum"] = {"filters", "filter_values", "search", "details", "show_results", "focus"};
+    Json properties = {{"action", action},
+      {"filters", {{"type", "object"}, {"description", "Field names from filters; each value is an array of alternatives. Use null for unknown metadata."},
+                   {"additionalProperties", {{"type", "array"}, {"items", {{"type", {"string", "null"}}}}}}}},
+      {"field", {{"type", "string"}, {"description", "Field for filter_values; counts predict toggling each choice."}}},
+      {"game_id", {{"type", "string"}, {"description", "ID from search for details or focus. Focus selects a cover on the current results wall."}}},
+      {"sort", {{"type", "string"}, {"enum", {"play_count", "last_played"}},
+                {"description", "Search only. Most launches or most recently launched first."}}},
+      {"offset", {{"type", "integer"}, {"minimum", 0}}},
+      {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 50}}}};
+    Json games = {{"name", "games"}, {"description", "Search the Xbox Games library, refine filters, show results on the TV or focus a cover."},
+      {"inputSchema", {{"type", "object"}, {"properties", properties}, {"required", {"action"}}, {"additionalProperties", false}}}};
+    reply["result"] = {{"tools", Json::array({games, tool})}};
+  }
+  else if (method == "tools/call")
+  {
+    auto args = params.value("arguments", empty);
+    auto name = params.value("name", std::string{});
+    Json status;
+    try
+    {
+      if (!args.is_object()) throw -32602;
+      if (name == "games") status = Methods("Xbox.Games", args);
+      else if ((name == "dashboard_status" && args.empty()) ||
+               (name == "dashboard" && args == Json{{"action", "status"}}))
+        status = Methods("Xbox.GetDashboardStatus", empty);
+      else throw -32602;
+    }
+    catch (int) { return error(-32602, "Unknown tool or invalid arguments"); }
+    catch (const Json::exception&) { return error(-32602, "Invalid tool arguments"); }
+    catch (const std::runtime_error& e)
+    {
+      reply["result"] = {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", e.what()}}})}};
+      return reply.dump();
+    }
+    reply["result"] = {{"structuredContent", status},
+                       {"content", Json::array({{{"type", "text"}, {"text", status.dump()}}})}};
+  }
+  else
+    return error(-32601, "Method not found");
+  return reply.dump();
+}
 
 std::string Dispatch(const std::string& body)
 {

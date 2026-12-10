@@ -765,6 +765,13 @@ if(KODI_XODK)
   set(XBOX_WEB_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/web")
   target_sources(xbmc PRIVATE "${XBOX_WEB_DIR}/server.cpp" "${XBOX_WEB_DIR}/rpc.cpp"
                       "${XBOX_WEB_DIR}/Notifications.cpp" "${XBOX_WEB_DIR}/ChorusSettings.cpp" "${XBOX_WEB_DIR}/qrcodegen/qrcodegen.c")
+  set(KODI_XBOX_XSSH_PREFIX "" CACHE PATH "Directory containing libkodi-xssh.a and libssh2.h")
+  if(KODI_XBOX_XSSH_PREFIX)
+    target_sources(xbmc PRIVATE "${XBOX_WEB_DIR}/NgrokTunnel.cpp")
+    set_property(SOURCE "${XBOX_WEB_DIR}/NgrokTunnel.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "${KODI_XBOX_XSSH_PREFIX}")
+    set_property(SOURCE xbmc/network/NetworkServices.cpp "${XBOX_WEB_DIR}/server.cpp" xbmc/settings/SettingConditions.cpp APPEND PROPERTY COMPILE_DEFINITIONS KODI_XBOX_NGROK)
+    target_link_libraries(xbmc PRIVATE "${KODI_XBOX_XSSH_PREFIX}/libkodi-xssh.a")
+  endif()
   target_include_directories(xbmc PRIVATE "${XBOX_WEB_DIR}")
   set_property(SOURCE xbmc/network/NetworkServices.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${XBOX_FTP_DIR}")
   # Use the SDK's sys/types.h and sys/stat.h instead of the NXDK substitutes.
