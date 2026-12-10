@@ -97,6 +97,16 @@ Search and details return `last_played` (Xbox local date and time, or `null` whe
 
 The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
 
+### Try remote MCP through ngrok from a LAN computer
+
+Enable LAN MCP on the Xbox. On a computer that can reach it, install the ngrok Python SDK (`python -m pip install ngrok`) and run the relay from the repository root:
+
+```sh
+python xbox/tools/ngrok-mcp.py --xbox 192.168.1.20 --url https://YOUR-ASSIGNED-DOMAIN.ngrok-free.dev
+```
+
+Enter the ngrok authtoken, the Xbox HTTP password, and a separate random agent bearer token of at least 32 ASCII characters at the hidden prompts. The relay also accepts `NGROK_AUTHTOKEN`, `KODI_PASSWORD`, and `XBOX_MCP_BEARER`. Use `--port` or `--username` for nondefault Xbox HTTP settings. When ngrok finishes connecting, the relay prints the public URL ending in `/mcp`. Configure a Streamable HTTP client with that URL and `Authorization: Bearer <agent token>`. The relay runs on the LAN computer for the duration of the trial. Ctrl+C stops it.
+
 ### FTP and Games
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,
