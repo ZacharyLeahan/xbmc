@@ -4,6 +4,8 @@
 #include "guilib/JpegIO.h"
 #include "guilib/TextureFormats.h"
 #include "utils/Base64.h"
+#include "windowing/GraphicContext.h"
+#include "windowing/WinSystem.h"
 #include <xodk/graphics/gpu.hpp>
 #include "programs/GUIWindowPrograms.h"
 #include "PlayListPlayer.h"
@@ -60,20 +62,35 @@ Json Screenshot()
     throw std::runtime_error("Kodi has no readable display frame.");
 
   // Snapshot the displayed frame on the GUI thread before compressing it.
-  const unsigned step = width > 960 ? 2 : 1;
-  const unsigned w = width / step;
-  const unsigned h = height / step;
+  // SD scanout uses rectangular pixels. JPEG viewers assume square pixels.
+  const auto mode = CServiceBroker::GetWinSystem()->GetGfxContext().GetResInfo();
+  const unsigned h = height;
+  const bool wide = mode.dwFlags & D3DPRESENTFLAG_WIDESCREEN;
+  const unsigned w = height <= 576 ? (wide ? (height * 16 + 4) / 9 : (height * 4 + 1) / 3) : width;
   std::vector<unsigned char> rgb(w * h * 3);
   auto* dst = rgb.data();
   for (unsigned y = 0; y < h; ++y)
   {
-    const auto* row = pixels + y * step * (pitch / sizeof(*pixels));
+    const auto* row = pixels + y * (pitch / sizeof(*pixels));
     for (unsigned x = 0; x < w; ++x)
     {
-      const auto color = row[x * step];
-      *dst++ = static_cast<unsigned char>(color >> 16);
-      *dst++ = static_cast<unsigned char>(color >> 8);
-      *dst++ = static_cast<unsigned char>(color);
+      if (w == width)
+      {
+        const auto color = row[x];
+        *dst++ = static_cast<unsigned char>(color >> 16);
+        *dst++ = static_cast<unsigned char>(color >> 8);
+        *dst++ = static_cast<unsigned char>(color);
+        continue;
+      }
+      const int source = std::clamp(static_cast<int>((2 * x + 1) * width * 128 / w) - 128,
+                                    0, static_cast<int>((width - 1) * 256));
+      const unsigned index = source >> 8;
+      const unsigned fraction = source & 255;
+      const auto left = row[index];
+      const auto right = fraction ? row[index + 1] : left;
+      for (const unsigned shift : {16u, 8u, 0u})
+        *dst++ = (((left >> shift) & 255) * (256 - fraction) +
+                  ((right >> shift) & 255) * fraction + 128) >> 8;
     }
   }
   CJpegIO encoder;

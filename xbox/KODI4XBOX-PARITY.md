@@ -80,7 +80,7 @@ Ten passes and a Home-only control separated artwork loading from changes visibl
 
 ### Movie transitions and LAN playback
 
-Movie teardown and LAN playback have separate checks. The 720p back-to-back movie sequence still needs physical verification. [Measurements](tools/gui-parity/RESULTS.md#movie-transitions-and-lan-playback)
+Movie teardown and LAN playback have separate checks. A physical 128 MiB Xbox completed one 720p A → B → A movie sequence with a return to Home after each Stop. [Measurements](tools/gui-parity/RESULTS.md#movie-transitions-and-lan-playback)
 
 ### Event wakes and idle synopsis refresh
 
