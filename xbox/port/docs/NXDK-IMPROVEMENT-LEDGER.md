@@ -186,6 +186,14 @@ benchmark establishes its value.
   remove only justified guards. Logical movie segmentation belongs in Kodi/the
   companion application and cannot be solved by an SDK offset change alone.
 
+### Local file timestamps to UTC
+
+Nikola Antonić requested `LocalFileTimeToFileTime` in [NXDK issue #705](https://github.com/XboxDev/nxdk/issues/705). Mohamed Rayan Bouchaibi’s [PR #810](https://github.com/XboxDev/nxdk/pull/810) is open. At [reviewed revision ecf245ff](https://github.com/XboxDev/nxdk/commit/ecf245ff342e95fa8711a1e1819cf3d218949160), it matches the conversion and null-argument handling already supplied by our [NXDK runtime overlay](../tools/nxdk/patches/runtime.patch). Both use the configured bias in minutes and omit daylight-saving adjustments. Kodi calls the SDK function on NXDK and performs its own conversion on XODK. [Kodi timestamp wrapper](../xbmc/platform/win32/XTimeUtils.cpp#L147-L174)
+
+The PR author reports host tests and a successful Xbox ISO build. Guest and physical execution remain unverified for this PR revision. In xemu, set and read back a nonzero bias, then check a known local timestamp against its expected UTC value (for example, local noon with a +300-minute bias should yield 17:00 UTC). Check the reverse conversion and confirm that either null argument returns `FALSE` with `ERROR_INVALID_PARAMETER`. Record the SDK revision, observed bias and results.
+
+For the downstream build check, omit only the `timezoneapi.c` and `timezoneapi.h` hunks from the overlay and link the NXDK Kodi target against the PR. Keep the hunks for the current `848bc0e9` pin until a verified SDK update includes the fix. [Upstream candidate queue](../../NXDK-UPSTREAM-CANDIDATES.md)
+
 ## Application and integration work: do not misfile as NXDK bugs
 
 - The corrected `ConditionVariable::notify` lock handling is in Kodi's

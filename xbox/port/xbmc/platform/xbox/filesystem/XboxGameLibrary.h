@@ -48,4 +48,21 @@ std::string FindEmustationXboxPreview(const std::string& path);
 std::string GetXboxGameOverview(const std::string& path);
 void RememberXboxGameLaunch(const std::string& path);
 
+struct XboxPlayHistory
+{
+  std::string lastPlayed;
+  int64_t playCount{};
+};
+std::map<std::string, XboxPlayHistory> ReadXboxPlayHistory();
 std::map<std::string, std::string> ReadGameLaunchTimes();
+
+std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games = {});
+bool SavePreviewChoice(const std::string& game, const std::string& clip);
+
+struct XboxMediaChoice
+{
+  std::string game, path;
+  bool cover;
+};
+std::map<std::string, std::string> ReadGameCoverChoices();
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices);

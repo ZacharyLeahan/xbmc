@@ -6,13 +6,19 @@ The left side below follows the original project's published checklist, includin
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
+🔍 **Episodic video library.** Omega retains the TV scanner path. Importing a show from local metadata, navigating seasons and resuming the correct episode on a physical console remain open. [Source and acceptance criteria](OMEGA-PARITY.md#tv-shows-library)
+
+The XODK development build served Chorus2 over Tailscale on a physical Xbox. Porting the virtual network interface to NXDK remains untested. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
+
 ## What this fork adds beyond the original Kodi4Xbox NXDK port
 
 | Status | Addition | Reference and evidence |
 | --- | --- | --- |
+| **➕ Fork addition** | Control Kodi from a browser or agent | The XODK build played, paused and resumed a movie from Chorus2 and answered a Games query through a console-initiated SSH tunnel. Both ran on the physical Xbox. [Browser test](OMEGA-PARITY.md#chorus2-movie-control) · [Tunnel test](OMEGA-PARITY.md#public-mcp-from-the-xbox) |
+| **➕ Fork addition** | Exercise image and video decoding across an installed library | The XODK build checked the full Games wall on a 128 MiB physical Xbox. A separate controller test showed two repaired clips visibly playing on the wall. Performance of the same audit on a stock 64 MiB console remains 🔍 Unverified. [Hardware audit](ES-DE-PARITY.md#repair-a-gameplay-preview) |
 | **➕ Fork addition** | Play a local movie with stereo sound | The reference lists video and audio playback as missing. This fork’s XODK build played a local movie with stereo HDMI audio on a physical Xbox and supports tested MPEG-4 Part 2 and MPEG-2 encodes. [Kodi4Xbox’s published status](https://github.com/xbmc4xbox/kodi4xbox/blob/a3c61bf10581abd8134e575171d55220882ef0c4/README.md#current-status) · [Encoding and playback results](BLURAY-ENCODING.md) |
 | **➕ Fork addition** | Launch ROMs from an indexed Games wall | The fork adds an Emustation list importer and per-game version chooser. On a physical Xbox, a PC Engine cartridge opened through its imported core and that version stayed selected after restarting Omega. [Original port source](https://github.com/xbmc4xbox/kodi4xbox/tree/a3c61bf10581abd8134e575171d55220882ef0c4) · [Games launcher and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library) |
-| **➕ Fork addition** | Browse the mixed library by trigger pressure and hold duration | The XODK build shows the current sort letter on the right as the wall scrolls. A tap advanced one row on the physical Xbox. A full hold traveled farther than a light hold of the same duration. Precise stopping after a fast scroll remains open. [Measured travel and wall timings](OMEGA-PARITY.md#games-and-estuary) |
+| **➕ Fork addition** | Browse the mixed library by trigger pressure and hold duration | The XODK build shows the current sort letter on the right as the wall scrolls. A tap advanced one row on the physical Xbox. A full hold traveled farther than a light hold of the same duration. All 14 physical trigger holds kept their last polled selection at release. The page still takes time to fill. [Measured travel and wall timings](OMEGA-PARITY.md#games-and-estuary) |
 
 The newer XODK Games launcher reused an installed Emustation pairing to start a PC Engine cartridge and remembered the selected version after a restart. This extends the Games workflow on physical hardware. The NXDK roadmap statuses below retain their original scope. [Games setup and upstream credits](GAMES-ARTWORK.md#importing-an-existing-xbmc-emustation-library)
 
@@ -22,12 +28,12 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 | --- | --- | --- |
 | **🟡 Partial** | **0 · C++ runtime**, including exceptions, RTTI and casts | The NXDK build requires a patched exception/RTTI runtime. XODK can build and run the application. A retail exception and unwind stress test across worker threads remains open. [NXDK build notes](port/docs/README.NXDK.md) |
 | **🔍 Unverified** | **0 · Wide characters, WinAPI and floating point** | The compatibility shim narrows each wide character to its low byte and widens input one byte at a time. Exercise a non-ASCII filename on each SDK, then check `LocalFileTimeToFileTime` and `FlushFileBuffers` and decimal parsing separately. [Compatibility code](port/xbmc/unimplemented.cpp) |
-| **✅ Covered for Home and library rendering** | **1 · Initialize the app and GPU, load and draw textures, render fonts, splash and Home** | The original roadmap already marks all seven items complete. Omega retains that foundation. A retail Cam Link capture adds evidence for opt-in 1280×720 Estuary, legible text and correctly proportioned posters. Later retail tests opened the 6,759-title Games library and all 28 platform collections. Artwork fixes restored mislabeled PNG covers on Atari ST and Master System. [Games artwork changes](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/5) [Original rendering work](https://github.com/xbmc4xbox/kodi4xbox/pull/17) · [Window system](port/xbmc/windowing/xbox/WinSystemXboxGL.cpp) |
+| **✅ Covered for Home and library rendering** | **1 · Initialize the app and GPU, load and draw textures, render fonts, splash and Home** | The original roadmap already marks all seven items complete. Omega retains that foundation. A retail Cam Link capture adds evidence for opt-in 1280×720 Estuary, legible text and correctly proportioned posters. Later retail tests opened the mixed Games library and the platform collections. Artwork fixes restored mislabeled PNG covers on Atari ST and Master System. [Games artwork changes](https://github.com/ZacharyLeahan/xbmc-nxdk/pull/5) [Original rendering work](https://github.com/xbmc4xbox/kodi4xbox/pull/17) · [Window system](port/xbmc/windowing/xbox/WinSystemXboxGL.cpp) |
 | **🟡 Partial** | **2 · Controller input** | Physical controller navigation selected a genre, resumed a film, trigger-scrolled the Games collections and took a Sega 32X game through character selection into a fight. XODK Omega also recognized reinserted controllers in xemu. Retail hot-plug and the native-driver proposal remain open. [Issue #31](https://github.com/xbmc4xbox/kodi4xbox/issues/31) |
 | **✅ Covered on XODK for cursor movement** | **2 · Menu sounds** | Six controller moves produced six cursor sounds in a retail HDMI recording using the upstream Omega sound pack. Window-transition sounds and the NXDK comparison build still need separate checks. [Retail sound test](OMEGA-PARITY.md#menu-navigation) |
 | **🟡 Partial** | **3 · HDD partitions, free space and removable storage** | Omega ran from a dedicated F: folder on the physical Xbox. FTP supports drive listing and free-space queries. The storage provider lists readable optical media. Controller memory units and full CD/DVD metadata remain open. [Storage provider](port/xbmc/platform/xbox/storage/XboxStorageProvider.cpp) |
 | **✅ Covered for local FTP** | **4 · LAN connectivity** | Physical active and passive transfers passed, including a resumed download beyond 2 GiB. Clean application exit with a client attached is tracked separately. [FTP implementation](xodk/application/ftp/ftp_server.cpp) · [Redux comparison](REDUX-PARITY.md) |
-| **⬜ Open** | **4–5 · Remote HTTP(S) VFS and libcurl** | The Xbox file client's open path is disabled. A useful acceptance test is opening, seeking and reopening a remote file through Kodi’s VFS. [CurlFile implementation](port/xbmc/filesystem/CurlFile.cpp) |
+| **🟡 Partial in xemu** | **4–5 · Remote HTTP(S) VFS and libcurl** | A 64 MiB guest opened an HTTP-hosted AVI with stereo sound, sought forward and back with byte-range requests, and resumed within 23 ms of the saved bookmark. HTTPS and retail network playback remain open. [HTTP reader](port/xbmc/filesystem/XboxHttpFile.cpp) · [Movie tests](#movie-transitions-and-lan-playback) |
 | **✅ Covered for fonts · 🔍 Unverified for DLL loading** | **5 · FreeType and DLL loader** | The original checklist credits both integrations. Omega links FreeType and displays Estuary text on retail hardware. Loading and unloading a representative external Xbox DLL on the XODK build still needs an end-to-end test. [Xbox build configuration](port/CMakeLists.txt) |
 | **🔍 Unverified** | **5 · UnRARX/archive VFS and libcdio** | A browsable data disc establishes filesystem access. Archive browsing, CD track enumeration and disc information through the proposed libraries require separate tests. |
 | **⬜ Open** | **6 · Python, binary add-ons and on-demand libraries** | The comparison build has no demonstrated workflow for running a Python add-on, loading a visualization, screensaver or PVR binary, or reclaiming memory by unloading a library. |
@@ -36,53 +42,54 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 
 ## Open issues and the original project's stability concerns
 
+[Physical Games wall measurements](tools/games-wall-timing/RESULTS.md) cover trigger release, visible artwork, delayed previews and the stock-memory xemu check.
+
 | Status | Report or concern | What the evidence supports | Most useful next check |
 | --- | --- | --- | --- |
-| **✅ Covered for the two reported routes on XODK · 🟡 Partial for Games** | [#34 · GUI memory growth](https://github.com/xbmc4xbox/kodi4xbox/issues/34) | A 64 MiB xemu guest and a 128 MiB retail Xbox each completed 50 File manager → Add source → cancel cycles and 50 Settings → Home cycles. Available memory leveled off on both routes. The full Games library behaved differently. [Measurements below](#repeated-window-transitions) | Repeat on the comparison NXDK runtime and check longer Games sessions with different artwork. |
-| **✅ Covered for event wake/reset and the XODK Games synopsis · 🟡 Partial for other jobs** | [#33 · Event waits, slow jobs and stale UI](https://github.com/xbmc4xbox/kodi4xbox/issues/33) | The port’s NXDK and XODK event implementations each woke an already-blocked waiter and reset in 32/32 trials in xemu and on retail hardware. Three XODK synopsis lookups reached the retail screen with the controller idle. [Event and UI measurements](#event-wakes-and-idle-synopsis-refresh) | Repeat the original Videos loading-spinner and System Information label tests from a cold launch, with the controller idle. |
+| **✅ Covered for the two reported routes on patched NXDK and XODK · 🟡 Partial for Games** | [#34 · GUI memory growth](https://github.com/xbmc4xbox/kodi4xbox/issues/34) | A 64 MiB xemu guest and a 128 MiB retail Xbox each completed 50 File manager → Add source → cancel cycles and 50 Settings → Home cycles. Available memory leveled off on both routes. The full Games library behaved differently. [Measurements below](#repeated-window-transitions) | Check longer Games sessions with different artwork. [Patched NXDK cycle data](#physical-idle-refresh-and-nxdk-memory) |
+| **✅ Covered for event wake/reset and the XODK Games synopsis · 🟡 Partial for other jobs** | [#33 · Event waits, slow jobs and stale UI](https://github.com/xbmc4xbox/kodi4xbox/issues/33) | The port’s NXDK and XODK event implementations each woke an already-blocked waiter and reset in 32/32 trials in xemu and on retail hardware. Three XODK synopsis lookups reached the retail screen with the controller idle. [Event and UI measurements](#event-wakes-and-idle-synopsis-refresh) | Both patched NXDK and XODK refreshed the OS summary and three Videos widgets in cold 64 MiB xemu runs. Both also passed on the physical Xbox. Other background jobs and the unmodified NXDK runtime need separate tests. [Retail results](#physical-idle-refresh-and-nxdk-memory) |
 | **🟡 Partial** | [#31 · SDL footprint and controller hot-plug](https://github.com/xbmc4xbox/kodi4xbox/issues/31) | On XODK v0.1.11 in xemu, two controllers were present at startup. Removing and restoring player one, removing both pads, and reconnecting each in turn produced six verified USB transitions. Kodi answered FTP after each transition and logged all three reattachments. The build still uses SDL3. | Boot with no pad, navigate after reconnect, and verify that unplugging during a trigger hold clears the held input. Repeat on retail hardware with a host-visible USB detach. |
 | **🟡 Partial** | Compressed GPU textures and renderer memory | Poster rendering works, and the XODK HD option requests two color buffers. The DXT upload branch in the port’s texture implementation excludes Xbox. Native compressed-texture residency remains open. [Texture upload](port/xbmc/guilib/TextureGL.cpp) | Load a known compressed asset and measure both display correctness and resident bytes. |
 | **🟡 Partial** | Main-dashboard stability | The current retail HD build passed five movie stop/resume cycles. Exit returned to Redux with an idle FTP connection and during a download. [Movie timings](OMEGA-PARITY.md#movies) · [FTP tests](REDUX-PARITY.md) | Tests launched Omega as a separate application. Direct boot and long-running dashboard stability remain unverified. |
 
 ### Next checks against the original port
 
-1. **🟡 Issue #33, idle refresh.** Cold-launch System Information and observe a background-loaded label with the controller untouched. Repeat in Videos using a test profile with that window accessible. Record the time from job completion to the first changed frame, and whether a button press is needed to clear a spinner. Run on XODK first and repeat on the comparison NXDK application once it boots.
-2. **🟡 Issue #34, Games memory.** Repeat the same artwork route in the 64 MiB guest until the warm readings settle or keep falling. Sample free memory at identical wall positions and after returning Home, then compare with the retail route. The earlier two-pass test reached 3,792 KiB free on the guest.
+1. **🟡 Issue #33, idle refresh.** Both comparison builds refreshed the OS label and all three Videos widgets in 64 MiB xemu with no controller input. Both now pass on the physical Xbox. To isolate the runtime contribution, repeat the event probe with and without the port’s condition-variable adapter. [Idle-screen measurements](#idle-system-information-and-videos)
+2. **🟡 Issue #34, Games memory.** Both 30-cycle arms returned to the same Home texture size. The preview arm had a 128 KiB step in typical free RAM. Next exercise rapid focus changes while decoding and check for stale frames, input delays and further RAM loss. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 3. **🟡 Issue #31, controller recovery.** After removing the last pad during a trigger hold, reconnect one and use it to move exactly one row. Verify idle input, the selected row and continued rendering. A physical KVM test requires a dongle command that detaches its USB device from the Xbox.
 
 ### NXDK comparison build
 
-**✅ Runtime probe in xemu · 🔍 Full application on this revision.** The comparison build pins XboxDev/nxdk `848bc0e9`. Its 12 exception, RTTI and library checks passed on a 64 MiB guest. The retail player uses XODK v0.1.11. Full Kodi startup and physical-console validation on the new NXDK pin remain open. [SDK revisions](../README.md#xbox-sdk-revisions) · [Runtime test results](port/tools/nxdk/VALIDATION.md)
+**✅ Runtime probe in xemu and Estuary startup on both xemu and retail hardware.** The comparison build pins XboxDev/nxdk `848bc0e9`. Its 12 exception, RTTI and library checks passed on a 64 MiB guest. The retail player uses XODK v0.1.11. An instrumented, movie-FFmpeg-disabled Kodi application on this pin cold-booted Estuary in 64 MiB xemu. The same NXDK pin also booted the diagnostic application on a 128 MiB original Xbox. General movie playback on this pin remains unverified. [SDK revisions](../README.md#xbox-sdk-revisions) · [Runtime test results](port/tools/nxdk/VALIDATION.md)
+
+### Physical idle refresh and NXDK memory
+
+Both SDK builds refreshed the OS label and three Videos widgets on the original Xbox. On patched NXDK, all ten final returns on each of the two 50-cycle GUI routes had identical free-memory readings in both environments. [Measurements](tools/gui-parity/RESULTS.md#physical-idle-refresh-and-nxdk-memory)
 
 ### Repeated window transitions
 
-The XODK test sampled available physical memory after each action on the same screen. The guest ran at 720×480 with four games. The retail Xbox ran at 1280×720 with 6,760 titles. Each Games cycle opened the wall from Home, moved down and returned Home. The Games readings below were taken on the wall after the move.
-
-| Route | 64 MiB xemu, final ten cycles | 128 MiB Xbox, final ten cycles |
-| --- | ---: | ---: |
-| Cancel Add source and settle on File manager | 12,072 KiB | 52,748 KiB |
-| Return from Settings and settle on Home | 10,020 KiB | 49,672–49,676 KiB |
-| Open Games and move down | 7,268 KiB | 37,052–41,160 KiB |
-
-The original retail Games run ended at 25,836 KiB free. With the bounded collection cache, cycle 50 ended at 39,100 KiB. The median internal list update after the first open fell from 2,385 to 316 ms. On expanded-memory consoles, Omega can reuse one collection across Home while more than 24 MiB is available. The two-minute age limit and source checks still apply. The 64 MiB console path releases the collection on leaving Games. Available memory still varied on the retail wall. A longer run is needed to establish its steady-state range. [Games wall presentation timings](OMEGA-PARITY.md#games-and-estuary)
+XODK memory leveled off on File Manager and Settings. The Games wall still varied on the 128 MiB Xbox. [Measurements](tools/gui-parity/RESULTS.md#repeated-window-transitions)
 
 ### Artwork across two passes
 
-The XODK Games wall visited eight fixed positions, paused for four seconds at each, returned Home and repeated the route. The physical Xbox browsed the mixed library at 720p. The 64 MiB guest used the shipping Games skin at 720×480 and indexed 966 titles from a fixture with distinct covers. Values below are available physical memory in KiB, sampled on the same screens.
+Two passes through distinct Games wall positions tracked how much memory returned at each stop and at Home. [Measurements](tools/gui-parity/RESULTS.md#artwork-across-two-passes)
 
-| Target | Last wall stop, pass 1 → pass 2 | Home, pass 1 → pass 2 | Lowest sampled on wall |
-| --- | ---: | ---: | ---: |
-| 128 MiB Xbox, 6,760 titles | 36,844 → 39,740 | 41,796 → 43,324 | 33,824 |
-| 64 MiB xemu, 966 titles | 5,832 → 6,204 | 8,392 → 9,272 | 3,792 |
+### Ten-pass artwork and Home control
 
-Both completed the second pass. Three early retail stops had less free memory on the repeat. The last stop and Home recovered on both systems. This bounds the observation to two passes. An earlier guest run paired the binary with an older movie-style wall skin and returned to the dashboard before the third sampled wall position. An experimental early cleanup of unused textures also failed with that skin. The successful run used the shipping skin and the existing production memory policy.
+Ten passes and a Home-only control separated artwork loading from changes visible on Home. [Measurements](tools/gui-parity/RESULTS.md#ten-pass-artwork-and-home-control)
+
+### Movie transitions and LAN playback
+
+Movie teardown and LAN playback have separate checks. The 720p back-to-back movie sequence still needs physical verification. [Measurements](tools/gui-parity/RESULTS.md#movie-transitions-and-lan-playback)
 
 ### Event wakes and idle synopsis refresh
 
-The [event probe](xodk/check-events.cpp) checks an initial 20 ms timeout and an event signaled before waiting. It then observes a registered waiter before signaling, checks that the thread returns, and checks auto-reset. Both runtimes passed 32/32 blocked-wait trials on each target. The initial timeout measured 20 ms on the physical Xbox for both builds. In 64 MiB xemu it measured 39 ms on NXDK and 21 ms on XODK. The longest observed wake rounded down to 0 ms on each run. The NXDK path uses Kodi’s semaphore-based condition variable. XODK uses the port’s standard-library adapter. These results do not establish the behavior of NXDK’s standard-library condition variable.
+Both event probes passed 32 blocked-waiter trials. Three Games synopsis updates also reached the screen on XODK with the controller idle. [Measurements](tools/gui-parity/RESULTS.md#event-wakes-and-idle-synopsis-refresh)
 
-In the XODK list view, three selected entries produced nonempty descriptions. Worker completion to UI property update took 5, 21 and 21 ms. The Cam Link recording independently showed the descriptions appearing while the controller was idle (six captured frames per second). One earlier lookup finished after selection had moved and its result was discarded. These timings describe the Games synopsis path. Other background jobs and the original reference binary need separate coverage.
+### Idle System Information and Videos
 
-The tracker also contains closed reports on [event waits during startup (#21)](https://github.com/xbmc4xbox/kodi4xbox/issues/21), [pbGL texture-unit reporting (#22)](https://github.com/xbmc4xbox/kodi4xbox/issues/22) and [Home XML load time (#28)](https://github.com/xbmc4xbox/kodi4xbox/issues/28). They remain useful regression cases when comparing the two SDK builds.
+Cold 64 MiB xemu runs measured job completion, GUI updates and visible screen changes separately. [Measurements](tools/gui-parity/RESULTS.md#idle-system-information-and-videos)
 
-For the separate question of how the console feels as a dashboard, see [Omega versus XBMC4Xbox Redux](REDUX-PARITY.md). For the desktop movie workflow, see [Omega versus Windows Kodi](OMEGA-PARITY.md).
+#### Patched NXDK comparison
+
+The NXDK tests used the port’s compatibility patches. Isolating the effect of one patch requires a separate comparison. [Measurements](tools/gui-parity/RESULTS.md#patched-nxdk-comparison)

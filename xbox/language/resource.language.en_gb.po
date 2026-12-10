@@ -32,7 +32,7 @@ msgid "Connection details"
 msgstr ""
 
 msgctxt "#39328"
-msgid "Enter a username and password, then enable the FTP server to transfer files to this Xbox."
+msgid "Enable FTP to transfer files to this Xbox. The default username and password are both xbox. You can change them here."
 msgstr ""
 
 msgctxt "#39329"
@@ -69,4 +69,348 @@ msgstr ""
 
 msgctxt "#39337"
 msgid "Show games ({})"
+msgstr ""
+
+msgctxt "#39400"
+msgid "Games free space  {}"
+msgstr ""
+
+msgctxt "#39401"
+msgid "Unavailable"
+msgstr ""
+
+msgctxt "#39402"
+msgid "Drive model"
+msgstr ""
+
+msgctxt "#39403"
+msgid "Firmware"
+msgstr ""
+
+msgctxt "#39404"
+msgid "Drive capacity"
+msgstr ""
+
+msgctxt "#39405"
+msgid "Password protection"
+msgstr ""
+
+msgctxt "#39406"
+msgid "Current lock state"
+msgstr ""
+
+msgctxt "#39407"
+msgid "Unsupported"
+msgstr ""
+
+msgctxt "#39408"
+msgid "Enabled"
+msgstr ""
+
+msgctxt "#39409"
+msgid "Disabled"
+msgstr ""
+
+msgctxt "#39410"
+msgid "Locked"
+msgstr ""
+
+msgctxt "#39411"
+msgid "Unlocked"
+msgstr ""
+
+msgctxt "#39412"
+msgid "{}:  {} free of {}"
+msgstr ""
+
+msgctxt "#39413"
+msgid "Kodi GUI resolution"
+msgstr ""
+
+msgctxt "#39414"
+msgid "Xbox output"
+msgstr ""
+
+msgctxt "#39415"
+msgid "AV pack (Xbox mode)"
+msgstr ""
+
+msgctxt "#39416"
+msgid "Onboard video encoder"
+msgstr ""
+
+msgctxt "#39417"
+msgid "CPU temperature"
+msgstr ""
+
+msgctxt "#39418"
+msgid "Board temperature"
+msgstr ""
+
+msgctxt "#39419"
+msgid "Fan duty"
+msgstr ""
+
+msgctxt "#39420"
+msgid "Sensor reading at"
+msgstr ""
+
+msgctxt "#39421"
+msgid "HDMI board (owner profile)"
+msgstr ""
+
+msgctxt "#39422"
+msgid "MakeMHz HDMI firmware"
+msgstr ""
+
+msgctxt "#39423"
+msgid "Motherboard (encoder estimate)"
+msgstr ""
+
+msgctxt "#39424"
+msgid "Console serial"
+msgstr ""
+
+msgctxt "#39425"
+msgid "Production (serial estimate)"
+msgstr ""
+
+msgctxt "#39426"
+msgid "Factory / line"
+msgstr ""
+
+msgctxt "#39427"
+msgid "{} · week {:02}"
+msgstr ""
+
+msgctxt "#39428"
+msgid "{} · line {}"
+msgstr ""
+
+msgctxt "#39429"
+msgid "Modchip (owner profile)"
+msgstr ""
+
+msgctxt "#39430"
+msgid "Version not reported (0.0.0)"
+msgstr ""
+
+msgctxt "#39431"
+msgid "Console game region"
+msgstr ""
+
+msgctxt "#39432"
+msgid "Dashboard language"
+msgstr ""
+
+msgctxt "#39433"
+msgid "Dashboard audio settings"
+msgstr ""
+
+msgctxt "#39434"
+msgid "Ethernet link"
+msgstr ""
+
+msgctxt "#39435"
+msgid "full duplex"
+msgstr ""
+
+msgctxt "#39436"
+msgid "half duplex"
+msgstr ""
+
+msgctxt "#39437"
+msgid "Console TV standard"
+msgstr ""
+
+msgctxt "#39438"
+msgid "GPU / MCP revision"
+msgstr ""
+
+msgctxt "#39439"
+msgid "Active transfer mode"
+msgstr ""
+
+msgctxt "#39440"
+msgid "Drive SMART"
+msgstr ""
+
+msgctxt "#39441"
+msgid "Supported"
+msgstr ""
+
+msgctxt "#39442"
+msgid " · {} KiB clusters"
+msgstr ""
+
+msgctxt "#39443"
+msgid "Find missing preview"
+msgstr ""
+
+msgctxt "#39444"
+msgid "Review missing previews"
+msgstr ""
+
+msgctxt "#39445"
+msgid "Refine search"
+msgstr ""
+
+msgctxt "#39446"
+msgid "Browse installed videos"
+msgstr ""
+
+msgctxt "#39447"
+msgid "Missing previews ({})"
+msgstr ""
+
+msgctxt "#39448"
+msgid "Preview already available"
+msgstr ""
+
+msgctxt "#39449"
+msgid "No missing previews in this view"
+msgstr ""
+
+msgctxt "#39450"
+msgid "This clip could not be decoded."
+msgstr ""
+
+msgctxt "#39451"
+msgid "Could not save the preview choice."
+msgstr ""
+
+msgctxt "#39452"
+msgid "Use this preview?"
+msgstr ""
+
+msgctxt "#39453"
+msgid "Audit game media"
+msgstr ""
+
+msgctxt "#39454"
+msgid "Apply {} exact matches"
+msgstr ""
+
+msgctxt "#39455"
+msgid "Review possible matches ({})"
+msgstr ""
+
+msgctxt "#39456"
+msgid "Export missing media ({})"
+msgstr ""
+
+msgctxt "#39457"
+msgid "{} games · {} thumbnails"
+msgstr ""
+
+msgctxt "#39458"
+msgid "Previews: {} direct, {} grouped, {} missing"
+msgstr ""
+
+msgctxt "#39459"
+msgid "Gameplay preview"
+msgstr ""
+
+msgctxt "#39460"
+msgid "Thumbnail"
+msgstr ""
+
+msgctxt "#39461"
+msgid "Media report saved in your profile"
+msgstr ""
+
+msgctxt "#39462"
+msgid "Could not export the media report."
+msgstr ""
+
+msgctxt "#39464"
+msgid "Needs footage or artwork ({})"
+msgstr ""
+
+msgctxt "#39465"
+msgid "Checking game {} of {}"
+msgstr ""
+
+msgctxt "#39466"
+msgid "Looking for matches in installed media packs"
+msgstr ""
+
+msgctxt "#39640"
+msgid "Scan to open Chorus2"
+msgstr ""
+
+msgctxt "#39641"
+msgid "Allow LAN MCP dashboard access"
+msgstr ""
+
+msgctxt "#39642"
+msgid "Show LAN MCP address"
+msgstr ""
+
+msgctxt "#39643"
+msgid "ngrok domain"
+msgstr ""
+
+msgctxt "#39644"
+msgid "MCP bearer token"
+msgstr ""
+
+msgctxt "#39645"
+msgid "Enable public MCP through ngrok"
+msgstr ""
+
+msgctxt "#39646"
+msgid "Remote access"
+msgstr ""
+
+msgctxt "#39647"
+msgid "Pair a phone"
+msgstr ""
+
+msgctxt "#39648"
+msgid "Use an ngrok account to reach Kodi from an agent outside your home. Pair on your home Wi-Fi."
+msgstr ""
+
+msgctxt "#39649"
+msgid "On your home Wi-Fi, scan the QR code or open http://{1}/ngrok and enter {0}. This code expires in 10 minutes."
+msgstr ""
+
+msgctxt "#39650"
+msgid "First enable Allow remote control via HTTP under Services → Control. Return here once the Xbox is on your home network."
+msgstr ""
+
+msgctxt "#39651"
+msgid "Could not generate a pairing code. Try again."
+msgstr ""
+
+msgctxt "#39652"
+msgid "Scan for remote access setup"
+msgstr ""
+
+msgctxt "#39653"
+msgid "Enable the Kodi web server on your home network for phone setup and Chorus2?"
+msgstr ""
+
+msgctxt "#39654"
+msgid "Choose a password for the Kodi web server"
+msgstr ""
+
+msgctxt "#39655"
+msgid "Your pairing code is {0}. Close this dialog and scan the QR code once the Xbox joins your home network. The code expires in 10 minutes."
+msgstr ""
+
+msgctxt "#39656"
+msgid "Set up Tailscale"
+msgstr ""
+
+msgctxt "#39657"
+msgid "Scan the first code with your phone camera and approve Kodi Xbox. Connect the Tailscale app to the same account, then scan the Chorus2 code."
+msgstr ""
+
+msgctxt "#39658"
+msgid "Access Chorus2 over Tailscale"
+msgstr ""
+
+msgctxt "#39659"
+msgid "Turn remote access on or off. While connected, scan the code to open Chorus2 on your phone."
 msgstr ""

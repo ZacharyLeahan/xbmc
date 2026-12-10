@@ -10,6 +10,10 @@
 
 #include "ServiceBroker.h"
 #include "TextureCache.h"
+#ifdef KODI_XODK_APPLICATION
+#include "messaging/ApplicationMessenger.h"
+#include "peripherals/Peripherals.h"
+#endif
 #include "URL.h"
 #include "commons/ilog.h"
 #include "guilib/GUIComponent.h"
@@ -23,6 +27,7 @@
 #include "windowing/GraphicContext.h"
 #include "windowing/WinSystem.h"
 
+#include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <exception>
@@ -238,8 +243,37 @@ bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &t
 
   // A page of small local box covers must be ready on the frame that reveals
   // it. The general artwork worker runs at the lowest scheduling priority.
-  if (firstRequest && XboxPosterType(path) != GamePoster::None)
+  if (XboxPosterType(path) != GamePoster::None)
   {
+#ifdef KODI_XODK_APPLICATION
+    const bool gui = CServiceBroker::GetAppMessenger()->IsProcessThread();
+    if (gui && CServiceBroker::GetPeripherals().IsTriggerDown())
+    {
+      if (firstRequest)
+        QueueImage(path, false);
+      return true;
+    }
+    // Promote a visible request once the pad is released. There can be a
+    // backlog of decodes for pages already passed on the way here.
+    const auto pendingCover = [&] {
+      return std::find_if(m_queued.begin(), m_queued.end(), [&](const auto& entry) {
+        return entry.second->GetPath() == path;
+      });
+    };
+    auto pending = pendingCover();
+    const bool registered = pending != m_queued.end();
+    if (registered)
+    {
+      if (firstRequest)
+        pending->second->AddRef();
+      if (!gui)
+        return true;
+    }
+#else
+    constexpr bool registered = false;
+#endif
+    if (!firstRequest && !registered)
+      return true;
     lock.unlock();
     CImageLoader loader(path, false);
     loader.DoWork();
@@ -248,11 +282,30 @@ bool CGUILargeTextureManager::GetImage(const std::string &path, CTextureArray &t
     {
       if (cached->GetPath() == path)
       {
-        cached->AddRef();
+        if (!registered)
+          cached->AddRef();
         texture = cached->GetTexture();
         return texture.size() > 0;
       }
     }
+#ifdef KODI_XODK_APPLICATION
+    pending = pendingCover();
+    if (pending != m_queued.end())
+    {
+      // Keep existing references, including a request queued during decode.
+      auto* cover = pending->second;
+      if (!registered)
+        cover->AddRef();
+      cover->SetTexture(std::move(loader.m_texture));
+      texture = cover->GetTexture();
+      const auto id = pending->first;
+      m_allocated.push_back(cover);
+      m_queued.erase(pending);
+      lock.unlock();
+      CServiceBroker::GetJobManager()->CancelJob(id);
+      return texture.size() > 0;
+    }
+#endif
     auto* cover = new CLargeTexture(path);
     cover->SetTexture(std::move(loader.m_texture));
     m_allocated.push_back(cover);

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Materialize the original Xbox build from shared Omega files and Xbox overrides."""
 import filecmp
+import gzip
 import hashlib
 import shutil
 import tempfile
@@ -27,7 +28,13 @@ stage = xbox / "build" / f"src-{inventory}"
 for name, source in inputs.items():
     target = stage / name
     generated = None
-    if name == "media/splash.jpg":
+    if name == "addons/webinterface.default/js/kodi-webinterface.js":
+        # Share the HTTP listener and its authenticated origin with notifications.
+        original = source.read_bytes()
+        if original.count(b"socketsPort: 9090,") != 1:
+            raise ValueError("Review the upstream Chorus2 WebSocket port default")
+        generated = original.replace(b"socketsPort: 9090,", b"socketsPort: location.port || 80,")
+    elif name == "media/splash.jpg":
         generated = render(root)
     elif name.startswith("addons/resource.language.") and name.endswith("/resources/strings.po"):
         extra = xbox / "language" / (name.split("/")[1] + ".po")
@@ -49,4 +56,18 @@ for name, source in inputs.items():
         pending.replace(target)
     finally:
         pending.unlink(missing_ok=True)
+# Safari and other browsers can fetch these precompressed startup assets.
+# Compress the staged copy, which includes the Xbox WebSocket-port change.
+for asset in ("js/kodi-webinterface.js", "themes/base/css/base.css"):
+    source = stage / "addons/webinterface.default" / asset
+    compressed = gzip.compress(source.read_bytes(), compresslevel=9, mtime=0)
+    target = source.with_suffix(source.suffix + ".gz")
+    if not target.is_file() or target.read_bytes() != compressed:
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+            temp.write(compressed)
+            pending = Path(temp.name)
+        try:
+            pending.replace(target)
+        finally:
+            pending.unlink(missing_ok=True)
 print(stage.as_posix())

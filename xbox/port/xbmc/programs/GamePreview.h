@@ -26,6 +26,8 @@ public:
     return m_frames && !m_frames->ended && path == m_path ? m_frames->serial.load() : 0;
   }
   void Clear();
+  static std::vector<std::string> CandidatePaths(const CFileItem& item);
+  static bool CanDecode(const std::string& path);
 
 private:
   struct Frames
@@ -36,7 +38,7 @@ private:
     float aspect{1};
     std::atomic<unsigned> serial{0};
   };
-  static void Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames);
+  static void Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe = false);
   std::string m_path;
   std::chrono::steady_clock::time_point m_since;
   std::shared_ptr<Frames> m_frames;

@@ -212,24 +212,21 @@ std::string TitleKey(const std::string& platform, const std::string& name)
 // A small, precomputed fallback index covers game installations whose own
 // cached metadata may lack artwork. Reading it once avoids FTP or directory
 // enumeration when a user opens the wall or changes a filter.
-const Files& FallbackArtwork()
+Files ReadPathIndex(const std::string& name)
 {
-  static const Files files = [] {
-    Files result;
-    const auto path = CSpecialProtocol::TranslatePath("special://profile/cartridge-art.tsv");
-    std::unique_ptr<FILE, decltype(&fclose)> input(fopen(path.c_str(), "rb"), fclose);
-    char line[2048];
-    while (input && fgets(line, sizeof(line), input.get()))
-    {
-      std::string row(line);
-      StringUtils::TrimRight(row, "\r\n");
-      const auto fields = StringUtils::Split(row, "\t");
-      if (fields.size() == 2 && URIUtils::IsDOSPath(fields[0]) && URIUtils::IsDOSPath(fields[1]))
-        result.emplace(StringUtils::ToLower(fields[0]), fields[1]);
-    }
-    return result;
-  }();
-  return files;
+  Files result;
+  const auto path = CSpecialProtocol::TranslatePath("special://profile/" + name);
+  std::unique_ptr<FILE, decltype(&fclose)> input(fopen(path.c_str(), "rb"), fclose);
+  char line[2048];
+  while (input && fgets(line, sizeof(line), input.get()))
+  {
+    std::string row(line);
+    StringUtils::TrimRight(row, "\r\n");
+    const auto fields = StringUtils::Split(row, "\t");
+    if (fields.size() == 2 && URIUtils::IsDOSPath(fields[0]) && URIUtils::IsDOSPath(fields[1]))
+      result.emplace(StringUtils::ToLower(fields[0]), fields[1]);
+  }
+  return result;
 }
 
 void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item,
@@ -237,12 +234,17 @@ void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item
 {
   if (!item->HasArt("boxfront") && !item->HasArt("poster"))
   {
-    const auto& artwork = FallbackArtwork();
+    static const Files artwork = ReadPathIndex("cartridge-art.tsv");
     auto found = artwork.find(StringUtils::ToLower(item->GetPath()));
     if (found != artwork.end())
       for (const auto* type : {"poster", "boxfront", "thumb", "icon"})
         item->SetArt(type, found->second);
   }
+  // Standalone and native games do not necessarily have an emulators.tsv row.
+  static const Files previews = ReadPathIndex("game-previews.tsv");
+  const auto preview = previews.find(StringUtils::ToLower(item->GetPath()));
+  if (preview != previews.end())
+    item->SetProperty("game.preview", preview->second);
   auto played = item->GetProperty("game.lastplayed").asString();
   const auto when = history.find(StringUtils::ToLower(item->GetPath()));
   if (when != history.end()) played = std::max(played, when->second);
@@ -851,9 +853,17 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       } while (FindNextFileA(search, &entry));
       FindClose(search);
     }
+    const auto repaired = ReadGameCoverChoices();
     for (auto& entry : games)
     {
       auto& game = entry.second;
+      const auto cover = repaired.find(StringUtils::ToLower(game->GetPath()));
+      if (cover != repaired.end() && XFILE::CFile::Exists(cover->second))
+      {
+        for (const char* type : {"boxfront", "poster", "thumb", "icon"})
+          game->SetArt(type, cover->second);
+        game->SetArt("wall", CTextureUtils::GetWrappedImageURL(cover->second, "gamewall"));
+      }
       const auto icon = game->GetArt("icon");
       if (!game->HasArt("wall") && URIUtils::IsDOSPath(icon) &&
           URIUtils::HasExtension(icon, ".png|.jpg|.jpeg"))

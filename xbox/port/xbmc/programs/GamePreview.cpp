@@ -36,10 +36,13 @@ std::vector<std::string> Candidates(const CFileItem& item)
     if (URIUtils::IsDOSPath(path) && std::find(paths.begin(), paths.end(), path) == paths.end())
       paths.push_back(std::move(path));
   };
-  auto sources = [&](const std::string& game, const std::string& emulator, const std::string& trailer) {
+  auto indexed = [&](const std::string& game, const std::string& trailer) {
     const auto dir = URIUtils::GetDirectory(game);
     if (!trailer.empty())
       add(URIUtils::IsDOSPath(trailer) ? trailer : URIUtils::AddFileToFolder(dir, trailer));
+  };
+  auto sources = [&](const std::string& game, const std::string& emulator) {
+    const auto dir = URIUtils::GetDirectory(game);
     if (URIUtils::HasExtension(game, ".xbe"))
     {
       for (const char* ext : {".mp4", ".xmv", ".wmv", ".avi", ".mpg"})
@@ -48,7 +51,7 @@ std::vector<std::string> Candidates(const CFileItem& item)
     else if (!emulator.empty())
     {
       auto stem = URIUtils::GetFileName(game);
-      URIUtils::RemoveExtension(stem);
+      stem.resize(stem.size() - URIUtils::GetExtension(stem).size());
       const auto base = URIUtils::GetDirectory(emulator);
       if (StringUtils::StartsWithNoCase(stem, "NES_"))
         add(URIUtils::AddFileToFolder(base, "videos\\NES\\" + stem + ".xmv"));
@@ -57,10 +60,13 @@ std::vector<std::string> Candidates(const CFileItem& item)
           add(URIUtils::AddFileToFolder(URIUtils::AddFileToFolder(base, folder), stem + ext));
     }
   };
-  sources(item.GetPath(), item.GetProperty("snes.emulator").asString(), item.GetProperty("game.preview").asString());
   const auto& others = item.GetProperty("game.other");
+  indexed(item.GetPath(), item.GetProperty("game.preview").asString());
   for (unsigned i = 0; i < others.size(); ++i)
-    sources(others[i]["path"].asString(), others[i]["emulator"].asString(), others[i]["preview"].asString());
+    indexed(others[i]["path"].asString(), others[i]["preview"].asString());
+  sources(item.GetPath(), item.GetProperty("snes.emulator").asString());
+  for (unsigned i = 0; i < others.size(); ++i)
+    sources(others[i]["path"].asString(), others[i]["emulator"].asString());
   // Emustation keeps videos next to the boxart collection, with the same
   // filename. The artwork index has already resolved region and title aliases.
   auto box = item.GetArt("boxfront");
@@ -108,6 +114,18 @@ struct Decoder
 };
 }
 
+std::vector<std::string> CGamePreview::CandidatePaths(const CFileItem& item)
+{
+  return Candidates(item);
+}
+
+bool CGamePreview::CanDecode(const std::string& path)
+{
+  auto frames = std::make_shared<Frames>();
+  Decode({path}, frames, true);
+  return frames->serial != 0;
+}
+
 CGamePreview::CGamePreview() = default;
 CGamePreview::~CGamePreview() { Clear(); }
 
@@ -135,25 +153,44 @@ void CGamePreview::Focus(const CFileItem* item)
       return;
     m_frames = std::make_shared<Frames>();
     // Keep the active preview independent of the library thumbnail job queue.
-    m_worker = std::async(std::launch::async, [paths = Candidates(*item), game = m_path, frames = m_frames]() mutable {
-      if (URIUtils::HasExtension(game, ".xbe"))
-      {
-        const auto shared = FindEmustationXboxPreview(game);
-        if (!shared.empty()) paths.push_back(shared);
-      }
-      Decode(paths, frames);
-      frames->ended = true;
-    });
+    std::vector<std::string> versions{m_path};
+    const auto& others = item->GetProperty("game.other");
+    for (unsigned i = 0; i < others.size(); ++i)
+      versions.push_back(others[i]["path"].asString());
+    m_worker = std::async(
+        std::launch::async,
+        [paths = Candidates(*item), versions = std::move(versions), frames = m_frames]() mutable
+        {
+          const auto choices = ReadPreviewChoices(versions);
+          for (auto it = versions.rbegin(); it != versions.rend(); ++it)
+          {
+            const auto choice = choices.find(StringUtils::ToLower(std::as_const(*it)));
+            if (choice != choices.end())
+              paths.insert(paths.begin(), choice->second);
+          }
+          Decode(paths, frames);
+          for (const auto& game : versions)
+          {
+            if (frames->cancel || frames->serial != 0)
+              break;
+            if (!URIUtils::HasExtension(game, ".xbe"))
+              continue;
+            const auto shared = FindEmustationXboxPreview(game);
+            if (!shared.empty() && std::find(paths.begin(), paths.end(), shared) == paths.end())
+              Decode({shared}, frames);
+          }
+          frames->ended = true;
+        });
   }
 }
 
-void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames)
+void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shared_ptr<Frames>& frames, bool probe)
 {
   for (const auto& path : paths)
   {
     if (frames->cancel) return;
     Decoder d;
-    if (!XFILE::CFile::Exists(path) || !d.file.Open(path, XFILE::READ_NO_BUFFER)) continue;
+    if (!d.file.Open(path, XFILE::READ_NO_BUFFER)) continue;
     auto* buffer = static_cast<uint8_t*>(av_malloc(32768));
     if (!buffer) return;
     d.io = avio_alloc_context(buffer, 32768, 0, &d.file, Read, nullptr, Seek);
@@ -184,7 +221,7 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
     d.codec->thread_count = 1;
     d.codec->max_pixels = 1920 * 1080;
     if (avcodec_open2(d.codec, decoder, nullptr) < 0) continue;
-    CLog::Log(LOGNOTICE, "Games preview opened {}", path);
+    if (!probe) CLog::Log(LOGNOTICE, "Games preview opened {}", path);
     d.frame = av_frame_alloc();
     if (!d.frame) return;
     const double fps = av_q2d(av_guess_frame_rate(d.format, stream, nullptr));
@@ -214,6 +251,7 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
         continue;
       }
       if (result < 0) break;
+      if (probe) { ++frames->serial; return; }
       auto pts = d.frame->best_effort_timestamp;
       double t = last + step;
       if (pts != AV_NOPTS_VALUE)

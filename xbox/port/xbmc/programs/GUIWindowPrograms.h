@@ -13,6 +13,10 @@
 #include <memory>
 #include <vector>
 
+#ifdef KODI_XODK_APPLICATION
+#include <nlohmann/json_fwd.hpp>
+#endif
+
 #include "ThumbLoader.h"
 #include "dialogs/GUIDialogProgress.h"
 #include "windows/GUIMediaWindow.h"
@@ -32,6 +36,7 @@ public:
   void FrameMove() override;
 #ifdef KODI_XODK_APPLICATION
   bool OnAction(const CAction& action) override;
+  nlohmann::json QueryGames(const nlohmann::json& args);
 #endif
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
   unsigned PreviewFrame(const std::string& path) const { return m_preview.FrameFor(path.empty() ? m_overviewPath : path); }
@@ -60,7 +65,7 @@ private:
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
   CGamePreview m_preview;
 #endif
-  using GameFilters = std::array<std::vector<std::string>, 9>;
+  using GameFilters = std::array<std::vector<std::string>, 10>;
   unsigned int m_libraryRevision{};
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};
@@ -77,6 +82,9 @@ private:
   std::string m_overviewPath;
   std::chrono::steady_clock::time_point m_selectionChanged;
   bool m_overviewRequested{};
+  std::vector<std::string> m_filterCoverPaths;
+  size_t m_preparedFilterCovers{0};
+  void FinishFilterCovers(bool showResults);
   bool m_focusAfterFilter{};
 
 };

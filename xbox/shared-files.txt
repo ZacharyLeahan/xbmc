@@ -1520,7 +1520,6 @@ addons/skin.estuary/xml/MyWeather.xml
 addons/skin.estuary/xml/PlayerControls.xml
 addons/skin.estuary/xml/Pointer.xml
 addons/skin.estuary/xml/Settings.xml
-addons/skin.estuary/xml/SettingsCategory.xml
 addons/skin.estuary/xml/SettingsProfile.xml
 addons/skin.estuary/xml/SettingsScreenCalibration.xml
 addons/skin.estuary/xml/SettingsSystemInfo.xml
@@ -3194,4 +3193,3 @@ xbmc/windows/GUIWindowSplash.cpp
 xbmc/windows/GUIWindowSplash.h
 xbmc/windows/GUIWindowStartup.cpp
 xbmc/windows/GUIWindowStartup.h
-xbmc/windows/GUIWindowSystemInfo.h

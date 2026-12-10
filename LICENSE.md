@@ -14,3 +14,5 @@ In addition, other licenses may also apply. Please see
 
 for more details.
 
+
+For Xbox-specific components and the fork’s MIT policy for independent work, see [Xbox port licenses and credits](xbox/LICENSE-CREDITS.md).

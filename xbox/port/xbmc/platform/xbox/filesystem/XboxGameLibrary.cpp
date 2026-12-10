@@ -184,6 +184,30 @@ std::string CombineFeatures(std::string general, const std::string& online)
   return general;
 }
 
+std::string ReadFeatures(const TiXmlElement* root)
+{
+  std::vector<std::string> labels;
+  for (const char* field : {"generalfeature", "features_general", "onlinefeature", "features_online"})
+  {
+    for (const auto* node = root->FirstChildElement(field); node; node = node->NextSiblingElement(field))
+    {
+      if (!node->GetText())
+        continue;
+      std::string text(node->GetText());
+      StringUtils::Replace(text, " / ", ",");
+      for (auto value : StringUtils::Split(text, ","))
+      {
+        StringUtils::Trim(value);
+        if (!value.empty() && std::none_of(labels.begin(), labels.end(), [&](const auto& existing) {
+              return StringUtils::EqualsNoCase(value, existing);
+            }))
+          labels.emplace_back(std::move(value));
+      }
+    }
+  }
+  return StringUtils::Join(labels, " / ");
+}
+
 std::string FindGameIcon(const std::string& launcher, uint32_t titleId)
 {
   if (titleId)
@@ -196,6 +220,23 @@ std::string FindGameIcon(const std::string& launcher, uint32_t titleId)
   uint32_t offset, length;
   return file.Open(launcher) && FindXboxTitleImage(file, offset, length) ? launcher : std::string{};
 }
+
+template<typename Callback>
+void ReadLocalLaunches(Callback add)
+{
+  if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
+  {
+    auto query = Prepare(db.get(), "SELECT path,lastPlayed,COALESCE(playCount,1) FROM launches "
+                                   "LEFT JOIN launch_counts USING(path)");
+    if (!query)
+      query = Prepare(db.get(), "SELECT path,lastPlayed,1 FROM launches");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+    {
+      add(StringUtils::ToLower(Text(query.get(), 0)), Text(query.get(), 1), sqlite3_column_int(query.get(), 2));
+    }
+  }
+}
+
 }
 
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
@@ -269,19 +310,11 @@ std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
     while (icons && sqlite3_step(icons.get()) == SQLITE_ROW)
       games[StringUtils::ToLower(Text(icons.get(), 0))].nativeIcon = Text(icons.get(), 1);
   }
-  if (auto db = Open("XboxGameHistory.db", SQLITE_OPEN_READONLY))
-  {
-    auto query = Prepare(db.get(), "SELECT path,lastPlayed,COALESCE(playCount,1) FROM launches "
-                                   "LEFT JOIN launch_counts USING(path)");
-    if (!query)
-      query = Prepare(db.get(), "SELECT path,lastPlayed,1 FROM launches");
-    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
-    {
-      auto& game = games[StringUtils::ToLower(Text(query.get(), 0))];
-      game.lastPlayed = std::max(game.lastPlayed, Text(query.get(), 1));
-      game.playCount += sqlite3_column_int(query.get(), 2);
-    }
-  }
+  ReadLocalLaunches([&](const std::string& path, const std::string& date, int count) {
+    auto& game = games[path];
+    game.lastPlayed = std::max(game.lastPlayed, date);
+    game.playCount += count;
+  });
   for (auto& entry : games)
   {
     auto& release = entry.second.released;
@@ -379,8 +412,7 @@ XboxGameScanResult ScanXboxGameMetadata(CGUIDialogProgress& progress)
     CXBMCTinyXML document;
     const bool hasDescription = LoadGameDescription(path, document);
     const auto features = hasDescription
-        ? CombineFeatures(ReadValues(document.RootElement(), "generalfeature", " / "),
-                          ReadValues(document.RootElement(), "onlinefeature", " / "))
+        ? ReadFeatures(document.RootElement())
         : std::string{};
     auto* featureQuery = features.empty() ? clearFeatures.get() : writeFeatures.get();
     sqlite3_bind_text(featureQuery, 1, path.c_str(), -1, SQLITE_TRANSIENT);
@@ -464,6 +496,77 @@ std::string GetRomOverview(const std::string& platform, const std::string& title
   }
   return ReadOverview("RomDescriptions.db",
                       "SELECT body FROM names JOIN descriptions USING(id) WHERE name=?", key);
+}
+
+std::map<std::string, std::string> ReadPreviewChoices(const std::vector<std::string>& games)
+{
+  std::map<std::string, std::string> choices;
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
+  if (!db) return choices;
+  if (!games.empty())
+  {
+    auto query = Prepare(db.get(), "SELECT clip FROM choices WHERE game=?");
+    if (!query) return choices;
+    for (const auto& game : games)
+    {
+      const auto key = StringUtils::ToLower(game);
+      sqlite3_bind_text(query.get(), 1, key.c_str(), -1, SQLITE_TRANSIENT);
+      if (sqlite3_step(query.get()) == SQLITE_ROW) choices.emplace(key, Text(query.get(), 0));
+      sqlite3_reset(query.get());
+    }
+  }
+  else
+  {
+    auto query = Prepare(db.get(), "SELECT game, clip FROM choices");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      choices.emplace(Text(query.get(), 0), Text(query.get(), 1));
+  }
+  return choices;
+}
+
+bool SavePreviewChoice(const std::string& game, const std::string& clip)
+{
+  return SaveGameMediaChoices({{game, clip, false}});
+}
+
+std::map<std::string, std::string> ReadGameCoverChoices()
+{
+  std::map<std::string, std::string> covers;
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READONLY);
+  if (db)
+  {
+    auto query = Prepare(db.get(), "SELECT game, cover FROM covers");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      covers.emplace(Text(query.get(), 0), Text(query.get(), 1));
+  }
+  return covers;
+}
+
+bool SaveGameMediaChoices(const std::vector<XboxMediaChoice>& choices)
+{
+  auto db = Open("GamePreviewChoices.db", SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+  if (!db ||
+      sqlite3_exec(db.get(),
+                   "BEGIN IMMEDIATE;"
+                   "CREATE TABLE IF NOT EXISTS choices(game TEXT PRIMARY KEY, clip TEXT NOT NULL);"
+                   "CREATE TABLE IF NOT EXISTS covers(game TEXT PRIMARY KEY, cover TEXT NOT NULL);",
+                   nullptr, nullptr, nullptr) != SQLITE_OK)
+    return false;
+  auto clips = Prepare(db.get(), "INSERT OR REPLACE INTO choices VALUES (?,?)");
+  auto covers = Prepare(db.get(), "INSERT OR REPLACE INTO covers VALUES (?,?)");
+  if (!clips || !covers)
+    return false;
+  for (const auto& choice : choices)
+  {
+    auto* row = choice.cover ? covers.get() : clips.get();
+    auto key = StringUtils::ToLower(choice.game);
+    sqlite3_bind_text(row, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(row, 2, choice.path.c_str(), -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(row) != SQLITE_DONE)
+      return false;
+    sqlite3_reset(row);
+  }
+  return sqlite3_exec(db.get(), "COMMIT", nullptr, nullptr, nullptr) == SQLITE_OK;
 }
 
 std::string FindEmustationXboxPreview(const std::string& path)
@@ -694,6 +797,27 @@ void RememberXboxGameLaunch(const std::string& path)
     if (sqlite3_step(query.get()) != SQLITE_DONE)
       CLog::Log(LOGWARNING, "Xbox Games could not save launch history");
   }
+}
+
+std::map<std::string, XboxPlayHistory> ReadXboxPlayHistory()
+{
+  std::map<std::string, XboxPlayHistory> history;
+  if (auto db = Open("MyPrograms1.db", SQLITE_OPEN_READONLY))
+  {
+    auto query = Prepare(db.get(), "SELECT c00,lastPlayed,playCount FROM program WHERE c02='game' "
+                                   "AND (lastPlayed > '' OR playCount > 0)");
+    if (!query)
+      query = Prepare(db.get(), "SELECT c00,lastPlayed,0 FROM program WHERE c02='game' AND lastPlayed > ''");
+    while (query && sqlite3_step(query.get()) == SQLITE_ROW)
+      history.emplace(StringUtils::ToLower(Text(query.get(), 0)),
+                      XboxPlayHistory{Text(query.get(), 1), sqlite3_column_int(query.get(), 2)});
+  }
+  ReadLocalLaunches([&](const std::string& path, const std::string& date, int count) {
+    auto& record = history[path];
+    record.lastPlayed = std::max(record.lastPlayed, date);
+    record.playCount += count;
+  });
+  return history;
 }
 
 std::map<std::string, std::string> ReadGameLaunchTimes()

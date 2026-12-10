@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zach Leahan
+# License text: ../../LICENSES/MIT
 """Read and decode every referenced cover in the active Xbox emulator catalog."""
 import argparse
 import csv

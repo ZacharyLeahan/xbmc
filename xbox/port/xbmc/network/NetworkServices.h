@@ -49,6 +49,7 @@ private:
   bool ValidatePort(int port);
 
 #ifdef KODI_XODK_APPLICATION
+  void StartWebServer();
   std::mutex m_startStopMutex;
   std::thread m_networkStartup;
 #endif

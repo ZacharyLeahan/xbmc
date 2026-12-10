@@ -23,6 +23,10 @@ and generates default.xbe, its companion xiso directory and Kodi.iso in the
 corresponding revision-specific build directory. The default SDK and CMake build directories include the NXDK revision so existing comparison packages remain available. The [port notes](port/docs/README.NXDK.md)
 give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
+## Playing a movie from a PC over HTTP
+
+Put an Xbox-compatible AVI or MP4 on an HTTP server on your LAN that supplies the file length and supports byte-range requests. Save the movie URL on one line in a plain-text file such as `Movie.strm`. Copy that small file to a video source on the Xbox and open it in Kodi. The PC serves the movie data as Kodi reads or seeks. A 64 MiB xemu guest played a test AVI to the end through this route with stereo audio. [Encoding guide](BLURAY-ENCODING.md) · [Playback measurements](KODI4XBOX-PARITY.md#movie-transitions-and-lan-playback)
+
 ## Source layout
 
 Files listed in shared-files.txt come from this checkout of upstream Kodi.
@@ -48,7 +52,7 @@ checkout with its lwIP submodule initialized, and a clean FFmpeg n9.1 source tre
     bash xbox/xodk/application/build.sh
 
 With the [v0.1.11 release](https://github.com/kooscode/xodk/releases/tag/v0.1.11),
-the retail Xbox opened the 6,760-title Games wall, served FTP and played a local
+the retail Xbox opened the mixed-platform Games wall, served FTP and played a local
 movie with sound over HDMI. Stop returned to the movie library. The standalone
 event check passed all 32 blocked-wait trials in 64 MiB xemu.
 
@@ -65,15 +69,58 @@ The independent event-runtime smoke test can still be built with:
     make -f xbox/xodk/Makefile XODK_SDK=/path/to/xodk
 
 Launch the probe from a writable Xbox application directory. It writes
-`kodi-event-check.txt` beside the executable. Check the initial timeout, the
+`kodi-event-check.txt` beside the executable. A new run replaces the previous
+result with a `running=` line before each test phase. If the probe hangs, that
+line identifies the last phase entered. A completed run replaces it with the
+numeric summary. Check the initial timeout, the
 pre-signaled auto-reset case and all 32 wake/reset trials. Each trial waits
 until the event reports a blocked waiter before signaling it. The output
 includes the longest observed wake time in whole milliseconds.
 
+### Chorus2 movie control over the LAN
+
+Launch the XODK application alongside your dashboard. Under **Settings → Services → Control**, set a web server password and enable **Allow remote control via HTTP**. The default username is `kodi` and the default port is `8080`.
+
+Once the web server is listening, a QR code appears on the Control page. Scan it from a phone on the same LAN to open Movies in Chorus2, or enter `http://<xbox-ip>:<port>/#movies`. The code contains the LAN address and port. The browser prompts for your Kodi credentials when authentication is enabled. Pick a movie and tap **Play**. On a phone-sized screen, open the **Remote** icon in the top bar for the pause and play controls. The console supplies the movies and artwork from its Kodi library.
+
+Use the directional pad in **Remote** to navigate the Xbox menus. To search the Games library, open **Games → All games → Filter → Title**. When the Xbox opens its search keyboard, Chorus2 opens a text box on the phone. Enter a title and apply the filter on the Xbox.
+
+Chorus2 receives playback and keyboard notifications over a WebSocket on the same port. Pausing or resuming with the Xbox controller updates the browser's Now Playing controls. Disabling **Allow remote control via HTTP** closes the connection. After enabling it again, reload Chorus2 to reconnect. [Physical test results](OMEGA-PARITY.md#chorus2-movie-control)
+
+### Tailscale phone setup
+
+In an XODK build with Tailscale support, open **Settings → Services → Remote access → Set up Tailscale**. Accept the web-server prompt if shown. Scan the approval code with the phone camera, sign in to Tailscale and approve **kodi-xbox**. Connect the [Tailscale app](https://tailscale.com/download) on the phone using that account. The TV then shows a new QR code and the HTTP address for Chorus2. Scan it while Kodi is running.
+
+If Safari asks for a login, use the Kodi web-server credentials under **Services → Control**. **Access Chorus2 over Tailscale** disconnects or reconnects the Xbox using its saved identity. [Physical test results](OMEGA-PARITY.md#chorus2-over-tailscale)
+
+### LAN MCP dashboard status
+
+In **Settings → Services → Control**, enable HTTP, then **Allow LAN MCP dashboard access**. Choose **Show LAN MCP address** to see the endpoint. Configure a Streamable HTTP client with that numeric LAN URL (for example, `http://192.168.1.20:8080/mcp`) and the same HTTP Basic credentials as Chorus2. The Xbox accepts MCP revision `2025-11-25`. Call `tools/list` to discover `games` and `dashboard`. Call `dashboard` with `{"action":"status"}` (older clients can still call `dashboard_status` with empty arguments). It returns the active Kodi window ID and name, application version, volume, mute state and active players. `kodi_uptime_seconds` measures this Kodi run and `xbox_uptime_seconds` measures time since the Xbox kernel started. Under `memory`, `total_bytes` and `available_bytes` report physical RAM. Under `ftp`, `listening` reports whether the server accepts connections, `connections` counts open control sessions (including idle and pre-login clients), and `uploads` and `downloads` count active file transfers. Directory listings are excluded. Switching off MCP leaves Chorus2 available. [Questions tested on hardware](MCP-QUESTIONS.md)
+
+Call `games` with `{"action":"search","filters":{"genre":["Action","Racing"]}}`. Use `filters` to list fields and `filter_values` with a field name and current filters to predict the count after toggling each value. Pass `null` as a choice to match missing metadata. Search and filter values accept `offset` and `limit` (1–50). Use `details` with a returned `game_id` for metadata and version paths. Use `show_results` with the same filters to display the wall, then `focus` with an ID from those results. IDs are the collection items' full paths and stay valid while those paths stay the same.
+
+Search and details return `last_played` (Xbox local date and time, or `null` when unknown) and `play_count` (recorded launches). Grouped titles combine the counts for their distinct installed paths and use the latest launch date. Pass `"sort":"play_count"` or `"sort":"last_played"` to search for the most played or most recently played games first. Filters apply before sorting and pagination.
+
+The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
+
+### Remote MCP directly from the Xbox
+
+On an XSSH-enabled build, choose **Settings → Services → Remote access → Pair a phone**. Scan the QR code on your home Wi-Fi and follow the steps to register the Xbox with ngrok. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)
+
+### Try remote MCP through ngrok from a LAN computer
+
+Enable LAN MCP on the Xbox. On a computer that can reach it, install the ngrok Python SDK (`python -m pip install ngrok`) and run the relay from the repository root:
+
+```sh
+python xbox/tools/ngrok-mcp.py --xbox 192.168.1.20 --url https://YOUR-ASSIGNED-DOMAIN.ngrok-free.dev
+```
+
+Enter the ngrok authtoken, the Xbox HTTP password, and a separate random agent bearer token of at least 32 ASCII characters at the hidden prompts. The relay also accepts `NGROK_AUTHTOKEN`, `KODI_PASSWORD`, and `XBOX_MCP_BEARER`. Use `--port` or `--username` for nondefault Xbox HTTP settings. When ngrok finishes connecting, the relay prints the public URL ending in `/mcp`. Configure a Streamable HTTP client with that URL and `Authorization: Bearer <agent token>`. The relay runs on the LAN computer for the duration of the trial. Ctrl+C stops it.
+
 ### FTP and Games
 
 The XODK build provides an FTP server on TCP port 21. Under **Settings → Services → FTP server**,
-set the username and password, then enable the service. Fresh profiles start with FTP disabled.
+enable the service to accept connections. The default username is `xbox` and the default password is `xbox`, both lowercase. You can change either in the same settings screen. Fresh profiles start with FTP disabled.
 Choose **Connection details** on the FTP settings screen to see the Xbox's LAN address, port and username. The root lists accessible partitions by letter, the running application under `/Q`, and a readable optical disc under `/D`. Both active and passive clients can transfer and resume files. Plain FTP
 sends credentials and file contents in clear text, so use it on a trusted LAN.
 Before uploading a large movie, a client can issue `AVBL /F` to read the free bytes on F.
@@ -152,3 +199,29 @@ selected track and subtitle settings for the library file.
 
 The XODK MPEG-2 player accepts progressive 4:2:0 MPEG-2 video with stereo MP2 audio in an
 MPEG program stream. It sizes its picture queue for the memory available when playback starts.
+
+### Xbox drive information
+
+Settings → System information → Storage reads the disk identity and ATA security state and shows free and total space on mounted data partitions. Summary shows free space on the volumes containing the current profile’s Games folders. Opening the screen performs read-only queries. Password protection can be enabled while the drive is unlocked for this boot.
+
+The presentation was informed by [Darkone83’s XbDiag](https://github.com/Darkone83/XbDiag). The original Xbox IDE pass-through layout was checked against [Team Assembly’s XKHDD in Antonic901’s XBMC4Xbox Redux](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/platform/xbox/XKHDD.cpp). The Xbox port supplies the Omega UI integration and ATA decoding.
+
+### Xbox video and cooling information
+
+In Settings → System information, Video shows the GUI dimensions. On XODK it also shows the selected Xbox output timing and detected AV pack. The encoder row identifies the responding chip over SMBus. Hardware samples cooling every two seconds while the page is visible. The XODK board sensor measures temperature near the GPU. Fan duty is the controller’s percentage readback. The sample time advances even when the temperature holds steady.
+
+The read-only encoder and fan queries follow the hardware conventions in [XBMC4Xbox Redux’s encoder detection](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/utils/SystemInfo.cpp) and [fan controller](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/xbmc/platform/xbox/utils/FanController.cpp). Output timing and board temperature use the pinned [XODK video](https://github.com/kooscode/xodk/blob/v0.1.11/src/graphics/video/video_modes.cpp) and [sensor](https://github.com/kooscode/xodk/blob/v0.1.11/src/console/system/temperatures.cpp) implementations. [Licenses and attribution](LICENSE-CREDITS.md)
+
+### Console identity and dashboard diagnostics
+
+Hardware shows the console serial returned by the kernel, the production week, factory and line encoded in a valid retail serial, and an encoder-based motherboard family estimate. The exact assembly date is printed on the chassis label. A replacement board or edited EEPROM can disagree with that label. GPU and MCP revision values come from the running kernel. [XboxDevWiki serial number layout](https://xboxdevwiki.net/Xbox_Manufacturing_Process#Serial_Number)
+
+Video distinguishes the onboard analog encoder and the console’s AV mode from an installed digital HDMI board. To identify an installation from your own records, set the optional attributes in your profile’s `console-hardware.xml`. For example:
+
+```xml
+<hardware modchip="MakeMHz Project Stellar" hdmi="MakeMHz Stellar XboxHD+" />
+```
+
+The two names appear with an **owner profile** label. The HDMI firmware row reads the three version registers used by the MakeMHz utility. An all-zero reply is ambiguous on newer hardware. The Xbox kernel build in Summary identifies the running Xbox kernel. StellarOS and HDMI-board firmware are separate versions.
+
+Summary adds the console game region, dashboard language and configured speaker/digital audio modes. Network reports negotiated Ethernet speed and duplex. Video shows the console TV standard alongside the current scanout. Storage reports drive type or nominal RPM where available, active Ultra DMA mode, SMART capability or enablement, and allocation-unit size on each mounted data volume. SMART enablement alone conveys no drive-health result. [Dashboard source audit and licenses](LICENSE-CREDITS.md#system-information-source-audit)
