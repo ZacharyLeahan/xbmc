@@ -426,3 +426,11 @@ msgstr ""
 msgctxt "#39469"
 msgid "No playable previews in these results."
 msgstr ""
+
+msgctxt "#39660"
+msgid "Watch"
+msgstr ""
+
+msgctxt "#39661"
+msgid "Photos"
+msgstr ""

@@ -4,7 +4,7 @@ The Games browser groups installations by title and original platform. Local pos
 
 ## Audit thumbnails and gameplay previews with a controller
 
-Open **Games → All games**, press Left from the first column, and choose **Audit game media** below **Update library**. Open a console or apply a filter first to scan just that view. You can cancel during the scan.
+Open **Play → All games**, press Left from the first column, and choose **Audit game media** below **Update library**. Open a console or apply a filter first to scan just that view. You can cancel during the scan.
 
 The summary counts games, readable thumbnails, directly playable previews, previews supplied by a grouped version, and missing previews. The audit tries to decode an image or a video frame. A tile with a generic icon still needs artwork. A thumbnail and a preview missing from the same game make two entries in the repair queue.
 
