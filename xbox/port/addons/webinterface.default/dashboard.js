@@ -233,10 +233,17 @@ byId("closePhoto").onclick=()=>byId("photo").close();
 let voiceMode = false, voiceWorker, voiceId = 0, recognition;
 const findInput = byId("findTitle");
 const findSubmit = byId("findForm").querySelector("[type=submit]");
+function cancelVoiceRequest() {
+  ++voiceId;
+  if (findSubmit.disabled && voiceWorker) {
+    voiceWorker.terminate();
+    voiceWorker = null;
+  }
+  findSubmit.disabled = false;
+}
 function setVoiceMode(enabled) {
   voiceMode = enabled;
-  ++voiceId;
-  findSubmit.disabled = false;
+  cancelVoiceRequest();
   byId("findLabel").textContent = enabled ? "What would you like to find?" : "Game title";
   findInput.placeholder = enabled ? "Show Spider-Man games" : "Spider-Man";
   byId("voice").textContent = enabled ? "Use game title" : "Voice search";
@@ -253,19 +260,23 @@ function interpret(text) {
     findInput.focus();
   };
   try {
-    voiceWorker ||= new Worker("/voice-worker.js", {type:"module"});
-    voiceWorker.onerror = () => {
-      voiceWorker.terminate(); voiceWorker = null;
+    const worker = voiceWorker ||= new Worker("/voice-worker.js", {type:"module"});
+    worker.onerror = () => {
+      if (worker !== voiceWorker) return;
+      worker.terminate(); voiceWorker = null;
       if (id === voiceId) failed("Voice search is unavailable on this browser. Enter a game title.");
     };
-    voiceWorker.onmessage = ({data}) => {
+    worker.onmessage = ({data}) => {
       if (data.id !== voiceId) return;
       if (data.megabytes !== undefined) byId("voiceHint").textContent = "Loading the model… " + data.megabytes + " MB received";
       else if (data.working) byId("voiceHint").textContent = "Finding the title…";
       else if (data.error) failed(data.error);
-      else findGames(data.title);
+      else {
+        findSubmit.disabled = false;
+        findGames(data.title);
+      }
     };
-    voiceWorker.postMessage({id, text});
+    worker.postMessage({id, text});
   } catch { failed("Voice search is unavailable on this browser. Enter a game title."); }
 }
 byId("findGames").onclick=()=>{
@@ -274,7 +285,7 @@ byId("findGames").onclick=()=>{
   byId("voice").click();
 };
 byId("closeFind").onclick=()=>byId("finder").close();
-byId("finder").onclose=()=>{++voiceId;recognition?.abort();};
+byId("finder").onclose=()=>{cancelVoiceRequest();recognition?.abort();};
 byId("voice").onclick=()=>{
   recognition?.abort();
   setVoiceMode(!voiceMode);
