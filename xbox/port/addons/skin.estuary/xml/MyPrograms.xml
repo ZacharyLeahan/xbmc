@@ -156,6 +156,11 @@
                         <label>$LOCALIZE[39331]</label>
                         <visible>Control.IsVisible(500) + Container.Content(games) + [String.StartsWith(Container.FolderPath,xboxgames://) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
                     </control>
+                    <control type="button" id="637">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>Check for game updates</label>
+                        <visible>String.StartsWith(Container.FolderPath,consoles://platforms/) + Container.Content(games)</visible>
+                    </control>
                     <control type="button" id="629">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[653]</label>

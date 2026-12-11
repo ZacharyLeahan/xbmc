@@ -73,7 +73,7 @@ private:
   int m_gameplayPosition{};
   CGamePreview m_preview;
 #endif
-  using GameFilters = std::array<std::vector<std::string>, 10>;
+  using GameFilters = std::array<std::vector<std::string>, 11>;
   unsigned int m_libraryRevision{};
   std::unique_ptr<CFileItemList> m_confirmedMatches;
   GameFilters m_gameFilters{};
@@ -94,5 +94,6 @@ private:
   size_t m_preparedFilterCovers{0};
   void FinishFilterCovers(bool showResults);
   bool m_focusAfterFilter{};
+  std::string m_restoreSelection;
 
 };

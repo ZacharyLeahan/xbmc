@@ -20,6 +20,7 @@ struct XboxInstallArt
   std::string small, full, fanart;
   bool thumbnail{};
 };
+uint32_t ReadXboxGameTitleId(const std::string& path);
 std::vector<XboxInstallFolder> ListXboxGameFolders();
 bool InspectXboxInstall(const std::string& folder, XboxInstallArt& art);
 struct XboxGameDetails

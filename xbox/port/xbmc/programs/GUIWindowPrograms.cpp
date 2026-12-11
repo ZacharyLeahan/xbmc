@@ -45,6 +45,8 @@
 #include "filesystem/File.h"
 #include "utils/XBMCTinyXML.h"
 #ifdef KODI_XODK_APPLICATION
+#include "NativePorts.h"
+#include "dialogs/GUIDialogYesNo.h"
 #include <nlohmann/json.hpp>
 #include "peripherals/Peripherals.h"
 #include "programs/GameTriggerScroll.h"
@@ -197,6 +199,11 @@ struct CGUIWindowPrograms::GameOverview
 void CGUIWindowPrograms::FrameMove()
 {
   CGUIMediaWindow::FrameMove();
+  if (!m_restoreSelection.empty() && m_viewControl.GetCurrentControl() > 0)
+  {
+    m_viewControl.SetSelectedItem(m_restoreSelection);
+    m_restoreSelection.clear();
+  }
   if (m_preparedFilterCovers < m_filterCoverPaths.size())
   {
     CTextureArray image;
@@ -318,10 +325,10 @@ void CGUIWindowPrograms::FrameMove()
 
 namespace
 {
-enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FEATURE, FIELD_COUNT };
-constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336, 39322};
+enum FilterField { TITLE, GENRE, PUBLISHER, DEVELOPER, YEAR, PLATFORM, METHOD, FROM_YEAR, TO_YEAR, FEATURE, AVAILABILITY, FIELD_COUNT };
+constexpr int fieldLabels[] = {369, 515, 39333, 39334, 345, 0, 0, 39335, 39336, 39322, 0};
 constexpr const char* fieldProperties[] = {"", "game.genre", "game.publisher", "game.developer",
-                                           "game.year", "game.platform", "game.method", "game.year", "game.year", "game.features"};
+                                           "game.year", "game.platform", "game.method", "game.year", "game.year", "game.features", "native.availability"};
 // An empty string represents any value. This internal key represents missing metadata.
 const std::string missing = "\x01";
 
@@ -333,12 +340,21 @@ bool IsYearRange(int field)
 std::string GameFilterLabel(int field)
 {
   if (field == PLATFORM) return "Original console";
+  if (field == AVAILABILITY) return "Availability";
   if (field == METHOD) return "Version type";
   return g_localizeStrings.Get(fieldLabels[field]);
 }
 
 std::vector<std::string> Values(const CFileItem& item, int field)
 {
+  if (field == AVAILABILITY)
+  {
+    auto value = item.GetProperty("native.availability").asString();
+    if (value.empty()) return {"Installed"};
+    if (value == "Update available" || (item.HasProperty("native.rom") && value != "Installed"))
+      return {"Installed", value};
+    return {value};
+  }
   if (field == TITLE)
     return {item.GetLabel()};
   auto raw = item.GetProperty(fieldProperties[field]).asString();
@@ -378,6 +394,8 @@ bool Accepts(const Selections& values, int field, const std::string& choice)
 
 bool Matches(const CFileItem& item, const Filters& filters, int skip = -1)
 {
+  if (skip != AVAILABILITY && filters[AVAILABILITY].empty() && item.GetProperty("native.catalogonly").asBoolean())
+    return false;
   for (int field = TITLE; field < FIELD_COUNT; ++field)
   {
     if (field == skip || filters[field].empty())
@@ -410,7 +428,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
   std::map<std::string, std::vector<size_t>, sortstringbyname> members;
   auto selected = draft[field];
   std::vector<Selections> rows;
-  size_t rowCount = 0;
+  size_t rowCount = 0, defaultCount = 0;
   for (const auto& item : games)
   {
     if (item->m_bIsFolder || !Matches(*item, draft, field))
@@ -425,6 +443,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
       }
     if (field == TITLE || IsYearRange(field))
       rows.push_back(std::move(values));
+    if (field != AVAILABILITY || !item->GetProperty("native.catalogonly").asBoolean()) ++defaultCount;
     ++rowCount;
   }
   auto indexChoice = [&](const std::string& choice) {
@@ -451,8 +470,8 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
     dialog.Reset();
     dialog.SetHeading(GameFilterLabel(field));
     dialog.Add(StringUtils::Format("{} ({})", g_localizeStrings.Get(186),
-                                   selected.empty() ? rowCount : total));
-    dialog.Add(StringUtils::Format("{} ({})", DisplayValue(""), rowCount));
+                                   selected.empty() ? defaultCount : total));
+    dialog.Add(StringUtils::Format("{} ({})", DisplayValue(""), defaultCount));
     if (field == TITLE)
       dialog.Add(g_localizeStrings.Get(137));
     const int firstChoice = field == TITLE ? 3 : 2;
@@ -468,7 +487,7 @@ void EditField(CGUIDialogSelect& dialog, int field, Filters& draft, const CFileI
         continue;
       size_t next = ids.size();
       if (checked)
-        next = selected.size() == 1 ? rowCount :
+        next = selected.size() == 1 ? defaultCount :
                total - std::count_if(ids.begin(), ids.end(), [&](size_t id) { return hits[id] == 1; });
       else if (!IsYearRange(field))
         next = total + std::count_if(ids.begin(), ids.end(), [&](size_t id) { return !hits[id]; });
@@ -527,7 +546,7 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
   using Json = nlohmann::json;
   constexpr const char* allGames = "consoles://platforms/all/";
   static const std::array<std::string, FIELD_COUNT> keys = {"title", "genre", "publisher",
-      "developer", "year", "platform", "version_type", "from_year", "to_year", "feature"};
+      "developer", "year", "platform", "version_type", "from_year", "to_year", "feature", "availability"};
   auto fieldIndex = [&](const std::string& name) -> int {
     const auto it = std::find(keys.begin(), keys.end(), name);
     if (it == keys.end()) throw -32602;
@@ -728,7 +747,8 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
   const bool baseFiltered = CGUIMediaWindow::GetFilteredItems(filter, items);
   const bool custom = !items.IsPath(GameSystemsPath) &&
       (items.IsPath("xboxgames://installed/") || URIUtils::IsProtocol(items.GetPath(), "consoles")) &&
-      std::any_of(filters.begin(), filters.end(), [](const auto& field) { return !field.empty(); });
+      (std::any_of(filters.begin(), filters.end(), [](const auto& field) { return !field.empty(); }) ||
+       std::any_of(items.begin(), items.end(), [](const auto& item) { return item->GetProperty("native.catalogonly").asBoolean(); }));
   if (custom && m_confirmedMatches && !baseFiltered && filter.empty())
   {
     CFileItemList result;
@@ -939,6 +959,28 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
         BrowseXboxGameSaves();
         return true;
       }
+#ifdef KODI_XODK_APPLICATION
+      if (message.GetSenderId() == 637 && IsGameCollection(m_vecItems->GetPath()))
+      {
+        if (KODI::Xbox::NativePorts::CheckForUpdates())
+        {
+          int count = 0;
+          for (const auto& item : *m_unfilteredItems)
+          {
+            KODI::Xbox::NativePorts::RefreshStatus(*item);
+            if (item->GetProperty("native.availability").asString() == "Update available") ++count;
+          }
+          if (count && CGUIDialogYesNo::ShowAndGetInput("Game updates", fmt::format("{} available in this collection. Show updated games?", count)))
+          {
+            m_gameFilters = {};
+            m_gameFilters[AVAILABILITY] = {"Update available"};
+          }
+          if (!count) KODI::MESSAGING::HELPERS::ShowOKDialogText("Game updates", "No catalog updates found in this collection.");
+          OnFilterItems("");
+        }
+        return true;
+      }
+#endif
       if (message.GetSenderId() == 629 && m_vecItems->IsPath("consoles://library/snes/"))
       {
         m_vecItems->RemoveDiscCache(WINDOW_PROGRAMS);
@@ -1008,6 +1050,10 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
     if (IsGameCollection(m_vecItems->GetPath()) && !item->m_bIsFolder)
     {
+      if (item->GetProperty("native.availability").asString() == "Update available")
+        buttons.Add(CONTEXT_BUTTON_ACTIVATE, "Install game update");
+      else if (item->GetProperty("native.unmanaged").asBoolean())
+        buttons.Add(CONTEXT_BUTTON_ACTIVATE, "Install catalog version");
       buttons.Add(CONTEXT_BUTTON_SET_ART, 39443);
       buttons.Add(CONTEXT_BUTTON_REFRESH_THUMBS, 39444);
     }
@@ -1033,6 +1079,13 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
 
 #ifdef _XBOX
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (button == CONTEXT_BUTTON_ACTIVATE && item && (item->GetProperty("native.availability").asString() == "Update available" || item->GetProperty("native.unmanaged").asBoolean()))
+  {
+    KODI::Xbox::NativePorts::Activate(*item, true);
+    KODI::Xbox::NativePorts::RefreshStatus(*item);
+    OnFilterItems("");
+    return true;
+  }
   if (item && !item->m_bIsFolder && IsGameCollection(m_vecItems->GetPath()) &&
       (button == CONTEXT_BUTTON_SET_ART || button == CONTEXT_BUTTON_REFRESH_THUMBS))
   {
@@ -1215,6 +1268,7 @@ bool CGUIWindowPrograms::Update(const std::string &strDirectory, bool updateFilt
 
   if (!restore.empty())
   {
+    m_restoreSelection = restore;
     m_viewControl.SetSelectedItem(restore);
     XFILE::CFile::Delete(SnesReturnFile);
   }
@@ -1261,7 +1315,58 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
   auto launchMode = pItem->GetProperty("game.launchmode").asString();
   auto crc = pItem->GetProperty("n64.crc").asString();
   const auto& variants = pItem->GetProperty("game.other");
-  if (variants.isArray() && variants.size())
+  auto saveReturn = [&] {
+    CXBMCTinyXML doc;
+    auto* root = new TiXmlElement("snes");
+    doc.LinkEndChild(root);
+    root->SetAttribute("rom", pItem->GetPath().c_str());
+    if (fromWall && IsGameCollection(m_vecItems->GetPath()))
+      root->SetAttribute("collection", m_vecItems->GetPath().c_str());
+    for (int field = 0; field < FIELD_COUNT; ++field)
+      for (const auto& value : m_gameFilters[field])
+      {
+        if (field == AVAILABILITY && pItem->GetProperty("native.catalogonly").asBoolean()) continue;
+        auto* choice = new TiXmlElement("choice");
+        choice->SetAttribute("field", field);
+        choice->LinkEndChild(new TiXmlText(value.c_str()));
+        root->LinkEndChild(choice);
+      }
+    return doc.SaveFile(SnesReturnFile);
+  };
+  if (fromWall && pItem->GetProperty("native.availability").asString() == "Update available" &&
+      m_gameFilters[AVAILABILITY] == Selections{"Update available"})
+  {
+    auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+    if (!dialog) return false;
+    dialog->Reset();
+    dialog->SetHeading(pItem->GetLabel());
+    dialog->Add("Install game update");
+    dialog->Add("Play installed version");
+    dialog->Open();
+    if (!dialog->IsConfirmed()) return false;
+    if (dialog->GetSelectedItem() == 0)
+    {
+      KODI::Xbox::NativePorts::Activate(*pItem, true);
+      KODI::Xbox::NativePorts::RefreshStatus(*pItem);
+      OnFilterItems("");
+      return true;
+    }
+  }
+  if (pItem->GetProperty("native.standalone").asBoolean())
+  {
+    const auto launcher = KODI::Xbox::NativePorts::Activate(*pItem);
+    if (launcher.empty()) return false;
+    if (saveReturn())
+    {
+      KODI::Xbox::NativePorts::Launch(launcher, path);
+      XFILE::CFile::Delete(SnesReturnFile);
+      KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not launch the game.");
+    }
+    else KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not save the return location in Play.");
+    return false;
+  }
+  const auto nativeAction = KODI::Xbox::NativePorts::Action(*pItem);
+  if (!nativeAction.empty() || (variants.isArray() && variants.size()))
   {
     auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
     if (!dialog) return false;
@@ -1287,6 +1392,12 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     add(-1, pItem->GetProperty("game.primarymethod").asString(), path);
     for (unsigned i = 0; i < variants.size(); ++i)
       add(i, variants[i]["method"].asString(), variants[i]["path"].asString());
+    constexpr int native = -2;
+    if (!nativeAction.empty() && !options.empty())
+    {
+      options.push_back(native);
+      dialog->Add(nativeAction);
+    }
     if (options.empty()) return false;
     int selected = options.front();
     if (options.size() > 1)
@@ -1310,12 +1421,26 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
         const char* file = entry->Attribute("file");
         const char* core = entry->Attribute("core");
         for (size_t i = 0; file && core && i < options.size(); ++i)
-          if (choicePath(options[i]) == file && choiceCore(options[i]) == core)
+          if (options[i] != native && choicePath(options[i]) == file && choiceCore(options[i]) == core)
             dialog->SetSelected(static_cast<int>(i));
       }
       dialog->Open();
       if (!dialog->IsConfirmed()) return false;
       selected = options.at(dialog->GetSelectedItem());
+      if (selected == native)
+      {
+        const auto launcher = KODI::Xbox::NativePorts::Activate(*pItem);
+        if (launcher.empty()) { KODI::Xbox::NativePorts::RefreshStatus(*pItem); OnFilterItems(""); return false; }
+        if (saveReturn())
+        {
+          KODI::Xbox::NativePorts::Launch(launcher, pItem->GetProperty("native.rom").asString());
+          XFILE::CFile::Delete(SnesReturnFile);
+          KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not launch the native port.");
+        }
+        else
+          KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not save the return location in Play.");
+        return false;
+      }
       if (!entry)
       {
         entry = new TiXmlElement("game");
@@ -1391,21 +1516,7 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     strcpy(data.returnTitle, image + split + 1);
     strcpy(data.rom, rom.c_str());
 
-    CXBMCTinyXML doc;
-    auto* root = new TiXmlElement("snes");
-    doc.LinkEndChild(root);
-    root->SetAttribute("rom", pItem->GetPath().c_str());
-    if (fromWall && IsGameCollection(m_vecItems->GetPath()))
-      root->SetAttribute("collection", m_vecItems->GetPath().c_str());
-    for (int field = 0; field < FIELD_COUNT; ++field)
-      for (const auto& value : m_gameFilters[field])
-      {
-        auto* choice = new TiXmlElement("choice");
-        choice->SetAttribute("field", field);
-        choice->LinkEndChild(new TiXmlText(value.c_str()));
-        root->LinkEndChild(choice);
-      }
-    if (doc.SaveFile(SnesReturnFile))
+    if (saveReturn())
     {
       if (nes || externalRom)
       {

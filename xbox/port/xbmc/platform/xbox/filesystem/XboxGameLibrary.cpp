@@ -239,6 +239,11 @@ void ReadLocalLaunches(Callback add)
 
 }
 
+uint32_t ReadXboxGameTitleId(const std::string& path)
+{
+  return ReadGameCertificate(path).titleId;
+}
+
 std::map<std::string, XboxGameDetails> ReadXboxGameLibrary()
 {
   std::map<std::string, XboxGameDetails> games;

@@ -11,6 +11,9 @@
 #include "guilib/GUIComponent.h"
 #include "XboxDirectory.h"
 #include "XboxGameLibrary.h"
+#ifdef KODI_XODK_APPLICATION
+#include "NativePorts.h"
+#endif
 #include "URL.h"
 #include <cctype>
 #include <cstring>
@@ -250,6 +253,10 @@ void AddVersion(GameMap& games, const std::string& key, const CFileItemPtr& item
   if (when != history.end()) played = std::max(played, when->second);
   auto inserted = games.emplace(key, item);
   auto& tile = inserted.first->second;
+#ifdef KODI_XODK_APPLICATION
+  if (method == "Emulated")
+    KODI::Xbox::NativePorts::Discover(*tile, *item, platform);
+#endif
   if (inserted.second)
   {
     tile->SetProperty("game.platform", platform);
@@ -820,14 +827,15 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
                    homebrew ? "Unknown" : "Xbox", "Xbox native", history);
       }
     };
-    for (const auto& item : native) addNative(item);
+    CFileItemList candidates;
+    candidates.Append(native);
     // A recent ROM still offers its port even if that installation has never been launched.
     for (const auto& [path, origin] : ports)
     {
       if (installed.count(path) || !XFILE::CFile::Exists(path)) continue;
       auto item = std::make_shared<CFileItem>(path, false);
       item->SetLabelPreformatted(true);
-      addNative(item);
+      candidates.Add(item);
     }
     // Loose homebrew installs need not be listed as a configured Games source.
     for (char drive : {'E','F','G'})
@@ -849,10 +857,18 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         struct __stat64 imageStat{};
         if (XFILE::CFile::Stat(art, &imageStat) == 0 && imageStat.st_size > 0)
           for (const char* type : {"thumb","icon","poster"}) item->SetArt(type, art);
-        addNative(item);
+        candidates.Add(item);
       } while (FindNextFileA(search, &entry));
       FindClose(search);
     }
+#ifdef KODI_XODK_APPLICATION
+    CFileItemList standalone;
+    KODI::Xbox::NativePorts::AddStandalone(standalone, candidates);
+    for (const auto& item : standalone)
+      AddVersion(games, TitleKey("Homebrew", item->GetLabel()), item, "Xbox", "Xbox native", history);
+#endif
+    for (const auto& item : candidates)
+      if (!item->GetProperty("native.standalone").asBoolean()) addNative(item);
     const auto repaired = ReadGameCoverChoices();
     for (auto& entry : games)
     {
@@ -894,7 +910,8 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     }
     std::vector<CFileItemPtr> shown;
     for (const auto& entry : games)
-      if (!recent || !entry.second->GetProperty("game.lastplayed").asString().empty())
+      if (!recent || (!entry.second->GetProperty("native.catalogonly").asBoolean() &&
+                      !entry.second->GetProperty("game.lastplayed").asString().empty()))
         shown.push_back(entry.second);
     if (recent)
     {

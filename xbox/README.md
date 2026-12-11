@@ -136,6 +136,12 @@ When resuming an interrupted upload, use `SIZE` to find the remote file length.
 
 From Home, choose **Play → All games** for the mixed library, or choose a platform logo to browse that system. Selecting a title with multiple installed versions opens a launcher chooser. See [Games library and artwork setup](GAMES-ARTWORK.md) to index emulator installations.
 
+**Snowboard Kids 2 (USA)** also offers **Set up native port** on its Nintendo 64 entry. Use a local, uncompressed, big-endian `.z64` and update the Games library after adding it. Kodi checks the cartridge contents and keeps the title, cover and emulator choices together. Confirm setup to download the catalog's verified launcher. Select your privately built `game.xbe` on an Xbox drive, or copy it to `E:\KodiPorts\SK2\game.xbe`. Choose **Play native**, then press Start in the launcher for the race mod selector. [Private build instructions](https://github.com/ZacharyLeahan/snowboardkids2-recomp-nxdk/blob/xbox-launcher-v0.1.0/xbox/README.md#rom-free-launcher-and-local-gameplay-build) · [Original Xbox test results](tools/native-ports/RESULTS.md)
+
+In **Play → All games**, open the left menu and choose **Filter → Availability → Available to install**. Apply the filter and select **Super Mario War** to install and play the complete Xbox release. It runs without a ROM or a private companion. Kodi chooses a games partition with free space, verifies the download, and activates the new version after extraction. Installed games appear in the ordinary wall and in Recently played after launch.
+
+**Check for game updates** downloads the fork's [versioned release catalog](xodk/application/nativeports/releases.json). Browsing uses the bundled or last successfully checked catalog. When an update is available, select the game to play its installed version, or open its context menu and choose **Install game update**. The **Update available** filter shows affected titles and offers the update action directly when you select a game. A recognized standalone installation with an unknown version stays playable and offers **Install catalog version**.
+
 For native Xbox titles, Omega looks in the Games folders on E, F and G until you configure a Programs source named
 **Games**. To choose a folder with the controller, open the Games wall's left menu and select
 **Manage Sources → Add source → Browse**. Select the folder, name the source **Games** and

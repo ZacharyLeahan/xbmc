@@ -1532,7 +1532,6 @@ addons/skin.estuary/xml/VideoOSDBookmarks.xml
 addons/skin.estuary/xml/View_501_Banner.xml
 addons/skin.estuary/xml/View_502_FanArt.xml
 addons/skin.estuary/xml/View_503_NowPlaying.xml
-addons/skin.estuary/xml/View_50_List.xml
 addons/skin.estuary/xml/View_51_Poster.xml
 addons/skin.estuary/xml/View_52_IconWall.xml
 addons/skin.estuary/xml/View_53_Shift.xml

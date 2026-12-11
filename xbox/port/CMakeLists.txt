@@ -783,6 +783,14 @@ if(KODI_XODK)
   set(XBOX_WEB_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/web")
   target_sources(xbmc PRIVATE "${XBOX_WEB_DIR}/../movies/MovieArt.cpp" "${XBOX_WEB_DIR}/server.cpp" "${XBOX_WEB_DIR}/rpc.cpp"
                       "${XBOX_WEB_DIR}/Notifications.cpp" "${XBOX_WEB_DIR}/ChorusSettings.cpp" "${XBOX_WEB_DIR}/qrcodegen/qrcodegen.c")
+  set(NATIVE_PORT_DIR "${XBOX_WEB_DIR}/../nativeports")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NATIVE_PORT_DIR}/releases.json")
+  file(READ "${NATIVE_PORT_DIR}/releases.json" NATIVE_CATALOG_JSON)
+  configure_file("${NATIVE_PORT_DIR}/BundledCatalog.h.in" "${CMAKE_CURRENT_BINARY_DIR}/BundledCatalog.h" @ONLY)
+  set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}")
+  set_property(SOURCE xbmc/programs/GUIWindowPrograms.cpp xbmc/platform/xbox/filesystem/SnesLibrary.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${NATIVE_PORT_DIR}")
+  target_sources(xbmc PRIVATE "${NATIVE_PORT_DIR}/NativePorts.cpp")
+  set_property(SOURCE "${NATIVE_PORT_DIR}/NativePorts.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
   # Build only the WebP decoder used by the movie poster importer.
   FetchContent_Declare(xbox_webp
     GIT_REPOSITORY https://github.com/webmproject/libwebp.git

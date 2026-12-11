@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr char bundledCatalog[] = R"catalog(@NATIVE_CATALOG_JSON@)catalog";
