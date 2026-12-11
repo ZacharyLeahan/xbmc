@@ -15,7 +15,7 @@ Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projec
 - Use fewer controller presses and fewer decisions to reach a collection. Give Home entries names that tell people where one press will take them. **Play** opens the game chooser, **Watch** opens the movie poster wall, and **Photos** opens your picture sources. Offer filters where people browse, so they can narrow a collection when they want to. Keep secondary destinations such as Weather optional in Skin settings.
 - Show one cover per game. When multiple versions are installed, offer a choice at launch and remember the selection. Start a preview when focus settles and stop it when the player moves on.
 - Keep filters checked across fields. Match any selected value within a field and every selected field. Show the resulting game count before selection.
-- Treat responsiveness as a feature. Time what the player sees after a press, from the selection highlight to the last cover on the page. On a 128 MiB Xbox at 720p, a warm All games wall appeared in **370 ms** and moving one tile took **138 ms** (medians). Track stock 64 MiB results separately. [Responsiveness benchmarks](xbox/RESPONSIVENESS.md)
+- Measure speed by what players see. On a 128 MiB Xbox at 720p, the next tile highlighted in **138 ms** and the All games wall reopened in **370 ms** (medians). [Benchmarks](xbox/RESPONSIVENESS.md)
 - Pin tested SDK revisions. Revisit local fixes when updating either SDK and send generally useful fixes upstream with a small reproduction.
 
 ## Getting started
