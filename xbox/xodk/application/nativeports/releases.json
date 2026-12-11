@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "releases": {
+    "sk2": {
+      "tag": "xbox-launcher-v0.1.0",
+      "asset": "sk2-launcher.zip",
+      "sha256": "f802bc5263a101b44a3da7653ffabb6ce764f42963b6fdc73ced0055991782ab",
+      "bytes": 86630,
+      "xbe_sha256": "ae947898057a626458ad29475becd38beaed36da461bf2006c3563ab4d176895"
+    },
+    "smw": {
+      "tag": "v0.4.5",
+      "asset": "SuperMarioWar-Xbox-v0.4.5.zip",
+      "sha256": "50b360de1a697d30b2c88f9a5158aa2b8f6e654d5de61e04bad51a9f7c1cc8f3",
+      "bytes": 45296028,
+      "xbe_sha256": "1aefd9c0267bbc246ce2ea09d4d630a0a1e236fd1f1309aec79785b1b8c947d5"
+    }
+  }
+}
