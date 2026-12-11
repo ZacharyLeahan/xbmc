@@ -256,11 +256,16 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
   }
   if (method != "GET" && method != "HEAD")
     return Reply(fd, "405 Method Not Allowed");
-  if (path == "/")
+  if (path == "/" || path == "/index.html")
+    path = "/dashboard.html";
+  else if (path == "/chorus.html")
     path = "/index.html";
   std::string file;
   if (path.rfind("/image/", 0) == 0)
     file = Artwork(path.substr(7));
+  else if (path.rfind("/skin-icon/", 0) == 0 && path.size() < 64 &&
+           path.substr(11).find_first_not_of("abcdefghijklmnopqrstuvwxyz") == std::string::npos)
+    file = "special://skin/media/icons/sidemenu/" + path.substr(11) + ".png";
   else if (path.size() < 255 && path.front() == '/' && path.find("..") == path.npos &&
            path.find_first_not_of(
                "/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.") == path.npos)
@@ -279,9 +284,22 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
       {"woff2", "font/woff2"},  {"ttf", "font/ttf"},
       {"po", "text/plain"}};
   auto type = types.find(file.substr(file.find_last_of('.') + 1));
+  std::string mime = type == types.end() ? "application/octet-stream" : type->second;
+  if (path.rfind("/image/game-", 0) == 0)
+  {
+    // Library thumbnails may contain PNG data even when named .jpg or .tbn.
+    unsigned char magic[12]{};
+    if (stream.Read(magic, sizeof(magic)) != sizeof(magic) || stream.Seek(0) != 0)
+      return Reply(fd, "404 Not Found");
+    if (!memcmp(magic, "\x89PNG\r\n\x1a\n", 8)) mime = "image/png";
+    else if (magic[0] == 0xff && magic[1] == 0xd8 && magic[2] == 0xff) mime = "image/jpeg";
+    else if (!memcmp(magic, "GIF87a", 6) || !memcmp(magic, "GIF89a", 6)) mime = "image/gif";
+    else if (!memcmp(magic, "RIFF", 4) && !memcmp(magic + 8, "WEBP", 4)) mime = "image/webp";
+    else return Reply(fd, "404 Not Found");
+  }
   const auto header =
       "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: " +
-      (type == types.end() ? std::string("application/octet-stream") : type->second) +
+      mime +
       "\r\n" + (startupAsset ? "Vary: Accept-Encoding\r\nCache-Control: private, max-age=300\r\n" : "") +
       (gzip ? "Content-Encoding: gzip\r\n" : "") + (!cookie.empty() && path == "/index.html" ? "Set-Cookie: " + cookie + "; Path=/jsonrpc; HttpOnly; SameSite=Strict\r\n" : "") + "Content-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
   if (!Send(fd, header.data(), header.size()) || method == "HEAD")

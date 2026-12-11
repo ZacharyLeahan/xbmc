@@ -881,6 +881,13 @@ void CGUIWindowPrograms::EditGameFilters()
 
 bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
 {
+#ifdef KODI_XODK_APPLICATION
+  if (message.GetMessage() == WebPlayGame && message.GetItem())
+  {
+    LaunchLibraryGame(std::static_pointer_cast<CFileItem>(message.GetItem()), false, message.GetParam1() != 0);
+    return true;
+  }
+#endif
   switch ( message.GetMessage() )
   {
   case GUI_MSG_WINDOW_DEINIT:

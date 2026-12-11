@@ -1,5 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "FileItem.h"
+#include "GUIInfoManager.h"
+#include "URL.h"
+#include "filesystem/Directory.h"
+#include "filesystem/SpecialProtocol.h"
+#include "favourites/FavouritesService.h"
+#include "favourites/FavouritesURL.h"
+#include "settings/MediaSourceSettings.h"
+#include "addons/Skin.h"
+#include "guilib/guiinfo/GUIInfoLabel.h"
+#include "platform/xbox/filesystem/SnesLibrary.h"
+#include "utils/XBMCTinyXML.h"
+#include "utils/Crc32.h"
+#include <mutex>
 #include "McpDepth.h"
 #include "guilib/JpegIO.h"
 #include "guilib/TextureFormats.h"
@@ -196,12 +209,174 @@ Json Input(const std::string& method, const Json& args)
   return "OK";
 }
 
+const TiXmlElement* HomeMenu(const TiXmlElement* node)
+{
+  if (!node) return nullptr;
+  if (node->Attribute("id") && std::string(node->Attribute("id")) == "9000")
+    return node->FirstChildElement("content");
+  for (auto* child = node->FirstChildElement(); child; child = child->NextSiblingElement())
+    if (auto* menu = HomeMenu(child)) return menu;
+  return nullptr;
+}
+
+Json HomeSections(const std::string& open = {})
+{
+  CXBMCTinyXML xml;
+  if (!g_SkinInfo || !xml.LoadFile(g_SkinInfo->GetSkinPath("Home.xml"))) throw -32603;
+  auto* menu = HomeMenu(xml.RootElement());
+  if (!menu) throw -32603;
+  auto& info = CServiceBroker::GetGUI()->GetInfoManager();
+  Json sections = Json::array();
+  for (auto* entry = menu->FirstChildElement("item"); entry; entry = entry->NextSiblingElement("item"))
+  {
+    auto* label = entry->FirstChildElement("label");
+    auto* visible = entry->FirstChildElement("visible");
+    if (!label || !label->GetText() || (visible && visible->GetText() &&
+        !info.EvaluateBool(visible->GetText(), WINDOW_HOME))) continue;
+    for (auto* prop = entry->FirstChildElement("property"); prop; prop = prop->NextSiblingElement("property"))
+    {
+      if (!prop->Attribute("name") || std::string(prop->Attribute("name")) != "id" || !prop->GetText()) continue;
+      std::string id = prop->GetText();
+      sections.push_back({{"id", id}, {"label", KODI::GUILIB::GUIINFO::CGUIInfoLabel::GetLabel(label->GetText(), WINDOW_HOME)}});
+      if (id == open)
+      {
+        for (auto* action = entry->FirstChildElement("onclick"); action; action = action->NextSiblingElement("onclick"))
+          if (action->GetText() && (!action->Attribute("condition") || info.EvaluateBool(action->Attribute("condition"), WINDOW_HOME)))
+            CServiceBroker::GetAppMessenger()->PostMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr, action->GetText());
+        return "OK";
+      }
+    }
+  }
+  if (!open.empty()) throw -32602;
+  return sections;
+}
+
+// Image requests accept only tokens issued for artwork in the library.
+std::mutex gameArtMutex;
+std::map<std::string, std::string> gameArt;
+std::string artProfile;
+std::string ArtToken(const std::string& path)
+{
+  if (path.find(':') == std::string::npos) return {};
+  const auto token = "game-" + std::to_string(Crc32::Compute(path));
+  std::lock_guard lock(gameArtMutex);
+  const auto profile = CSpecialProtocol::TranslatePath("special://profile/");
+  if (profile != artProfile)
+  {
+    gameArt.clear();
+    artProfile = profile;
+  }
+  if (gameArt.size() >= 4096 && !gameArt.count(token)) gameArt.clear();
+  gameArt[token] = path;
+  return token;
+}
+
+Json HomeFavourites(const Json& args)
+{
+  CFileItemList items;
+  CServiceBroker::GetFavouritesService().GetAll(items);
+  Json rows = Json::array();
+  for (const auto& item : items)
+  {
+    const auto key = std::to_string(Crc32::Compute(item->GetPath()));
+    if (args.contains("open") && args.at("open") == key)
+    {
+      CServiceBroker::GetAppMessenger()->PostMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr,
+                                                CFavouritesURL(item->GetPath()).GetExecString());
+      return "OK";
+    }
+    rows.push_back({{"id",key},{"label",item->GetLabel()},{"art",ArtToken(item->GetArt("thumb"))}});
+  }
+  if (args.contains("open")) throw -32602;
+  return rows;
+}
+
+Json HomePictures(const Json& args)
+{
+  const auto folders = args.value("folders", std::vector<std::string>{});
+  const int offset = args.value("offset", 0);
+  if (folders.size() > 32 || offset < 0) throw -32602;
+  CFileItemList items;
+  const auto sources = CMediaSourceSettings::GetInstance().GetSources("pictures");
+  if (sources)
+    for (const auto& source : *sources)
+      if (source.m_iHasLock != LOCK_STATE_LOCKED) items.Add(std::make_shared<CFileItem>(source));
+  for (const auto& folder : folders)
+  {
+    // Each component must identify a folder in the previous listing.
+    const auto it = std::find_if(items.begin(),items.end(),[&](const auto& item) {
+      return item->m_bIsFolder && !item->IsParentFolder() &&
+             std::to_string(Crc32::Compute(item->GetPath())) == folder;
+    });
+    if (it == items.end()) throw -32602;
+    const auto path = (*it)->GetPath();
+    items.Clear();
+    if (!XFILE::CDirectory::GetDirectory(path, items, ".jpg|.jpeg|.png|.gif|.webp",
+                                         XFILE::DIR_FLAG_NO_FILE_DIRS)) throw -32603;
+  }
+  items.Sort(SortByLabel, SortOrderAscending);
+  Json rows = Json::array();
+  int count = 0;
+  for (const auto& item : items)
+  {
+    if (item->IsParentFolder() || (!item->m_bIsFolder && !item->IsPicture())) continue;
+    if (count++ < offset || rows.size() >= 24) continue;
+    rows.push_back({{"id",std::to_string(Crc32::Compute(item->GetPath()))},{"label",item->GetLabel()},
+                    {"folder",item->m_bIsFolder},{"art",item->m_bIsFolder ? "" : ArtToken(item->GetPath())}});
+  }
+  return {{"items",rows},{"total",count}};
+}
+
+Json HomeGames(const Json& args, bool launch)
+{
+  const std::string collection = args.value("collection", std::string("recent"));
+  std::string path;
+  if (collection == "recent") path = "consoles://library/recent/";
+  else if (collection == "all" || collection == "get") path = "consoles://platforms/" + collection + "/";
+  else throw -32602;
+  CFileItemList games;
+  if (!XFILE::CConsoleDirectory().GetDirectory(CURL(path), games)) throw -32603;
+  if (collection != "recent" && !launch) games.Sort(SortByLabel, SortOrderAscending);
+  const auto offset = args.value("offset", 0);
+  if (offset < 0) throw -32602;
+  const auto wanted = launch ? args.at("id").get<std::string>() : "";
+  Json rows = Json::array();
+  int count = 0;
+  for (const auto& item : games)
+  {
+    if (item->m_bIsFolder || (collection == "get" ?
+        item->GetProperty("native.availability").asString() != "Available to install" :
+        item->GetProperty("native.catalogonly").asBoolean())) continue;
+    if (collection == "recent" && count == 12) break;
+    if (launch && item->GetPath() == wanted)
+    {
+      auto& manager = CServiceBroker::GetGUI()->GetWindowManager();
+      if (manager.HasModalDialog(false)) throw -32101;
+      CGUIMessage msg(CGUIWindowPrograms::WebPlayGame, 0, 0, collection == "get" && !item->GetProperty("native.standalone").asBoolean(), 0, item);
+      manager.SendThreadMessage(msg, WINDOW_PROGRAMS);
+      return "OK";
+    }
+    if (count++ < offset || rows.size() >= 24 || launch) continue;
+    const auto token = ArtToken(item->GetArt("icon"));
+    rows.push_back({{"id", item->GetPath()}, {"label", item->GetLabel()}, {"art", token},
+                    {"badge", item->GetProperty("native.badge").asString()}});
+  }
+  if (launch) throw -32602;
+  return {{"items", rows}, {"total", count}};
+}
+
 Json Methods(const std::string& method, const Json& args)
 {
   auto player = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
   auto& playlists = CServiceBroker::GetPlaylistPlayer();
   if (method.rfind("Input.", 0) == 0)
     return Input(method, args);
+  if (method == "Xbox.HomeFavourites") return HomeFavourites(args);
+  if (method == "Xbox.HomePictures") return HomePictures(args);
+  if (method == "Xbox.HomeSections") return HomeSections();
+  if (method == "Xbox.OpenHomeSection") return HomeSections(args.at("id").get<std::string>());
+  if (method == "Xbox.HomeGames" || method == "Xbox.PlayHomeGame")
+    return HomeGames(args, method == "Xbox.PlayHomeGame");
   if (method == "Xbox.Games")
   {
     auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
@@ -529,6 +704,19 @@ std::string Dispatch(const std::string& body)
 
 std::string Artwork(const std::string& token)
 {
+  if (token.rfind("game-", 0) == 0)
+  {
+    std::string art;
+    {
+      std::lock_guard lock(gameArtMutex);
+      auto entry = gameArt.find(token);
+      if (entry == gameArt.end() || artProfile != CSpecialProtocol::TranslatePath("special://profile/")) return {};
+      art = entry->second;
+    }
+    if (art.rfind("image://", 0) != 0) return art;
+    bool recache = false;
+    return CServiceBroker::GetTextureCache()->CheckCachedImage(art, recache);
+  }
   auto split = token.find('-');
   if (split == 0 || split > 9 ||
       token.substr(0, split).find_first_not_of("0123456789") != token.npos)

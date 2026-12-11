@@ -15,6 +15,7 @@
 
 #ifdef KODI_XODK_APPLICATION
 #include <nlohmann/json_fwd.hpp>
+#include "guilib/GUIMessage.h"
 #endif
 
 #include "ThumbLoader.h"
@@ -35,6 +36,7 @@ public:
   bool LaunchLibraryGame(const CFileItemPtr& item, bool fromWall, bool changeVersion = false);
   void FrameMove() override;
 #ifdef KODI_XODK_APPLICATION
+  static constexpr int WebPlayGame = GUI_MSG_USER + 823;
   bool OnAction(const CAction& action) override;
   nlohmann::json QueryGames(const nlohmann::json& args);
 #endif

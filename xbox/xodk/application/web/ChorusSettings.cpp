@@ -49,7 +49,7 @@ void CChorusSettings::FrameMove()
   auto setup = (tailscale || mesh) ? kodi::tailscale::MeshStatus() : kodi::tailscale::Pairing{};
   SetProperty("TailscaleStatus", setup.status);
   auto url = (tailscale || mesh) ? setup.url : authority.empty() ? std::string{} :
-      "http://" + authority + (remote ? "/ngrok" : "/#movies");
+      "http://" + authority + (remote ? "/ngrok" : "/");
   if (url == m_authority)
     return;
   auto name = authority;

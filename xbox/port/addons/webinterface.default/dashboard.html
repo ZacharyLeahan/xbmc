@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101d26">
+  <title>Kodi • Play</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <aside>
+    <header><img src="/icon-128.png" alt=""><strong>Kodi</strong><button id="remote" class="utility">Remote</button></header>
+    <nav aria-label="Dashboard"></nav>
+  </aside>
+  <main>
+    <h1 id="title">Play</h1>
+    <div id="collections" aria-label="Game collections" hidden></div>
+    <h2 id="heading">Recently played</h2>
+    <p id="status" role="status">Loading your library…</p>
+    <div id="grid"></div>
+    <div id="actions"></div>
+  </main>
+  <dialog id="photo"><button id="closePhoto">Close</button><img id="photoImage" alt=""></dialog>
+  <dialog id="controller">
+    <header><h2>Xbox remote</h2><button id="close">Close</button></header>
+    <p id="remoteStatus" role="status">Use these controls to navigate on the TV.</p>
+    <div id="pad">
+      <button data-key="Up" aria-label="Up">▲</button>
+      <button data-key="Left" aria-label="Left">◀</button>
+      <button data-key="Select">Select</button>
+      <button data-key="Right" aria-label="Right">▶</button>
+      <button data-key="Down" aria-label="Down">▼</button>
+    </div>
+    <div class="commands"><button data-key="Back">Back</button><button data-key="ContextMenu">Options</button><button data-key="Home">Home</button></div>
+  </dialog>
+</body>
+</html>
