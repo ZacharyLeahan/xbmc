@@ -4,8 +4,8 @@ const collections = {recent:"Recently played",all:"All games",get:"Get games"};
 const icons = {games:"games",movies:"movies",pictures:"pictures",favorites:"favourites",addons:"addons",weather:"weather"};
 let sections = [], active, collection, folders = [], generation = 0, requestId = 0, launching = false;
 
-async function rpc(method, params = {}) {
-  const response = await fetch("/jsonrpc", {method:"POST", headers:{"Content-Type":"application/json"},
+async function rpc(method, params = {}, signal) {
+  const response = await fetch("/jsonrpc", {method:"POST", signal, headers:{"Content-Type":"application/json"},
     body:JSON.stringify({jsonrpc:"2.0", id:++requestId, method, params})});
   if (!response.ok) throw Error("Kodi could not be reached.");
   const data = await response.json();
@@ -43,12 +43,23 @@ function card(title, artwork, fallback, badge, action, href) {
 }
 async function play(item) {
   if (launching) return;
-  launching=true; status("Opening "+item.label+" on the XboxÃ¢â‚¬Â¦");
+  launching = true;
+  const view = generation;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  status("Opening " + item.label + " on the Xbox\u2026");
   try {
-    await rpc("Xbox.PlayHomeGame",{collection,id:item.id});
-    status("Sent to Xbox. If the TV asks for a choice, use Remote.");
-  } catch(e) { status(errorMessage(e)); }
-  finally {launching=false;}
+    await rpc("Xbox.PlayHomeGame", {collection, id:item.id}, controller.signal);
+    if (generation === view) status("Launch requested. Check the TV.");
+  } catch (error) {
+    if (generation === view) {
+      const disconnected = controller.signal.aborted || error instanceof TypeError;
+      status(disconnected ? "Kodi is offline or did not reply. Check the TV to see if the game opened." : errorMessage(error));
+    }
+  } finally {
+    clearTimeout(timeout);
+    launching = false;
+  }
 }
 async function page(offset, version) {
   const movies=active==="movies";
@@ -93,7 +104,7 @@ async function render() {
   const selected=sections.find(s=>s.id===section) || sections[0];
   if (!selected) {status("No Home sections are enabled in Kodi.");return;}
   active=selected.id;collection=Object.prototype.hasOwnProperty.call(collections,list)?list:"recent";
-  document.title=selected.label+" Ã‚Â· Kodi";
+  document.title=selected.label+" \u00b7 Kodi";
   byId("title").textContent=selected.label;
   byId("heading").textContent=active==="games"?collections[collection]:active==="movies"?"Movies":"";
   for (const b of document.querySelector("nav").children) {
@@ -103,14 +114,14 @@ async function render() {
   for (const tab of byId("collections").children) tab.setAttribute("aria-pressed",String(tab.dataset.list===collection));
   byId("grid").replaceChildren(); byId("actions").replaceChildren();
   if (active==="games" || active==="movies" || active==="pictures") {
-    status("Loading your libraryÃ¢â‚¬Â¦");
+    status("Loading your library\u2026");
     try {await page(0,version);} catch(e){if(version===generation){status(errorMessage(e));byId("actions").append(button("Try again",render));}}
   } else if (active==="favorites") {
-    status("Loading favouritesâ€¦");
+    status("Loading favourites\u2026");
     try {
       const rows=await rpc("Xbox.HomeFavourites");
       if (version!==generation) return;
-      status(rows.length?"":"You havenâ€™t added any favourites on this Xbox yet.");
+      status(rows.length?"":"You haven\u2019t added any favourites on this Xbox yet.");
       for (const row of rows) byId("grid").append(card(row.label,row.art,"favourites","",async()=>{
         try {await rpc("Xbox.HomeFavourites",{open:row.id});status("Opened on the Xbox.");}
         catch(e){status(errorMessage(e));}
