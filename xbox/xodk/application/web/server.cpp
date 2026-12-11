@@ -276,7 +276,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
   if (!gzip && (file.empty() || !stream.Open(file)))
     return Reply(fd, "404 Not Found");
   static const std::map<std::string, std::string> types = {
-      {"html", "text/html"},    {"js", "application/javascript"},
+      {"html", "text/html"},    {"js", "application/javascript"}, {"wasm", "application/wasm"},
       {"css", "text/css"},      {"json", "application/json"},
       {"png", "image/png"},     {"jpg", "image/jpeg"},
       {"jpeg", "image/jpeg"},   {"gif", "image/gif"},
@@ -301,6 +301,7 @@ void Handle(int& fd, const std::string& auth, Notifications& notifications, cons
       "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: " +
       mime +
       "\r\n" + (startupAsset ? "Vary: Accept-Encoding\r\nCache-Control: private, max-age=300\r\n" : "") +
+      (path.rfind("/voice-v1/", 0) == 0 ? "Cache-Control: private, max-age=31536000, immutable\r\n" : "") +
       (gzip ? "Content-Encoding: gzip\r\n" : "") + (!cookie.empty() && path == "/index.html" ? "Set-Cookie: " + cookie + "; Path=/jsonrpc; HttpOnly; SameSite=Strict\r\n" : "") + "Content-Length: " + std::to_string(stream.GetLength()) + "\r\n\r\n";
   if (!Send(fd, header.data(), header.size()) || method == "HEAD")
     return;

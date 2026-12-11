@@ -327,6 +327,12 @@ Json HomePictures(const Json& args)
   return {{"items",rows},{"total",count}};
 }
 
+Json HomeGameRow(const CFileItem& item)
+{
+  return {{"id", item.GetPath()}, {"label", item.GetLabel()}, {"art", ArtToken(item.GetArt("icon"))},
+          {"badge", item.GetProperty("native.badge").asString()}};
+}
+
 Json HomeGames(const Json& args, bool launch)
 {
   const std::string collection = args.value("collection", std::string("recent"));
@@ -357,12 +363,22 @@ Json HomeGames(const Json& args, bool launch)
       return "OK";
     }
     if (count++ < offset || rows.size() >= 24 || launch) continue;
-    const auto token = ArtToken(item->GetArt("icon"));
-    rows.push_back({{"id", item->GetPath()}, {"label", item->GetLabel()}, {"art", token},
-                    {"badge", item->GetProperty("native.badge").asString()}});
+    rows.push_back(HomeGameRow(*item));
   }
   if (launch) throw -32602;
-  return {{"items", rows}, {"total", count}};
+  Json result = {{"items", std::move(rows)}, {"total", count}};
+  if (collection == "recent" && args.value("includeAllPreview", false))
+  {
+    CFileItemList preview;
+    int total;
+    if (ReadPreparedGamePage(preview, total))
+    {
+      Json first = Json::array();
+      for (const auto& item : preview) first.push_back(HomeGameRow(*item));
+      result["allPreview"] = {{"items", std::move(first)}, {"total", total}};
+    }
+  }
+  return result;
 }
 
 Json Methods(const std::string& method, const Json& args)
@@ -381,7 +397,14 @@ Json Methods(const std::string& method, const Json& args)
   {
     auto* window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowPrograms>(WINDOW_PROGRAMS);
     if (!window) throw -32603;
-    return window->QueryGames(args);
+    auto result = window->QueryGames(args);
+    if (args.value("action", std::string{}) == "show_results")
+      for (auto& row : result.at("games"))
+      {
+        row["art"] = ArtToken(row.at("icon").get<std::string>());
+        row.erase("icon");
+      }
+    return result;
   }
   if (method == "Xbox.GetDashboardStatus")
   {

@@ -30,3 +30,4 @@ cp "$XODK_SDK/share/certificates/mozilla_ca_bundle.pem" "$out/xiso/ca_bundle.pem
 for assets in media system userdata addons; do
   cmake -E copy_directory "$src/$assets" "$out/xiso/$assets"
 done
+python3 "$xbox/tools/prepare_voice_model.py" "$out/xiso/addons/webinterface.default/voice-v1"

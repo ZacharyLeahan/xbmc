@@ -3,6 +3,69 @@ const byId = id => document.getElementById(id);
 const collections = {recent:"Recently played",all:"All games",get:"Get games"};
 const icons = {games:"games",movies:"movies",pictures:"pictures",favorites:"favourites",addons:"addons",weather:"weather"};
 let sections = [], active, collection, folders = [], generation = 0, requestId = 0, launching = false;
+const gamePages = new Map();
+let searchTitles = [], mcpReady;
+const mcpVersion = "2025-11-25";
+
+async function mcp(method, params, notification = false) {
+  const message = {jsonrpc:"2.0", method, params};
+  if (!notification) message.id = ++requestId;
+  const response = await fetch("/mcp", {
+    method:"POST", headers:{"Content-Type":"application/json", Accept:"application/json, text/event-stream",
+      "MCP-Protocol-Version":mcpVersion}, body:JSON.stringify(message)
+  });
+  if (response.status === 404) throw Error("Enable Allow LAN MCP dashboard access in Xbox Settings → Services → Control.");
+  if (!response.ok) throw Error("Could not connect to Xbox game search.");
+  if (notification) return;
+  const reply = await response.json();
+  if (reply.error) throw Error(reply.error.message);
+  return reply.result;
+}
+
+async function connectMcp() {
+  const hello = await mcp("initialize", {protocolVersion:mcpVersion, capabilities:{},
+    clientInfo:{name:"kodi-play",version:"1"}});
+  if (hello.protocolVersion !== mcpVersion) throw Error("This Xbox uses a different MCP version.");
+  await mcp("notifications/initialized", {}, true);
+}
+
+async function searchPage(offset) {
+  if (!mcpReady) mcpReady = connectMcp().catch(error => {mcpReady = undefined; throw error;});
+  const title = searchTitles;
+  await mcpReady;
+  if (collection !== "search" || searchTitles !== title) return {items:[],total:0};
+  const result = await mcp("tools/call", {name:"games",arguments:{action:"show_results",
+    filters:{title}, offset, limit:24}});
+  if (result.isError) throw Error(result.content[0].text);
+  const {games, total} = result.structuredContent;
+  return {total,items:games.map(game => ({id:game.game_id,label:game.title,art:game.art}))};
+}
+
+function findGames(title) {
+  title = title.trim();
+  if (!title || title.length > 100) return;
+  title = title.replace(/\bspider[ -]?man\b/ig, "Spider-Man");
+  searchTitles = [...new Set([title, title.replace(/[- ]/g,""), title.replace(/ /g,"-"), title.replace(/-/g," ")])];
+  byId("finder").close();
+  if (location.hash === "#home/games/search") render(); else navigate("games","search");
+}
+
+function firstGamePage(list) {
+  const cached = gamePages.get(list);
+  if (cached && Date.now() < cached.expires) return cached.request;
+  const entry = {expires:Infinity};
+  entry.request = rpc("Xbox.HomeGames", {collection:list, offset:0, includeAllPreview:list==="recent"}).then(result => {
+    entry.expires = Date.now() + 60000;
+    if (result.allPreview && gamePages.get(list) === entry)
+      gamePages.set("all", {request:Promise.resolve(result.allPreview), expires:entry.expires});
+    return result;
+  }).catch(error => {
+    if (gamePages.get(list) === entry) gamePages.delete(list);
+    throw error;
+  });
+  gamePages.set(list, entry);
+  return entry.request;
+}
 
 async function rpc(method, params = {}, signal) {
   const response = await fetch("/jsonrpc", {method:"POST", signal, headers:{"Content-Type":"application/json"},
@@ -44,12 +107,13 @@ function card(title, artwork, fallback, badge, action, href) {
 async function play(item) {
   if (launching) return;
   launching = true;
+  gamePages.clear();
   const view = generation;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   status("Opening " + item.label + " on the Xbox\u2026");
   try {
-    await rpc("Xbox.PlayHomeGame", {collection, id:item.id}, controller.signal);
+    await rpc("Xbox.PlayHomeGame", {collection:collection==="search"?"all":collection, id:item.id}, controller.signal);
     if (generation === view) status("Launch requested. Check the TV.");
   } catch (error) {
     if (generation === view) {
@@ -66,6 +130,8 @@ async function page(offset, version) {
   const pictures=active==="pictures";
   const response= pictures ? await rpc("Xbox.HomePictures",{folders,offset}) : movies ?
     await rpc("VideoLibrary.GetMovies",{limits:{start:offset,end:offset+24},sort:{method:"title",order:"ascending"}}) :
+    collection === "search" ? await searchPage(offset) :
+    offset === 0 && collection !== "get" ? await firstGamePage(collection) :
     await rpc("Xbox.HomeGames",{collection,offset});
   if (version!==generation) return;
   const rows=movies?response.movies:response.items;
@@ -84,7 +150,7 @@ async function page(offset, version) {
   }
   status(total ? "" : pictures ? (folders.length?"This folder has no pictures.":"No picture sources are configured on this Xbox.") : movies ? "Your movie library is empty." : collection==="recent" ?
     "Games you play on this Xbox will appear here." : collection==="get" ?
-    "No more games available to install." : "Your game library is empty.");
+    "No more games available to install." : collection==="search" ? "No matching games on this Xbox." : "Your game library is empty.");
   byId("actions").replaceChildren();
   if (offset+rows.length<total && rows.length) {
     const more=button("Show more",async()=>{
@@ -96,6 +162,14 @@ async function page(offset, version) {
   if (pictures && folders.length)
     byId("actions").append(button("Up one folder",()=>{location.hash=["home","pictures",...folders.slice(0,-1)].join("/");}));
   if (movies) byId("actions").append(link("Movie library in Chorus2","/chorus.html#movies"));
+  if (active === "games" && collection === "recent" && !offset) {
+    firstGamePage("all").then(result => {
+      if (version !== generation) return;
+      for (const row of result.items.slice(0, 4)) {
+        if (row.art) new Image().src = "/image/" + encodeURIComponent(row.art);
+      }
+    }).catch(() => {}); // A tap retries a failed prefetch.
+  }
 }
 async function render() {
   const version=++generation;
@@ -104,9 +178,11 @@ async function render() {
   const selected=sections.find(s=>s.id===section) || sections[0];
   if (!selected) {status("No Home sections are enabled in Kodi.");return;}
   active=selected.id;collection=Object.prototype.hasOwnProperty.call(collections,list)?list:"recent";
+  if (active==="games" && list==="search" && searchTitles.length) collection="search";
+  byId("findGames").hidden=active!=="games";
   document.title=selected.label+" \u00b7 Kodi";
   byId("title").textContent=selected.label;
-  byId("heading").textContent=active==="games"?collections[collection]:active==="movies"?"Movies":"";
+  byId("heading").textContent=collection==="search"?searchTitles[0]:active==="games"?collections[collection]:active==="movies"?"Movies":"";
   for (const b of document.querySelector("nav").children) {
     if (b.dataset.id===active) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
   }
@@ -154,8 +230,79 @@ async function start() {
   } catch(e){status(errorMessage(e));byId("actions").replaceChildren(button("Try again",start));}
 }
 byId("closePhoto").onclick=()=>byId("photo").close();
-window.addEventListener("pageshow",event=>{if(event.persisted) start();});
-document.addEventListener("visibilitychange",()=>{if (!document.hidden && sections.length && active==="games") render();});
+let voiceMode = false, voiceWorker, voiceId = 0, recognition;
+const findInput = byId("findTitle");
+const findSubmit = byId("findForm").querySelector("[type=submit]");
+function setVoiceMode(enabled) {
+  voiceMode = enabled;
+  ++voiceId;
+  findSubmit.disabled = false;
+  byId("findLabel").textContent = enabled ? "What would you like to find?" : "Game title";
+  findInput.placeholder = enabled ? "Show Spider-Man games" : "Spider-Man";
+  byId("voice").textContent = enabled ? "Use game title" : "Voice search";
+  byId("voiceHint").textContent = enabled ?
+    "Tap the microphone on your keyboard, then Show games. First use loads a 100 MB model from your Xbox." : "";
+}
+function interpret(text) {
+  const id = ++voiceId;
+  findSubmit.disabled = true;
+  byId("voiceHint").textContent = "Loading the model on this device…";
+  const failed = message => {
+    setVoiceMode(false);
+    byId("voiceHint").textContent = message;
+    findInput.focus();
+  };
+  try {
+    voiceWorker ||= new Worker("/voice-worker.js", {type:"module"});
+    voiceWorker.onerror = () => {
+      voiceWorker.terminate(); voiceWorker = null;
+      if (id === voiceId) failed("Voice search is unavailable on this browser. Enter a game title.");
+    };
+    voiceWorker.onmessage = ({data}) => {
+      if (data.id !== voiceId) return;
+      if (data.working) byId("voiceHint").textContent = "Finding the title…";
+      else if (data.error) failed(data.error);
+      else findGames(data.title);
+    };
+    voiceWorker.postMessage({id, text});
+  } catch { failed("Voice search is unavailable on this browser. Enter a game title."); }
+}
+byId("findGames").onclick=()=>{
+  setVoiceMode(false);
+  byId("finder").showModal();
+  byId("voice").click();
+};
+byId("closeFind").onclick=()=>byId("finder").close();
+byId("finder").onclose=()=>{++voiceId;recognition?.abort();};
+byId("voice").onclick=()=>{
+  recognition?.abort();
+  setVoiceMode(!voiceMode);
+  findInput.focus();
+  if (!voiceMode) return;
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Speech || !("processLocally" in Speech.prototype)) return;
+  const speech = new Speech();
+  recognition = speech;
+  speech.processLocally = true;
+  speech.lang = document.documentElement.lang;
+  speech.onresult = event => {
+    if (!voiceMode || !byId("finder").open || recognition !== speech) return;
+    findInput.value = event.results[0][0].transcript;
+    interpret(findInput.value);
+  };
+  speech.onend = () => {if (recognition === speech) recognition = null;};
+  try {speech.start();} catch {recognition = null;}
+};
+byId("findForm").onsubmit=event=>{
+  event.preventDefault();
+  const text = findInput.value.trim();
+  if (!text || findSubmit.disabled) return;
+  if (voiceMode) interpret(text); else findGames(text);
+};
+window.addEventListener("pageshow",event=>{if(event.persisted) {gamePages.clear();start();}});
+document.addEventListener("visibilitychange",()=>{
+  if (!document.hidden && sections.length && active==="games" && collection!=="search") {gamePages.clear();render();}
+});
 byId("remote").onclick=remote;
 byId("close").onclick=()=>byId("controller").close();
 byId("controller").addEventListener("click",async event=>{

@@ -27,6 +27,7 @@ void ClearGameCollectionSnapshot();
 void LeaveGameCollection(bool returningHome);
 void CheckHomeGameCollection(int activeWindow);
 bool ReadDisplayedGameCollection(CFileItemList& items);
+bool ReadPreparedGamePage(CFileItemList& items, int& total);
 void RememberGameCollectionOrder(const CFileItemList& displayed);
 bool IsGameCollection(const std::string& path);
 std::string GameReturnFolder();

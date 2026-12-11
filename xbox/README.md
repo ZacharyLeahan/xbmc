@@ -111,6 +111,12 @@ Search and details return `last_played` (Xbox local date and time, or `null` whe
 
 The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
 
+### Voice search from the phone dashboard
+
+On the dashboard web page, open **Play → Voice search**. On iPhone, tap the keyboard microphone, say “Show Spider-Man games,” then tap **Show games**. You can also type the request. Browsers with an available local speech recognizer can submit the transcript directly. Keyboard dictation uses the phone's configured keyboard and language settings.
+
+The browser loads a quantized FLAN-T5-small model from the Xbox on the first voice request (about 100 MB). It extracts a title on the phone and calls the LAN MCP `games` tool with `show_results`. The phone displays the games returned by the Xbox while the TV opens the filtered Games wall. **Use game title** searches directly. Enable **Allow LAN MCP dashboard access** under **Settings → Services → Control** for both search modes.
+
 ### Remote MCP directly from the Xbox
 
 On an XSSH-enabled build, choose **Settings → Services → Remote access → Pair a phone**. Scan the QR code on your home Wi-Fi and follow the steps to register the Xbox with ngrok. The console opens the tunnel and accepts bearer-authenticated requests at `/mcp`. [Build and pairing instructions](tools/xssh-xodk/README.md)

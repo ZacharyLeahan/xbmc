@@ -4,6 +4,8 @@ The Kodi application, including the combined original Xbox player, is distribute
 
 ## Dashboard and Xbox-specific sources
 
+Voice search runs Google's [FLAN-T5-small](https://huggingface.co/google/flan-t5-small) in the browser using [Xenova's quantized ONNX conversion](https://huggingface.co/Xenova/flan-t5-small), [Transformers.js](https://github.com/huggingface/transformers.js) and Microsoft's [ONNX Runtime](https://github.com/microsoft/onnxruntime). The XODK package includes the Apache-2.0 and MIT license texts alongside the browser model and runtime.
+
 | Source | Use here | License or usage terms |
 | --- | --- | --- |
 | Team Kodi, XBMC Foundation and contributors | Omega application and the Estuary interface | [GPL-2.0-or-later and component notices](https://github.com/xbmc/xbmc/tree/21.3-Omega/LICENSES). [Estuary’s manifest](../addons/skin.estuary/addon.xml) lists CC BY-SA 4.0 and GNU GPL v2. Bundled dependencies and assets retain their own notices. |

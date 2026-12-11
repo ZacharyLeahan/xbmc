@@ -498,6 +498,9 @@ void AddIndexedEmulators(GameMap& games, const History& history, bool recent, co
 // one-use snapshot only on consoles with space to prepare the full wall.
 std::mutex wallMutex;
 std::vector<CFileItemPtr> preparedWall;
+std::vector<CFileItemPtr> firstGamePage;
+std::string firstPageContext;
+int firstPageTotal = 0;
 std::weak_ptr<CFileItem> activeLibraryItem;
 std::string preparedContext;
 std::set<std::string> lastPlatforms;
@@ -538,8 +541,21 @@ void ClearGameCollectionSnapshot()
   std::lock_guard<std::mutex> lock(wallMutex);
   collectionOrderVerified = false;
   collectionItems.reset();
+  firstGamePage.clear();
   collectionPath.clear();
   collectionContext.clear();
+}
+
+bool ReadPreparedGamePage(CFileItemList& items, int& total)
+{
+  const auto context = CollectionContext();
+  std::lock_guard<std::mutex> lock(wallMutex);
+  if (firstGamePage.empty() || firstPageContext != context ||
+      std::chrono::steady_clock::now() - preparedAt >= std::chrono::minutes(2))
+    return false;
+  for (const auto& item : firstGamePage) items.Add(item);
+  total = firstPageTotal;
+  return true;
 }
 
 // Keep one existing collection for a quick round trip through Home on expanded
@@ -903,12 +919,22 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         CServiceBroker::GetGUI()->GetLargeTextureManager().GetImage(art, image, true, false);
         covers.push_back(art);
       }
+      const auto pageContext = CollectionContext();
       std::lock_guard<std::mutex> lock(wallMutex);
       preparedWall.clear();
       preparedWall.reserve(games.size());
       for (const auto& path : warmCovers) CServiceBroker::GetGUI()->GetLargeTextureManager().ReleaseImage(path);
       warmCovers.swap(covers);
-      for (const auto& item : sorted) preparedWall.push_back(item);
+      firstGamePage.clear();
+      firstPageTotal = 0;
+      firstPageContext = pageContext;
+      for (const auto& item : sorted)
+      {
+        preparedWall.push_back(item);
+        if (item->m_bIsFolder || item->GetProperty("native.catalogonly").asBoolean()) continue;
+        // The preview can outlive the wall without extending activeLibraryItem's lifetime.
+        if (firstPageTotal++ < 24) firstGamePage.push_back(std::make_shared<CFileItem>(*item));
+      }
       preparedContext = native.GetProperty("XboxGameCacheContext").asString();
       preparedAt = std::chrono::steady_clock::now();
     }

@@ -720,7 +720,11 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
     if (!sort.empty())
       ranked.push_back({item.get(), playsFor(*item)});
     else if (total >= offset && results.size() < static_cast<size_t>(limit))
-      results.push_back(row(*item, playsFor(*item)));
+    {
+      auto result = row(*item, playsFor(*item));
+      if (action == "show_results") result["icon"] = item->GetArt("icon");
+      results.push_back(std::move(result));
+    }
     ++total;
   }
   if (!ranked.empty())
