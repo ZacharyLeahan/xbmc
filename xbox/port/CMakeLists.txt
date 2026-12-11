@@ -781,8 +781,24 @@ if(KODI_XODK)
   endif()
   target_sources(xbmc PRIVATE "${XBOX_FTP_DIR}/ftp_server.cpp" "${XBOX_FTP_DIR}/file_system.cpp" "${XBOX_FTP_DIR}/disk_transfers.cpp")
   set(XBOX_WEB_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/web")
-  target_sources(xbmc PRIVATE "${XBOX_WEB_DIR}/server.cpp" "${XBOX_WEB_DIR}/rpc.cpp"
+  target_sources(xbmc PRIVATE "${XBOX_WEB_DIR}/../movies/MovieArt.cpp" "${XBOX_WEB_DIR}/server.cpp" "${XBOX_WEB_DIR}/rpc.cpp"
                       "${XBOX_WEB_DIR}/Notifications.cpp" "${XBOX_WEB_DIR}/ChorusSettings.cpp" "${XBOX_WEB_DIR}/qrcodegen/qrcodegen.c")
+  # Build only the WebP decoder used by the movie poster importer.
+  FetchContent_Declare(xbox_webp
+    GIT_REPOSITORY https://github.com/webmproject/libwebp.git
+    GIT_TAG 4fa21912338357f89e4fd51cf2368325b59e9bd9) # v1.6.0
+  FetchContent_GetProperties(xbox_webp)
+  if(NOT xbox_webp_POPULATED)
+    FetchContent_Populate(xbox_webp)
+  endif()
+  foreach(option ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO LIBWEBPMUX WEBPMUX EXTRAS)
+    set(WEBP_BUILD_${option} OFF CACHE BOOL "" FORCE)
+  endforeach()
+  set(WEBP_USE_THREAD OFF CACHE BOOL "" FORCE)
+  set(WEBP_ENABLE_SIMD OFF CACHE BOOL "" FORCE)
+  add_subdirectory("${xbox_webp_SOURCE_DIR}" "${xbox_webp_BINARY_DIR}" EXCLUDE_FROM_ALL)
+  target_link_libraries(xbmc PRIVATE webpdecoder)
+  set_property(SOURCE "${XBOX_WEB_DIR}/../movies/MovieArt.cpp" APPEND PROPERTY COMPILE_OPTIONS -std=gnu++20)
   add_subdirectory("${XBOX_WEB_DIR}/../tailscale" tailscale)
   target_include_directories(xbmc PRIVATE "${XBOX_WEB_DIR}/../tailscale")
   target_link_libraries(xbmc PRIVATE xbox_tailcontrol)

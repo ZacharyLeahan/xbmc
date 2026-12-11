@@ -23,6 +23,12 @@ and generates default.xbe, its companion xiso directory and Kodi.iso in the
 corresponding revision-specific build directory. The default SDK and CMake build directories include the NXDK revision so existing comparison packages remain available. The [port notes](port/docs/README.NXDK.md)
 give the compiler requirements, patched SDK revision and FFmpeg recipe.
 
+## Movie artwork
+
+Open **Watch → Find movie artwork**, select your movie folder and choose **OK**. The Xbox scans subfolders for AVI, MP4, MPG, MPEG and STRM files. A filename such as `Metropolis (1927).mp4` helps it match the release. When a match is uncertain, choose a title, change the search or skip the movie.
+
+From an existing wall, open **Options → Find movie artwork** to fill missing posters or scan another folder. Kodi checks for a local `<filename>-poster.jpg` or PNG first. A single-movie folder can also use `poster.jpg` or `poster.png`. Online lookup uses the title or IMDb ID and saves the poster in the active Xbox profile. It requires internet access and works without an account or API key. [Stremio Cinemeta catalog](https://v3-cinemeta.strem.io/manifest.json) · [libwebp decoder](https://github.com/webmproject/libwebp)
+
 ## Playing a movie from a PC over HTTP
 
 Put a compatible AVI, MP4 or MPEG-2 program stream (`.mpg` or `.mpeg`) on an HTTP server on your LAN that supplies the file length and supports byte-range requests. Save the movie URL on one line in a plain-text file such as `Movie.strm`. Copy that small file to a video source on the Xbox and open it in Kodi. The PC serves the movie data as Kodi reads or seeks. A physical Xbox played and sought through an MPEG-2 clip over the LAN. [Hardware results](tools/xodk-hardware/RESULTS.md#mpeg-program-stream-input)

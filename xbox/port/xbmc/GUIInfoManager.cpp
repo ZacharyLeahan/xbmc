@@ -10567,6 +10567,9 @@ int CGUIInfoManager::TranslateSingleString(const std::string &strCondition, bool
     if (info[0].name == "system" && info[1].name == "platform")
     { //! @todo replace with a single system.platform
       std::string platform = info[2].name;
+#ifdef XODK
+      if (platform == "xodk") return SYSTEM_ALWAYS_TRUE;
+#endif
       if (platform == "linux")
         return SYSTEM_PLATFORM_LINUX;
       else if (platform == "windows")
