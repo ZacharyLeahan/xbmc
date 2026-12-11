@@ -1,20 +1,31 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "releases": {
     "sk2": {
       "tag": "xbox-launcher-v0.1.0",
       "asset": "sk2-launcher.zip",
       "sha256": "f802bc5263a101b44a3da7653ffabb6ce764f42963b6fdc73ced0055991782ab",
       "bytes": 86630,
-      "xbe_sha256": "ae947898057a626458ad29475becd38beaed36da461bf2006c3563ab4d176895"
+      "xbe_sha256": "ae947898057a626458ad29475becd38beaed36da461bf2006c3563ab4d176895",
+      "notes": "ROM-free setup launcher for the original Xbox. Extract sk2-launcher.zip to a folder on your Xbox. The archive contains one file, default.xbe.\n\nPlaying a race requires your own supported big-endian USA cartridge dump and a private game.xbe compiled on your computer from that cartridge. Place the private executable beside the launcher. Choose or scan for the ROM, press Start, and select your mods. Keep your ROM, gameplay build, and generated code cache private.\n\nSupported ROM size is 16,777,216 bytes. SHA-1 is 5ce896fd64276948bc2b8cccd8cd51c25a9f32aa. The launcher validates the ROM contents. The local filename can vary.\n\nLauncher ZIP SHA-256 is f802bc5263a101b44a3da7653ffabb6ce764f42963b6fdc73ced0055991782ab.\n\nBuild and setup instructions"
     },
     "smw": {
       "tag": "v0.4.5",
       "asset": "SuperMarioWar-Xbox-v0.4.5.zip",
       "sha256": "50b360de1a697d30b2c88f9a5158aa2b8f6e654d5de61e04bad51a9f7c1cc8f3",
       "bytes": 45296028,
-      "xbe_sha256": "1aefd9c0267bbc246ce2ea09d4d630a0a1e236fd1f1309aec79785b1b8c947d5"
+      "xbe_sha256": "1aefd9c0267bbc246ce2ea09d4d630a0a1e236fd1f1309aec79785b1b8c947d5",
+      "notes": "The lobby now shows which Xbox controllers are connected. Unplugging a pad changes its icon to a dash and preserves the player or bot setting.\n\nIf a human player's controller disconnects during a match, the game pauses and shows which port to reconnect. Each returning player presses A or Start to continue the same match with their character and score intact. Unplugging a bot's controller leaves play running.\n\nVerified on an original Xbox with four controllers, including reconnecting out of order and recovering after all four were unplugged.\n\nExtract the ZIP, copy the SuperMarioWar folder to your Xbox, and launch default.xbe."
+    },
+    "neverball": {
+      "tag": "v0.2.0-alpha.2",
+      "asset": "neverball-nxdk-v0.2.0-alpha.2-xbox-128mb.zip",
+      "bytes": 75762017,
+      "sha256": "79396c42cf7b85dafe66110318d3d73d26c5c2b0b051894beaa20dbadb7b4055",
+      "xbe_sha256": "10c7c715239ce10daca8679cd693af8e4f6867a40ab729269a05ff5cef50ab47",
+      "archive_root": "neverball-nxdk-v0.2.0-alpha.2",
+      "notes": "neverball-nxdk — 128 MB Xbox required\n\nRequires an original Xbox upgraded to 128 MB (128 MiB) RAM. Stock 64 MB consoles are not supported by this prerelease.\n\nDownload and install\n\nDownload neverball-nxdk-v0.2.0-alpha.2-xbox-128mb.zip for the complete game. Extract the folder to a new directory on your Xbox HDD and launch default.xbe. Keep Neverball/ and licenses/ beside the executable. Do not overwrite your working installation or saves.\n\nThe separate .xbe is the same tested executable, provided for convenience; it requires the game data from the full ZIP. Source, a per-file manifest, and SHA-256 checksums are included as separate downloads.\n\nFixed: portal stars and teleporter sparkles\n\nGoal portals previously showed solid square particles. This build renders the intended animated stars and textured teleporter sparkles. The Xbox base texture now uses GLES texture unit 3, as required by NV2A point sprites. No dependency revisions or renderer register writes changed.\n\nSee issue #6 for the cause, fix, and before/after screenshots, and PR #5.\n\nWhat is included\n\n- The exact hardware-tested XBE, all 429 compiled levels, and required textures, audio, fonts and other game files.\n- The direct Ryzee119/nxdk-gles11 renderer, compiled and linked into the XBE. It implements Neverball's GLES rendering path on the Xbox GPU.\n- Neverball, upstream's Neverputt switcher, controller input, music/effects, replay, and the Neverball Xbox Exit menu.\n- Installation instructions, Xbox documentation and dependency licenses. No temporary portal-test levels or test saves are included.\n\nPhysical Xbox testing\n\nPackaged XBE SHA-256:\n\n10c7c715239ce10daca8679cd693af8e4f6867a40ab729269a05ff5cef50ab47\n\nTested on a physical 128 MiB Xbox, without an emulator:\n\n- Goal fixture: textured, animated stars and successful goal entry/completion.\n- Teleporter fixture: textured sparkles and successful arrival at the destination.\n- Both original level files were restored byte-for-byte and deployment was read-back verified before packaging.\n- Unmodified Easy 3: ordinary textures, visible rotating coins, ball shadow and controller movement.\n- NXDK build, desktop unit tests and exit-handler sanitizer checks passed. Portal-test cleanup logs reported zero audio decode/seek errors. Recording settings were restored.\n\nThe fixtures provided targeted visual/transition coverage; this does not establish full-game completion, reflective-level regression coverage, extended stability, or subjective audio-quality qualification. Neverputt retains brief smoke-test coverage only.\n\nOther notes\n\n- 128 MB required; stock 64 MB support remains future work.\n- Blue coins are intentionally worth 10.\n- Actual console power-off remains untested.\n- Return to launcher defaults to E:\\Dashboard\\default.xbe. For another dashboard, put its absolute XBE path on the first line of Neverball/xbox-launcher.txt; see the included exit-menu notes.\n- Clean SDK/binary reproducibility remains unqualified. The manifest records the source commit; dependency pins, SDK patches and exact hardware evidence are documented in the source tree.\n\nCredits to the Neverball contributors, JayFoxRox/Jannik Vogel's original Xbox port, Ryzee119/nxdk-gles11, XboxDev/NXDK, and included dependencies. Original notices and licenses are retained."
     }
   }
 }
