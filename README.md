@@ -1,12 +1,10 @@
 # Kodi Omega for the original Xbox
 
-This port brings Kodi 21.3 Omega’s movie library and Estuary interface to the original Xbox, alongside a Games library for native Xbox titles, ports and emulated games. On a physical console, the XODK build browses movies by genre, resumes local movies with stereo sound, browses games by cover and transfers files over FTP. The Games wall can launch directly into supported emulators. A Sega 32X fighting game reached a playable fight from its tile.
+Kodi 21.3 Omega brings the Estuary interface to the original Xbox. Open **Play** to browse games by cover, filter by console, and launch a game. Open **Watch** to browse and play movies.
 
 ## Project intent
 
 Windows Kodi Omega is our first reference for the skin, navigation, and controller conventions. ES-DE is our reference for game discovery and library maintenance. For original-Xbox behavior, we look to XBMC4Xbox Redux, Rocky5’s XBMC4Gamers, and Rocky5’s XBMC-Emustation.
-
-Open **Play → All games → Audit game media** from the side menu to check installed covers and gameplay clips. Omega uses Estuary dialogs to confirm exact matches in bulk and review ambiguous ones. A CSV lists what still needs footage. [Controller guide](xbox/GAMES-ARTWORK.md#audit-thumbnails-and-gameplay-previews-with-a-controller) · [ES-DE comparison](xbox/ES-DE-PARITY.md)
 
 Use the earlier Kodi4Xbox NXDK roadmap to track the porting problems both projects face. Measure browsing and playback on a 64 MiB configuration and report expanded-memory results separately so owners know what to expect on their console.
 
@@ -26,7 +24,7 @@ Install it alongside your existing dashboard. Native 720p menus are opt-in. The 
 
 To build a movie wall, open **Watch → Find movie artwork** and choose your movie folder. The XODK build looks up titles and saves posters on the console. In an existing library, open **Watch → Options → Find movie artwork**. [Movie artwork guide](xbox/README.md#movie-artwork)
 
-To add an Xbox game, copy its folder to a configured Games source over FTP and choose **Play → Update library**. On hardware, a title search found the newly installed game and launched it from its cover. On a warm reopen of the Xbox collection, the first 15 covers appeared together about 0.62 seconds after the controller command. Omega also imports XBMC-Emustation lists and remembers your choice when a game has multiple versions. [Retail Games results](xbox/REDUX-PARITY.md)
+To add a game, copy its folder to a configured Games source over FTP, then choose **Play → Update library**.
 
 [Contributing to the Xbox port](xbox/CONTRIBUTING.md) · [Working in this repository](AGENTS.md)
 
