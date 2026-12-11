@@ -43,3 +43,17 @@ On December 11, 2026, the revised Play window was tested on the physical Xbox fr
 | First setup | Kodi identified the indexed ROM, explained the private build requirement, and accepted a local game.xbe. The download confirmation followed file selection. Start game opened the port with the indexed ROM already selected. The controller reached Race mods and the game title screen. |
 | Next launch | Reopening Kodi restored the same Nintendo 64 row. A launched the port directly. The profile preference contained port, and the launcher modification time was identical before and after the repeat launch. |
 | Change version | X opened Change version with Xbox port · race mods selected. Choosing Emulator launched Surreal64. |
+
+## Get games and Neverball
+
+Tested December 11, 2026 on a physical 128 MiB Xbox. From Home, Play showed Get games immediately beside All games. With Super Mario War and the Snowboard Kids 2 port already installed, Get games showed one available game, Neverball.
+
+| Check | Physical Xbox result |
+| --- | --- |
+| Discover and install | The controller opened the tagged release notes before download. Install and play downloaded the full 75,762,017-byte alpha.2 ZIP, verified and extracted it on F:, and launched Neverball. The game reached Easy Level 01 and the pause menu. |
+| Identify a real update | A test catalog first installed the published alpha.1 package. Check for game updates then fetched public catalog revision 2 and found one affected game. The wall showed Update available and the A Play and X Update hints. |
+| Read release notes | X opened the update confirmation. Release notes opened six scrollable pages for v0.2.0-alpha.2. Returning to the confirmation allowed the download. |
+| Apply update | The Xbox downloaded the verified alpha.2 package and reactivated its previously verified installation folder. The updates-only view dropped from one title to zero. FTP readback matched the public catalog and confirmed the alpha.2 receipt and executable digest. |
+| Carry player data | A temporary file in the older version’s Scores directory arrived byte-for-byte in the active version. Both QA copies were removed after verification. |
+
+The standalone host verifier passed all 1,523 archive entries in both tagged Neverball ZIPs. Three emulator launch-rule tests passed. The stock 64 MiB compatibility message and the completely empty All games entry point were not exercised on physical hardware.

@@ -755,6 +755,16 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
 {
   const auto& filters = items.IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
   const bool baseFiltered = CGUIMediaWindow::GetFilteredItems(filter, items);
+  if (items.IsPath("consoles://platforms/get/"))
+  {
+    CFileItemList available;
+    for (const auto& item : items)
+      if (item->GetProperty("native.availability").asString() == "Available to install")
+        available.Add(item);
+    items.ClearItems();
+    items.Append(available);
+    return true;
+  }
   const bool custom = !items.IsPath(GameSystemsPath) &&
       (items.IsPath("xboxgames://installed/") || URIUtils::IsProtocol(items.GetPath(), "consoles")) &&
       (std::any_of(filters.begin(), filters.end(), [](const auto& field) { return !field.empty(); }) ||
@@ -775,6 +785,14 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
       if (item->IsParentFolder() || Matches(*item, filters)) matches.Add(item);
     items.ClearItems();
     items.Append(matches);
+  }
+  if (items.IsPath("consoles://platforms/all/") && items.IsEmpty() && filter.empty() &&
+      std::all_of(filters.begin(), filters.end(), [](const auto& field) { return field.empty(); }))
+  {
+    auto get = std::make_shared<CFileItem>("consoles://platforms/get/", true);
+    get->SetLabel("Get games");
+    get->SetArt("icon", "DefaultAddonGame.png");
+    items.Add(get);
   }
   std::string first;
   bool mixed = false;
@@ -989,6 +1007,8 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
           }
           if (count && CGUIDialogYesNo::ShowAndGetInput("Game updates", fmt::format("{} available in this collection. Show updated games?", count)))
           {
+            if (m_vecItems->IsPath("consoles://platforms/get/"))
+              Update("consoles://platforms/all/");
             m_gameFilters = {};
             m_gameFilters[AVAILABILITY] = {"Update available"};
           }
@@ -1148,7 +1168,7 @@ void CGUIWindowPrograms::OnPrepareFileItems(CFileItemList& items)
 {
   CGUIMediaWindow::OnPrepareFileItems(items);
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
-  items.SetProperty("XboxMediaAudit", IsGameCollection(items.GetPath()));
+  items.SetProperty("XboxMediaAudit", IsGameCollection(items.GetPath()) && !items.IsPath("consoles://platforms/get/"));
 #endif
   if ((IsGameCollection(items.GetPath()) || items.IsPath(GameSystemsPath)) && items.Size() && items[0]->IsParentFolder())
     items.Remove(0);
@@ -1345,8 +1365,8 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     doc.LinkEndChild(root);
     root->SetAttribute("rom", pItem->GetPath().c_str());
     if (fromWall && IsGameCollection(m_vecItems->GetPath()))
-      root->SetAttribute("collection", m_vecItems->GetPath().c_str());
-    for (int field = 0; field < FIELD_COUNT; ++field)
+      root->SetAttribute("collection", m_vecItems->IsPath("consoles://platforms/get/") ? "consoles://platforms/all/" : m_vecItems->GetPath().c_str());
+    for (int field = 0; !m_vecItems->IsPath("consoles://platforms/get/") && field < FIELD_COUNT; ++field)
       for (const auto& value : m_gameFilters[field])
       {
         if (field == AVAILABILITY && pItem->GetProperty("native.catalogonly").asBoolean()) continue;
@@ -1357,6 +1377,14 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       }
     return doc.SaveFile(SnesReturnFile);
   };
+  if (changeVersion && pItem->GetProperty("native.standalone").asBoolean() &&
+      pItem->GetProperty("native.availability").asString() == "Update available")
+  {
+    KODI::Xbox::NativePorts::Activate(*pItem, true);
+    KODI::Xbox::NativePorts::RefreshStatus(*pItem);
+    OnFilterItems("");
+    return true;
+  }
   if (!changeVersion && fromWall && pItem->GetProperty("native.availability").asString() == "Update available" &&
       m_gameFilters[AVAILABILITY] == Selections{"Update available"})
   {

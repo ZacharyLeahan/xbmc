@@ -139,6 +139,12 @@
 				<param name="info_visible" value="true" />
 			</include>
 			<include>CommonScrollbars</include>
+            <control type="label">
+                <visible>String.IsEqual(Container.FolderPath,consoles://platforms/get/) + Integer.IsEqual(Container.NumItems,0)</visible>
+                <centerleft>50%</centerleft><centertop>50%</centertop><width>1200</width><height>80</height>
+                <font>font30</font><align>center</align><aligny>center</aligny>
+                <label>No more games available to install.</label>
+            </control>
 			<include>MediaMenuMouseOverlay</include>
 			<control type="group">
 				<include>MediaMenuCommon</include>
@@ -159,7 +165,7 @@
                     <control type="button" id="634">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[39331]</label>
-                        <visible>Control.IsVisible(500) + Container.Content(games) + [String.StartsWith(Container.FolderPath,xboxgames://) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
+                        <visible>!String.IsEqual(Container.FolderPath,consoles://platforms/get/) + Control.IsVisible(500) + Container.Content(games) + [String.StartsWith(Container.FolderPath,xboxgames://) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
                     </control>
                     <control type="button" id="637">
                         <include>MediaMenuItemsCommon</include>
@@ -169,7 +175,7 @@
                     <control type="button" id="629">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[653]</label>
-                        <visible>[String.IsEqual(Container.FolderPath,xboxgames://installed/) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
+                        <visible>!String.IsEqual(Container.FolderPath,consoles://platforms/get/) + [String.IsEqual(Container.FolderPath,xboxgames://installed/) | String.StartsWith(Container.FolderPath,consoles://)]</visible>
                     </control>
                     <control type="button" id="636">
                         <include>MediaMenuItemsCommon</include>
@@ -254,7 +260,7 @@
         <control type="label">
             <right>48</right><bottom>0</bottom><width>850</width><height>52</height>
             <align>right</align><aligny>center</aligny><font>font25</font>
-            <visible>!ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + !String.IsEmpty(ListItem.Property(native.primary))</visible>
+            <visible>!ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + String.IsEmpty(ListItem.Property(native.secondary)) + !String.IsEmpty(ListItem.Property(native.primary))</visible>
             <label>A  $INFO[ListItem.Property(native.primary)]</label>
         </control>
         <control type="group">

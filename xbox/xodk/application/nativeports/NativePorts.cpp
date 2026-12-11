@@ -22,6 +22,7 @@
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
 #include "storage/MediaManager.h"
+#include "utils/MemUtils.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 
@@ -166,6 +167,13 @@ Catalog ParseCatalog(const std::string& body)
     if (!safe(r.tag) || !safe(r.asset) || !digest(r.zipSha256) || !digest(r.launcherSha256) ||
         size <= 0 || size > 512 * 1024 * 1024)
       throw std::runtime_error("Invalid release in game catalog.");
+    r.notes = release.value("notes", std::string{});
+    if (r.packageRoot)
+    {
+      r.archiveRoot = release.value("archive_root", std::string(r.packageRoot));
+      if (!safe(r.archiveRoot) || r.archiveRoot.size() > 42)
+        throw std::runtime_error("Invalid package directory in game catalog.");
+    }
     r.zipSize = static_cast<unsigned>(size);
     out.games.push_back(std::move(r));
   }
@@ -320,6 +328,14 @@ std::string Playable(const Release& r, const CFileItem& tile)
   const auto external = tile.GetProperty("native.external").asString();
   return !external.empty() && IsXbe(external) ? external : std::string{};
 }
+bool Compatible(const Release& r)
+{
+  if (!r.minimumMiB)
+    return true;
+  KODI::MEMORY::MemoryStatus memory{};
+  KODI::MEMORY::GetMemoryStatus(&memory);
+  return memory.totalPhys >= r.minimumMiB * 1024ull * 1024;
+}
 bool NeedsUpdate(const Release& r, const CFileItem& tile)
 {
   auto active = ActiveHash(r);
@@ -328,7 +344,40 @@ bool NeedsUpdate(const Release& r, const CFileItem& tile)
   return !r.packageRoot && IsXbe(InstalledFile(r, r.launcher)) &&
          !LauncherMatches(r, InstalledFile(r, r.launcher));
 }
-bool Install(const Release& r)
+// Neverball stores settings and player progress beside its shipped data. Copy
+// these into the new slot before changing the active receipt.
+void CarryPlayerFiles(const Release& r, const std::string& previous, const std::string& next)
+{
+  if (previous.empty() || (r.userFiles.empty() && r.userDirectories.empty()))
+    return;
+  const auto source = URIUtils::AddFileToFolder(URIUtils::GetDirectory(previous), r.dataFolder);
+  const auto target = URIUtils::AddFileToFolder(next, r.dataFolder);
+  auto copy = [&](const std::string& relative)
+  {
+    const auto from = URIUtils::AddFileToFolder(source, relative);
+    const auto to = URIUtils::AddFileToFolder(target, relative);
+    if (!CFile::Copy(from, to))
+      throw std::runtime_error("Could not carry your game data into the update.");
+  };
+  for (const auto& file : r.userFiles)
+    if (CFile::Exists(URIUtils::AddFileToFolder(source, file)))
+      copy(file);
+  for (const auto& directory : r.userDirectories)
+  {
+    const auto from = URIUtils::AddFileToFolder(source, directory);
+    if (!XFILE::CDirectory::Exists(from))
+      continue;
+    CFileItemList files;
+    const auto to = URIUtils::AddFileToFolder(target, directory);
+    if (!XFILE::CDirectory::GetDirectory(from, files, "", XFILE::DIR_FLAG_NO_FILE_DIRS) ||
+        (!XFILE::CDirectory::Exists(to) && !XFILE::CDirectory::Create(to)))
+      throw std::runtime_error("Could not read or prepare your game data.");
+    for (const auto& file : files)
+      if (!file->m_bIsFolder)
+        copy(URIUtils::AddFileToFolder(directory, URIUtils::GetFileName(file->GetPath())));
+  }
+}
+bool Install(const Release& r, const std::string& previous)
 {
   auto space = xodk::console::storage::GetDriveSpace(r.installDir.substr(0, 3).c_str());
   if (!space || space->freeBytes < r.zipSize)
@@ -404,7 +453,7 @@ bool Install(const Release& r)
   const auto& entries = reader.ListEntries();
   if (r.packageRoot)
   {
-    const std::string root = std::string(r.packageRoot) + "/";
+    const std::string root = r.archiveRoot + "/";
     uint64_t required = 0;
     for (const auto& entry : entries)
       required += entry.size;
@@ -415,8 +464,12 @@ bool Install(const Release& r)
     for (const auto& entry : entries)
       if (entry.path == root + r.launcher && !entry.isFolder)
         executable = true;
-      else if (StringUtils::StartsWith(entry.path, root + "data/"))
+      else if (StringUtils::StartsWith(entry.path, root + r.dataFolder + "/"))
         assets |= !entry.isFolder;
+      else if (r.includesDocumentation && (StringUtils::StartsWith(entry.path, root + "licenses/") ||
+                                StringUtils::StartsWith(entry.path, root + "docs/") ||
+                                entry.path == root + "README.md" || entry.path == root + "INSTALL.txt"))
+        continue;
       else if (!(entry.isFolder && entry.path == root))
         throw std::runtime_error("Unexpected file in the game package.");
     if (!executable || !assets)
@@ -431,6 +484,7 @@ bool Install(const Release& r)
           ReadSmall(version + "\\verified.sha", 64) != r.zipSha256)
         throw std::runtime_error("An existing game folder could not be verified. The active "
                                  "installation has been preserved.");
+      CarryPlayerFiles(r, previous, URIUtils::AddFileToFolder(version, r.packageRoot));
       if (!WriteAtomic(InstalledFile(r, "active.sha"), r.zipSha256))
         throw std::runtime_error("Could not activate the game.");
       return true;
@@ -469,6 +523,9 @@ bool Install(const Release& r)
     if (progress)
       progress->Close();
     auto result = extracting.get();
+    if (!cancel && result == archive::Result::SUCCESS && r.archiveRoot != r.packageRoot &&
+        !MoveFileA((folder + "\\" + r.archiveRoot).c_str(), (folder + "\\" + r.packageRoot).c_str()))
+      throw std::runtime_error("Could not prepare the verified game folder.");
     if (cancel || result != archive::Result::SUCCESS ||
         !LauncherMatches(r, folder + "\\" + r.packageRoot + "\\" + r.launcher))
     {
@@ -479,6 +536,7 @@ bool Install(const Release& r)
                                    ? "Game executable failed verification."
                                    : archive::DescribeResult(result));
     }
+    CarryPlayerFiles(r, previous, URIUtils::AddFileToFolder(folder, r.packageRoot));
     if (!WriteAtomic(folder + "\\verified.sha", r.zipSha256) ||
         !MoveFileA(folder.c_str(), version.c_str()))
       throw std::runtime_error("Could not finish the verified installation.");
@@ -553,7 +611,18 @@ void RefreshStatus(CFileItem& tile)
     tile.SetProperty("native.secondary", ready ? "Change version" : "Set up port");
   }
   else
+  {
     tile.SetProperty("native.primary", playable.empty() ? "Install and play" : "Play");
+    if (availability == "Update available" && Compatible(*r))
+      tile.SetProperty("native.secondary", "Update");
+    else
+      tile.ClearProperty("native.secondary");
+  }
+  if (!Compatible(*r))
+  {
+    badge = fmt::format("Requires {} MB Xbox", r->minimumMiB);
+    tile.SetProperty("native.primary", "Requirements");
+  }
   tile.SetProperty("native.unmanaged",
                    r->packageRoot && !playable.empty() && ActiveHash(*r).empty());
   tile.SetProperty("native.availability", availability);
@@ -675,6 +744,8 @@ std::string Activate(const CFileItem& tile, bool update)
     return {};
   try
   {
+    if (!Compatible(*r))
+      throw std::runtime_error(fmt::format("{} requires an Xbox with {} MB RAM.", r->title, r->minimumMiB));
     const auto path = LocalPath(tile.GetProperty("native.rom").asString());
     if (r->romSha1 && !RomMatches(*r, path, true))
       throw std::runtime_error(fmt::format("Native play needs an accessible local, uncompressed, "
@@ -730,12 +801,24 @@ std::string Activate(const CFileItem& tile, bool update)
     {
       const auto message = fmt::format("Download {} ({}, {} bytes) from {}?", r->asset, r->tag,
                                        r->zipSize, r->repository);
-      bool canceled = false;
-      if (!CGUIDialogYesNo::ShowAndGetInput(
-              update ? "Update game" : (r->packageRoot ? "Install and play" : "Set up port"),
-              message, canceled, "Back", "Download", 0, CONTROL_YES_BUTTON) ||
-          !Install(*r))
-        return {};
+      for (;;)
+      {
+        const auto answer = CGUIDialogYesNo::ShowAndGetInput(
+            update ? "Update game" : (r->packageRoot ? "Install and play" : "Set up port"),
+            message, "Back", "Download", "Release notes", 0, CONTROL_YES_BUTTON);
+        if (answer == CGUIDialogYesNo::DIALOG_RESULT_CUSTOM)
+        {
+          auto* viewer = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogTextViewer>(WINDOW_DIALOG_TEXT_VIEWER);
+          if (!viewer) return {};
+          viewer->SetHeading(fmt::format("{} · {}", r->title, r->tag));
+          viewer->SetText(r->notes + "\n\n" + fmt::format("https://github.com/{}/releases/tag/{}", r->repository, r->tag));
+          viewer->Open();
+          continue;
+        }
+        if (answer != CGUIDialogYesNo::DIALOG_RESULT_YES || !Install(*r, launcher))
+          return {};
+        break;
+      }
       launcher = ManagedLauncher(*r, r->zipSha256);
       if (update)
       {

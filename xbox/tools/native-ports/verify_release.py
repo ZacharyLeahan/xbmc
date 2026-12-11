@@ -12,9 +12,9 @@ from zipfile import ZipFile
 CATALOG = Path(__file__).resolve().parents[2] / "xodk/application/nativeports/releases.json"
 
 
-def verify(game, archive):
-    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
-    release = catalog["releases"][game]
+def verify(game, archive, release=None):
+    if release is None:
+        release = json.loads(CATALOG.read_text(encoding="utf-8"))["releases"][game]
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if archive.stat().st_size != release["bytes"] or digest != release["sha256"]:
@@ -22,14 +22,21 @@ def verify(game, archive):
 
     with ZipFile(archive) as package:
         entries = package.namelist()
-        executable = "default.xbe" if game == "sk2" else "SuperMarioWar/default.xbe"
+        root = release.get("archive_root", "SuperMarioWar") + "/"
+        executable = "default.xbe" if game == "sk2" else root + "default.xbe"
         if game == "sk2" and entries != [executable]:
             raise ValueError("The launcher release must contain only default.xbe")
-        if game == "smw":
-            data = "SuperMarioWar/data/"
+        if game != "sk2":
+            allowed = {root, executable}
+            trees = []
+            data = root + ("Neverball/" if game == "neverball" else "data/")
+            if game == "neverball":
+                allowed.update({root + "INSTALL.txt", root + "README.md"})
+                trees.extend([root + "docs/", root + "licenses/"])
+            trees.append(data)
             if not any(name.startswith(data) and not name.endswith("/") for name in entries):
                 raise ValueError("The game package is missing its data")
-            if any(name not in (executable, "SuperMarioWar/") and not name.startswith(data)
+            if any(name not in allowed and not name.startswith(tuple(trees))
                    for name in entries):
                 raise ValueError("Unexpected file in the game package")
         names = set()
@@ -52,7 +59,7 @@ def verify(game, archive):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", choices=("sk2", "smw"))
+    parser.add_argument("game", choices=("sk2", "smw", "neverball"))
     parser.add_argument("archive", type=Path)
     args = parser.parse_args()
     verify(args.game, args.archive)

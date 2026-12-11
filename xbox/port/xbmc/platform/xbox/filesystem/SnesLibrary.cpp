@@ -624,7 +624,7 @@ bool ReadDisplayedGameCollection(CFileItemList& items)
 
 bool IsGameCollection(const std::string& path)
 {
-  return path == "consoles://library/" || path == "consoles://platforms/all/" ||
+  return path == "consoles://library/" || path == "consoles://platforms/all/" || path == "consoles://platforms/get/" ||
          StringUtils::StartsWith(path, "consoles://platforms/system/");
 }
 
@@ -653,7 +653,8 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
     auto route = url.GetFileName();
     URIUtils::RemoveSlashAtEnd(route);
     const bool picker = route.empty();
-    const bool all = route == "all";
+    const bool discovery = route == "get";
+    const bool all = route == "all" || discovery;
     if (!picker && !all && !StringUtils::StartsWith(route, "system/")) return false;
     const auto platform = picker || all ? std::string{} : CURL::Decode(route.substr(7));
     std::set<std::string> platforms;
@@ -711,7 +712,7 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         }
       }
     }
-    items.SetLabel(picker ? "Platforms" : all ? "All games" : platform);
+    items.SetLabel(picker ? "Platforms" : discovery ? "Get games" : all ? "All games" : platform);
     items.SetContent(picker ? "gameplatforms" : "games");
     if (picker)
     {
@@ -724,6 +725,9 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         items.Add(item);
       };
       add("All games", "all", false);
+#ifdef KODI_XODK_APPLICATION
+      add("Get games", "get", false);
+#endif
       {
         std::lock_guard<std::mutex> lock(wallMutex);
         lastPlatforms = platforms;

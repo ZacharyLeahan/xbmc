@@ -2,6 +2,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace KODI::Xbox::NativePorts
 {
@@ -20,6 +21,11 @@ struct Release
   const char *id, *packageRoot;
   unsigned titleId;
   const char *versionLabel, *description, *buildHelp;
+  unsigned minimumMiB;
+  const char* dataFolder;
+  bool includesDocumentation;
+  std::vector<std::string> userFiles, userDirectories;
+  std::string archiveRoot, notes;
 };
 
 // The executable defines supported layouts. releases.json pins the compatible
@@ -52,5 +58,19 @@ inline const Release catalogV1[] = {
      .installDir = R"(E:\KodiPorts\SMW)",
      .id = "smw",
      .packageRoot = "SuperMarioWar",
-     .titleId = 0x534d5732}};
+     .titleId = 0x534d5732,
+     .dataFolder = "data"},
+    {.title = "Neverball",
+     .platform = "Xbox",
+     .repository = "ZacharyLeahan/neverball-nxdk",
+     .launcher = "default.xbe",
+     .installDir = R"(E:\KodiPorts\Neverball)",
+     .id = "neverball",
+     .packageRoot = "Neverball",
+     .titleId = 0xffff0002,
+     .minimumMiB = 128,
+     .dataFolder = "Neverball",
+     .includesDocumentation = true,
+     .userFiles = {"neverballrc", "xbox-launcher.txt"},
+     .userDirectories = {"Scores", "Replays", "Screenshots"}}};
 } // namespace KODI::Xbox::NativePorts
