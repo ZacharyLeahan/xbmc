@@ -782,7 +782,7 @@ if(KODI_XODK)
   target_sources(xbmc PRIVATE "${XBOX_FTP_DIR}/ftp_server.cpp" "${XBOX_FTP_DIR}/file_system.cpp" "${XBOX_FTP_DIR}/disk_transfers.cpp")
   set(XBOX_WEB_DIR "${CMAKE_CURRENT_LIST_DIR}/../../xodk/application/web")
   target_sources(xbmc PRIVATE "${XBOX_WEB_DIR}/../movies/MovieArt.cpp" "${XBOX_WEB_DIR}/server.cpp" "${XBOX_WEB_DIR}/rpc.cpp"
-                      "${XBOX_WEB_DIR}/Notifications.cpp" "${XBOX_WEB_DIR}/ChorusSettings.cpp" "${XBOX_WEB_DIR}/qrcodegen/qrcodegen.c")
+                      "${XBOX_WEB_DIR}/Notifications.cpp" "${XBOX_WEB_DIR}/ChorusSettings.cpp" "${XBOX_WEB_DIR}/QRCode.cpp" "${XBOX_WEB_DIR}/qrcodegen/qrcodegen.c")
   set(NATIVE_PORT_DIR "${XBOX_WEB_DIR}/../nativeports")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${NATIVE_PORT_DIR}/releases.json")
   file(READ "${NATIVE_PORT_DIR}/releases.json" NATIVE_CATALOG_JSON)

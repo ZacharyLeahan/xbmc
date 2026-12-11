@@ -46,6 +46,7 @@
 #include "utils/XBMCTinyXML.h"
 #ifdef KODI_XODK_APPLICATION
 #include "NativePorts.h"
+#include "input/keyboard/KeyIDs.h"
 #include "dialogs/GUIDialogYesNo.h"
 #include <nlohmann/json.hpp>
 #include "peripherals/Peripherals.h"
@@ -118,6 +119,15 @@ bool CGUIWindowPrograms::OnAction(const CAction& action)
     return true;
   }
 #endif
+  if (action.GetButtonCode() == KEY_BUTTON_X && GetFocusedControlID() == m_viewControl.GetCurrentControl())
+  {
+    const int i = m_viewControl.GetSelectedItem();
+    if (i >= 0 && i < m_vecItems->Size() && m_vecItems->Get(i)->HasProperty("native.secondary"))
+    {
+      LaunchLibraryGame(m_vecItems->Get(i), true, true);
+      return true;
+    }
+  }
   const auto& pad = CServiceBroker::GetPeripherals();
   if (GetFocusedControlID() == 50 && m_vecItems->GetContent() == "games" &&
       pad.IsTriggerDown() && (action.GetID() == ACTION_SCROLL_UP || action.GetID() == ACTION_SCROLL_DOWN))
@@ -960,6 +970,13 @@ bool CGUIWindowPrograms::OnMessage(CGUIMessage& message)
         return true;
       }
 #ifdef KODI_XODK_APPLICATION
+      if (message.GetSenderId() == 638)
+      {
+        const int i = m_viewControl.GetSelectedItem();
+        if (i >= 0 && i < m_vecItems->Size() && m_vecItems->Get(i)->HasProperty("native.secondary"))
+          LaunchLibraryGame(m_vecItems->Get(i), true, true);
+        return true;
+      }
       if (message.GetSenderId() == 637 && IsGameCollection(m_vecItems->GetPath()))
       {
         if (KODI::Xbox::NativePorts::CheckForUpdates())
@@ -1050,6 +1067,8 @@ void CGUIWindowPrograms::GetContextButtons(int itemNumber, CContextButtons &butt
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
     if (IsGameCollection(m_vecItems->GetPath()) && !item->m_bIsFolder)
     {
+      if (item->HasProperty("native.secondary"))
+        buttons.Add(CONTEXT_BUTTON_PLAY_OTHER, item->GetProperty("native.secondary").asString());
       if (item->GetProperty("native.availability").asString() == "Update available")
         buttons.Add(CONTEXT_BUTTON_ACTIVATE, "Install game update");
       else if (item->GetProperty("native.unmanaged").asBoolean())
@@ -1079,6 +1098,11 @@ bool CGUIWindowPrograms::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
 
 #ifdef _XBOX
 #if defined(KODI_XODK_APPLICATION) && defined(KODI_XBOX_FFMPEG)
+  if (button == CONTEXT_BUTTON_PLAY_OTHER && item && item->HasProperty("native.secondary"))
+  {
+    LaunchLibraryGame(item, true, true);
+    return true;
+  }
   if (button == CONTEXT_BUTTON_ACTIVATE && item && (item->GetProperty("native.availability").asString() == "Update available" || item->GetProperty("native.unmanaged").asBoolean()))
   {
     KODI::Xbox::NativePorts::Activate(*item, true);
@@ -1306,7 +1330,7 @@ bool CGUIWindowPrograms::OnPlayMedia(int iItem, const std::string&)
 #endif
 }
 
-bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromWall)
+bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromWall, bool changeVersion)
 {
 #ifdef _XBOX
   auto path = pItem->GetPath();
@@ -1333,7 +1357,7 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
       }
     return doc.SaveFile(SnesReturnFile);
   };
-  if (fromWall && pItem->GetProperty("native.availability").asString() == "Update available" &&
+  if (!changeVersion && fromWall && pItem->GetProperty("native.availability").asString() == "Update available" &&
       m_gameFilters[AVAILABILITY] == Selections{"Update available"})
   {
     auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
@@ -1365,8 +1389,54 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     else KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not save the return location in Play.");
     return false;
   }
-  const auto nativeAction = KODI::Xbox::NativePorts::Action(*pItem);
-  if (!nativeAction.empty() || (variants.isArray() && variants.size()))
+  namespace Ports = KODI::Xbox::NativePorts;
+  const bool portGame = pItem->HasProperty("native.rom");
+  const bool preferredPort = portGame && Ports::PrefersPort(*pItem);
+  if (portGame)
+  {
+    Ports::RefreshStatus(*pItem);
+    const bool ready = pItem->GetProperty("native.ready").asBoolean();
+    bool usePort = ready && preferredPort;
+    if (changeVersion && ready)
+    {
+      auto* versions = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+      if (!versions) return false;
+      versions->Reset();
+      versions->SetHeading("Change version");
+      versions->Add("Emulator");
+      versions->Add(pItem->GetProperty("native.versionlabel").asString());
+      versions->SetSelected(preferredPort ? 1 : 0);
+      versions->Open();
+      if (!versions->IsConfirmed()) return false;
+      usePort = versions->GetSelectedItem() == 1;
+    }
+    else if (changeVersion)
+      usePort = true;
+
+    if (usePort)
+    {
+      const auto launcher = Ports::Activate(*pItem);
+      Ports::RefreshStatus(*pItem);
+      if (launcher.empty())
+      {
+        if (fromWall) OnFilterItems("");
+        return false;
+      }
+      if (!saveReturn())
+      {
+        KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not save the return location in Play.");
+        return false;
+      }
+      if (!preferredPort && !Ports::RememberVersion(*pItem, true))
+        CLog::Log(LOGERROR, "Could not save the Xbox port preference for {}", path);
+      Ports::Launch(launcher, pItem->GetProperty("native.rom").asString());
+      if (!preferredPort) Ports::RememberVersion(*pItem, false);
+      XFILE::CFile::Delete(SnesReturnFile);
+      KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not launch the Xbox port.");
+      return false;
+    }
+  }
+  if (variants.isArray() && variants.size())
   {
     auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
     if (!dialog) return false;
@@ -1374,7 +1444,8 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     dialog->SetHeading(pItem->GetLabel());
     std::vector<int> options;
     auto add = [&](int index, const std::string& method, const std::string& file) {
-      if (fromWall && !m_gameFilters[METHOD].empty() &&
+      if (portGame && method != "Emulated") return;
+      if (!portGame && fromWall && !m_gameFilters[METHOD].empty() &&
           !Accepts(m_gameFilters[METHOD], METHOD, method)) return;
       options.push_back(index);
       const auto launcherName = index < 0 ? pItem->GetProperty("game.launchername").asString()
@@ -1392,12 +1463,6 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     add(-1, pItem->GetProperty("game.primarymethod").asString(), path);
     for (unsigned i = 0; i < variants.size(); ++i)
       add(i, variants[i]["method"].asString(), variants[i]["path"].asString());
-    constexpr int native = -2;
-    if (!nativeAction.empty() && !options.empty())
-    {
-      options.push_back(native);
-      dialog->Add(nativeAction);
-    }
     if (options.empty()) return false;
     int selected = options.front();
     if (options.size() > 1)
@@ -1421,36 +1486,29 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
         const char* file = entry->Attribute("file");
         const char* core = entry->Attribute("core");
         for (size_t i = 0; file && core && i < options.size(); ++i)
-          if (options[i] != native && choicePath(options[i]) == file && choiceCore(options[i]) == core)
+          if (choicePath(options[i]) == file && choiceCore(options[i]) == core)
+          {
+            selected = options[i];
             dialog->SetSelected(static_cast<int>(i));
+            break;
+          }
       }
-      dialog->Open();
-      if (!dialog->IsConfirmed()) return false;
-      selected = options.at(dialog->GetSelectedItem());
-      if (selected == native)
+      if (!portGame)
       {
-        const auto launcher = KODI::Xbox::NativePorts::Activate(*pItem);
-        if (launcher.empty()) { KODI::Xbox::NativePorts::RefreshStatus(*pItem); OnFilterItems(""); return false; }
-        if (saveReturn())
+        dialog->Open();
+        if (!dialog->IsConfirmed()) return false;
+        selected = options.at(dialog->GetSelectedItem());
+        if (!entry)
         {
-          KODI::Xbox::NativePorts::Launch(launcher, pItem->GetProperty("native.rom").asString());
-          XFILE::CFile::Delete(SnesReturnFile);
-          KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not launch the native port.");
+          entry = new TiXmlElement("game");
+          root->LinkEndChild(entry);
+          entry->SetAttribute("primary", path.c_str());
         }
-        else
-          KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not save the return location in Play.");
-        return false;
+        entry->SetAttribute("file", choicePath(selected).c_str());
+        entry->SetAttribute("core", choiceCore(selected).c_str());
+        if (!saved.SaveFile(preference))
+          CLog::Log(LOGERROR, "Could not save Xbox game launcher preference for {}", path);
       }
-      if (!entry)
-      {
-        entry = new TiXmlElement("game");
-        root->LinkEndChild(entry);
-        entry->SetAttribute("primary", path.c_str());
-      }
-      entry->SetAttribute("file", choicePath(selected).c_str());
-      entry->SetAttribute("core", choiceCore(selected).c_str());
-      if (!saved.SaveFile(preference))
-        CLog::Log(LOGERROR, "Could not save Xbox game launcher preference for {}", path);
     }
     if (selected >= 0)
     {
@@ -1530,7 +1588,13 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
             CXBOXUtil::LaunchExecutable(emulator, nullptr, path);
         }
       }
-      else CXBOXUtil::LaunchExecutable(emulator, useMame ? static_cast<const void*>(mame.data()) : &data, path);
+      else
+      {
+        if (preferredPort && !Ports::RememberVersion(*pItem, false))
+          CLog::Log(LOGERROR, "Could not save the emulator preference for {}", path);
+        CXBOXUtil::LaunchExecutable(emulator, useMame ? static_cast<const void*>(mame.data()) : &data, path);
+        if (preferredPort) Ports::RememberVersion(*pItem, true);
+      }
     }
     XFILE::CFile::Delete(SnesReturnFile);
     KODI::MESSAGING::HELPERS::ShowOKDialogText(257, "Could not launch the game.");

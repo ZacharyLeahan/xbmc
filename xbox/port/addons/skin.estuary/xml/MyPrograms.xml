@@ -151,6 +151,11 @@
 						<label>$LOCALIZE[31020]</label>
 						<visible>Control.IsVisible(621)</visible>
 					</control>
+                    <control type="button" id="638">
+                        <include>MediaMenuItemsCommon</include>
+                        <label>$INFO[ListItem.Property(native.secondary)]</label>
+                        <visible>!String.IsEmpty(ListItem.Property(native.secondary))</visible>
+                    </control>
                     <control type="button" id="634">
                         <include>MediaMenuItemsCommon</include>
                         <label>$LOCALIZE[39331]</label>
@@ -240,6 +245,18 @@
 				<include>MediaMenuNowPlaying</include>
 			</control>
 		</control>
+        <control type="label">
+            <right>48</right><bottom>0</bottom><width>850</width><height>52</height>
+            <align>right</align><aligny>center</aligny><font>font25</font>
+            <visible>!ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + !String.IsEmpty(ListItem.Property(native.secondary))</visible>
+            <label>A  Play     X  $INFO[ListItem.Property(native.secondary)]</label>
+        </control>
+        <control type="label">
+            <right>48</right><bottom>0</bottom><width>850</width><height>52</height>
+            <align>right</align><aligny>center</aligny><font>font25</font>
+            <visible>!ControlGroup(9000).HasFocus + !System.HasActiveModalDialog + !String.IsEmpty(ListItem.Property(native.primary))</visible>
+            <label>A  $INFO[ListItem.Property(native.primary)]</label>
+        </control>
         <control type="group">
             <right>48</right><centertop>50%</centertop>
             <width>112</width><height>104</height>

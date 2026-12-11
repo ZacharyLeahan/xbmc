@@ -32,7 +32,7 @@ public:
   CGUIWindowPrograms(void);
   ~CGUIWindowPrograms(void) override;
   bool OnMessage(CGUIMessage& message) override;
-  bool LaunchLibraryGame(const CFileItemPtr& item, bool fromWall);
+  bool LaunchLibraryGame(const CFileItemPtr& item, bool fromWall, bool changeVersion = false);
   void FrameMove() override;
 #ifdef KODI_XODK_APPLICATION
   bool OnAction(const CAction& action) override;

@@ -32,3 +32,14 @@ Tested December 11, 2026 on the physical original Xbox using XODK 0.1.11, the ex
 The combined filter test selected **Amiga** and **Amstrad** under Original console and **Installed** under Availability. The dialog predicted 59 games and the wall displayed 59. After the repeat-launch test, reopening Omega selected Super Mario War at position 5,659 of 6,779. History recorded two launches against the stable catalog ID `nativeports://games/smw`, and FTP reported the same XBE timestamp before and after both launches.
 
 Super Mario War's published ZIP contains `SuperMarioWar/default.xbe` and 1,486 files under `SuperMarioWar/data/`. Its settings use the game's Xbox save folder. The catalog uses a gamepad icon for a new discovery and preserves artwork on recognized existing rows. The Xbox runs package verification independently. Maintainers can also run `python xbox/tools/native-ports/verify_release.py smw path/to/release.zip` before publishing a catalog revision. The host verifier passed for both catalog packages, and all three emulator launch-rule tests passed.
+
+## One-button play and optional setup
+
+On December 11, 2026, the revised Play window was tested on the physical Xbox from the existing filtered Snowboard Kids 2 row, with the original port installation temporarily moved aside.
+
+| Check | Physical Xbox result |
+| --- | --- |
+| First visit | A launched Surreal64 directly. X opened setup. Opening the build guide and backing out kept the install folder absent. The guide displayed the local build instructions and a QR code. |
+| First setup | Kodi identified the indexed ROM, explained the private build requirement, and accepted a local game.xbe. The download confirmation followed file selection. Start game opened the port with the indexed ROM already selected. The controller reached Race mods and the game title screen. |
+| Next launch | Reopening Kodi restored the same Nintendo 64 row. A launched the port directly. The profile preference contained port, and the launcher modification time was identical before and after the repeat launch. |
+| Change version | X opened Change version with Xbox port · race mods selected. Choosing Emulator launched Surreal64. |

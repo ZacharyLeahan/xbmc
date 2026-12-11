@@ -19,6 +19,7 @@ struct Release
   const char *romSetting, *instructions;
   const char *id, *packageRoot;
   unsigned titleId;
+  const char *versionLabel, *description, *buildHelp;
 };
 
 // The executable defines supported layouts. releases.json pins the compatible
@@ -35,9 +36,15 @@ inline const Release catalogV1[] = {
      .companion = "game.xbe",
      .installDir = R"(E:\KodiPorts\SK2)",
      .romSetting = R"(E:\UDATA\534B3202\launcher-rom.txt)",
-     .instructions = "https://github.com/ZacharyLeahan/snowboardkids2-recomp-nxdk/blob/"
-                     "xbox-launcher-v0.1.0/xbox/README.md#rom-free-launcher-and-local-gameplay-build",
-     .id = "sk2"},
+     .instructions =
+         "https://github.com/ZacharyLeahan/snowboardkids2-recomp-nxdk/blob/"
+         "xbox-launcher-v0.1.0/xbox/README.md#rom-free-launcher-and-local-gameplay-build",
+     .id = "sk2",
+     .versionLabel = "Xbox port · race mods",
+     .description = "Play with a race mod selector.",
+     .buildHelp = "On your computer, follow the project’s XODK instructions to prepare your USA "
+                  "ROM with --mod-recompiler. Build the game with make -f xbox/xodk/Makefile -j8 "
+                  "local-game. Copy build-xbox/xodk-game/game.xbe to your Xbox."},
     {.title = "Super Mario War",
      .platform = "Xbox",
      .repository = "ZacharyLeahan/supermariowar-xbox",

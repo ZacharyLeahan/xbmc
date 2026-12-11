@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "QRCode.h"
+
+#include "filesystem/File.h"
+#include "qrcodegen/qrcodegen.h"
+
+#include <memory>
+#include <vector>
+
+#include <spng.h>
+
+namespace KODI::Xbox
+{
+std::string WriteQRCode(const std::string& url, const std::string& path)
+{
+  uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(10)], work[sizeof(qr)];
+  if (!qrcodegen_encodeText(url.c_str(), work, qr, qrcodegen_Ecc_MEDIUM, 1, 10, qrcodegen_Mask_AUTO,
+                            true))
+    return {};
+
+  constexpr int quietZone = 4, scale = 4;
+  const int side = (qrcodegen_getSize(qr) + 2 * quietZone) * scale;
+  std::vector<uint8_t> pixels(side * side);
+  for (int y = 0; y < side; ++y)
+    for (int x = 0; x < side; ++x)
+      pixels[y * side + x] =
+          qrcodegen_getModule(qr, x / scale - quietZone, y / scale - quietZone) ? 0 : 255;
+
+  XFILE::CFile file;
+  std::unique_ptr<spng_ctx, decltype(&spng_ctx_free)> png(spng_ctx_new(SPNG_CTX_ENCODER),
+                                                          spng_ctx_free);
+  spng_ihdr header{};
+  header.width = header.height = side;
+  header.bit_depth = 8;
+  header.color_type = SPNG_COLOR_TYPE_GRAYSCALE;
+  if (!png || !file.OpenForWrite(path, true))
+    return {};
+  auto write = [](spng_ctx*, void* output, void* data, size_t len)
+  {
+    return static_cast<XFILE::CFile*>(output)->Write(data, len) == static_cast<ssize_t>(len)
+               ? 0
+               : SPNG_IO_ERROR;
+  };
+  if (spng_set_png_stream(png.get(), write, &file) || spng_set_ihdr(png.get(), &header) ||
+      spng_encode_image(png.get(), pixels.data(), pixels.size(), SPNG_FMT_PNG,
+                        SPNG_ENCODE_FINALIZE))
+    return {};
+  return path;
+}
+} // namespace KODI::Xbox

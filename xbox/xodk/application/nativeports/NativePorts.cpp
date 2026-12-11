@@ -2,6 +2,7 @@
 #include "NativePorts.h"
 
 #include "../ftp/ftp_server.hpp"
+#include "../web/QRCode.h"
 #include "BundledCatalog.h"
 #include "Catalog.h"
 #include "FileItem.h"
@@ -9,6 +10,7 @@
 #include "URL.h"
 #include "dialogs/GUIDialogFileBrowser.h"
 #include "dialogs/GUIDialogProgress.h"
+#include "dialogs/GUIDialogTextViewer.h"
 #include "dialogs/GUIDialogYesNo.h"
 #include "filesystem/Directory.h"
 #include "filesystem/File.h"
@@ -514,6 +516,8 @@ void Discover(CFileItem& tile, const CFileItem& rom, const std::string& platform
     {
       tile.SetProperty("native.title", r.title);
       tile.SetProperty("native.rom", rom.GetPath());
+      tile.SetProperty("native.secondary", "Port requirements");
+      tile.SetProperty("native.versionlabel", r.versionLabel);
       if (match)
       {
         tile.SetProperty("native.available", true);
@@ -532,7 +536,7 @@ void RefreshStatus(CFileItem& tile)
   std::string badge, availability;
   if (playable.empty())
   {
-    badge = r->romSha1 ? "Native port available" : "Available to install";
+    badge = r->romSha1 ? "Xbox port available" : "Available to install";
     availability = "Available to install";
   }
   else if (NeedsUpdate(*r, tile))
@@ -541,6 +545,15 @@ void RefreshStatus(CFileItem& tile)
     badge = availability = "Game build required";
   else
     availability = "Installed";
+  if (r->romSha1)
+  {
+    const bool ready =
+        !playable.empty() && (!r->companion || IsXbe(InstalledFile(*r, r->companion)));
+    tile.SetProperty("native.ready", ready);
+    tile.SetProperty("native.secondary", ready ? "Change version" : "Set up port");
+  }
+  else
+    tile.SetProperty("native.primary", playable.empty() ? "Install and play" : "Play");
   tile.SetProperty("native.unmanaged",
                    r->packageRoot && !playable.empty() && ActiveHash(*r).empty());
   tile.SetProperty("native.availability", availability);
@@ -640,20 +653,19 @@ bool CheckForUpdates()
     return false;
   }
 }
-std::string Action(const CFileItem& tile)
+// Store the choice against the catalog title, independently of ROM filenames
+// and emulator-core preferences. Existing profiles default to the emulator.
+bool PrefersPort(const CFileItem& tile)
 {
-  const auto r = Selected(tile);
-  if (!r)
-    return {};
-  if (r->romSha1 && !RomMatches(*r, LocalPath(tile.GetProperty("native.rom").asString()), false))
-    return "Native port requirements";
-  if (r->packageRoot)
-    return Playable(*r, tile).empty() ? "Install and play" : "Play";
-  if (Playable(*r, tile).empty())
-    return "Set up native port";
-  if (r->companion && !IsXbe(InstalledFile(*r, r->companion)))
-    return "Launcher installed — game build required";
-  return "Play native";
+  auto r = Selected(tile);
+  return r && ReadSmall(fmt::format("special://profile/{}-version.txt", r->id), 16) == "port";
+}
+bool RememberVersion(const CFileItem& tile, bool port)
+{
+  auto r = Selected(tile);
+  return r && WriteAtomic(CSpecialProtocol::TranslatePath(
+                              fmt::format("special://profile/{}-version.txt", r->id)),
+                          port ? "port" : "emulator");
 }
 
 std::string Activate(const CFileItem& tile, bool update)
@@ -672,16 +684,56 @@ std::string Activate(const CFileItem& tile, bool update)
     bool installing = launcher.empty() || update;
     if (!installing && ActiveHash(*r) == r->zipSha256 && !LauncherMatches(*r, launcher))
       throw std::runtime_error("The installed executable failed verification.");
+    std::string source;
+    if (!update && r->companion && !IsXbe(InstalledFile(*r, r->companion)))
+    {
+      const auto dest = InstalledFile(*r, r->companion);
+      for (;;)
+      {
+        const auto answer = CGUIDialogYesNo::ShowAndGetInput(
+            "Set up port",
+            fmt::format("{} Your ROM is ready. Choose your privately built {} to continue.",
+                        r->description, r->companion),
+            "Back", "Choose game file", "How to build it", 0, CONTROL_YES_BUTTON);
+        if (answer == CGUIDialogYesNo::DIALOG_RESULT_CUSTOM)
+        {
+          auto* help = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogTextViewer>(
+              WINDOW_DIALOG_TEXT_VIEWER);
+          if (!help)
+            return {};
+          help->SetHeading("How to build it");
+          const auto qr =
+              WriteQRCode(r->instructions, fmt::format("special://temp/{}-build.png", r->id));
+          const auto steps = fmt::format("{}[CR][CR]You can also copy your build directly to {}.",
+                                         r->buildHelp, dest);
+          help->SetText(fmt::format("{}[CR][CR]{}", steps, r->instructions));
+          help->SetProperty("XboxGameCover", qr);
+          help->SetProperty("XboxGameDescription", "Scan for the build guide.[CR][CR]" + steps);
+          help->Open();
+          help->SetProperty("XboxGameCover", "");
+          help->SetProperty("XboxGameDescription", "");
+          continue;
+        }
+        if (answer != CGUIDialogYesNo::DIALOG_RESULT_YES)
+          return {};
+        VECSOURCES drives;
+        CServiceBroker::GetMediaManager().GetLocalDrives(drives, false);
+        if (!CGUIDialogFileBrowser::ShowAndGetFile(drives, ".xbe", "Choose game file", source))
+          return {};
+        if (!StringUtils::EqualsNoCase(URIUtils::GetFileName(source), r->companion) ||
+            !IsXbe(source))
+          throw std::runtime_error(fmt::format("Choose your locally built {}.", r->companion));
+        break;
+      }
+    }
     if (installing)
     {
-      auto message = fmt::format("Download {} ({}, {} bytes) from {}?", r->asset, r->tag,
-                                 r->zipSize, r->repository);
-      if (r->companion)
-        message +=
-            fmt::format(" You also need a privately built {} from your own ROM.", r->companion);
+      const auto message = fmt::format("Download {} ({}, {} bytes) from {}?", r->asset, r->tag,
+                                       r->zipSize, r->repository);
+      bool canceled = false;
       if (!CGUIDialogYesNo::ShowAndGetInput(
-              update ? "Update game" : (r->packageRoot ? "Install and play" : "Set up native port"),
-              message) ||
+              update ? "Update game" : (r->packageRoot ? "Install and play" : "Set up port"),
+              message, canceled, "Back", "Download", 0, CONTROL_YES_BUTTON) ||
           !Install(*r))
         return {};
       launcher = ManagedLauncher(*r, r->zipSha256);
@@ -691,32 +743,19 @@ std::string Activate(const CFileItem& tile, bool update)
         return {};
       }
     }
-    if (r->companion && !IsXbe(InstalledFile(*r, r->companion)))
+    if (!source.empty())
     {
-      const auto dest = InstalledFile(*r, r->companion);
-      if (!CGUIDialogYesNo::ShowAndGetInput(
-              "Launcher installed — game build required",
-              fmt::format(
-                  "Copy your privately built {} to {} or select it now. Open the file picker?",
-                  r->companion, dest)))
-        return {};
-      VECSOURCES drives;
-      CServiceBroker::GetMediaManager().GetLocalDrives(drives, false);
-      std::string source;
-      if (!CGUIDialogFileBrowser::ShowAndGetFile(drives, ".xbe", "Select your locally built game",
-                                                 source))
-        return {};
       Temporary staged{InstalledFile(*r, "companion.tmp")};
-      if (!StringUtils::EqualsNoCase(URIUtils::GetFileName(source), r->companion) ||
-          !IsXbe(source) || !CFile::Copy(source, staged.path) || !IsXbe(staged.path) ||
-          !Replace(staged.path, dest))
+      if (!CFile::Copy(source, staged.path) || !IsXbe(staged.path) ||
+          !Replace(staged.path, InstalledFile(*r, r->companion)))
         throw std::runtime_error("Could not install the selected private game build.");
-      installing = true;
     }
-    if (installing && !r->packageRoot)
+    if ((installing || !source.empty()) && !r->packageRoot)
     {
-      ShowOKDialogText("Native port", "Ready. Select Play native to open the launcher.");
-      return {};
+      bool canceled = false;
+      if (!CGUIDialogYesNo::ShowAndGetInput(r->title, "Your port is ready.", canceled, "Back",
+                                            "Start game", 0, CONTROL_YES_BUTTON))
+        return {};
     }
     if (r->romSetting)
     {
