@@ -13,31 +13,58 @@ function requestResult(request) {
     request.onerror = () => reject(request.error);
   });
 }
-if (!self.caches && self.indexedDB) {
+let database = Promise.resolve(null);
+if (self.indexedDB) {
   const open = indexedDB.open("kodi-play-voice-v1", 1);
   open.onupgradeneeded = () => open.result.createObjectStore("weights");
-  const database = requestResult(open).catch(() => null);
-  env.useCustomCache = true;
-  env.customCache = {
-    async match(key) {
-      const db = await database;
-      if (!db) return;
-      const bytes = await requestResult(db.transaction("weights").objectStore("weights").get(key));
-      if (bytes) return new Response(bytes);
-    },
-    async put(key, response) {
-      const db = await database;
-      if (!db) return;
-      const bytes = await response.arrayBuffer();
-      const tx = db.transaction("weights", "readwrite");
-      await requestResult(tx.objectStore("weights").put(bytes, key));
-    }
-  };
+  database = requestResult(open).catch(() => null);
 }
+const weights = {
+  "/voice-v1/flan/onnx/encoder_model_quantized.onnx":35759127,
+  "/voice-v1/flan/onnx/decoder_model_merged_quantized.onnx":59339331
+};
+let currentId, received = 0;
+async function fetchPart(url, expected) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error("Model file unavailable");
+  const part = new Uint8Array(await response.arrayBuffer());
+  if (part.length !== expected) throw Error("Incomplete model file");
+  return part;
+}
+env.useBrowserCache = false;
+env.useCustomCache = true;
+env.customCache = {
+  async match(key) {
+    if (!Object.hasOwn(weights, key)) return;
+    const db = await database;
+    const cached = db && await requestResult(db.transaction("weights").objectStore("weights").get(key)).catch(() => null);
+    if (cached?.byteLength === weights[key]) return new Response(cached);
+    const bytes = new Uint8Array(weights[key]);
+    const size = 2 * 1024 * 1024;
+    for (let offset = 0; offset < bytes.length; offset += size) {
+      const url = key.replace(/\.onnx$/, "." + String(offset / size).padStart(3, "0"));
+      const expected = Math.min(size, bytes.length - offset);
+      const part = await fetchPart(url, expected).catch(() => fetchPart(url, expected));
+      bytes.set(part, offset);
+      received += part.length;
+      self.postMessage({id:currentId, megabytes:Math.floor(received / 1000000)});
+    }
+    if (db) {
+      try {
+        const store = db.transaction("weights", "readwrite").objectStore("weights");
+        await requestResult(store.put(bytes.buffer, key));
+      } catch {} // Private browsing and full storage still allow this search.
+    }
+    return new Response(bytes);
+  },
+  async put() {} // Only the two large weight files need a persistent copy.
+};
 
 let load;
 self.onmessage = async ({data:{id, text}}) => {
   try {
+    currentId = id;
+    if (!load) received = 0;
     load ||= pipeline("text2text-generation", "flan").catch(error => {load = null; throw error;});
     const model = await load;
     self.postMessage({id, working:true});

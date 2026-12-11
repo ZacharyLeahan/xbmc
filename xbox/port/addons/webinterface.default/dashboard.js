@@ -260,7 +260,8 @@ function interpret(text) {
     };
     voiceWorker.onmessage = ({data}) => {
       if (data.id !== voiceId) return;
-      if (data.working) byId("voiceHint").textContent = "Finding the title…";
+      if (data.megabytes !== undefined) byId("voiceHint").textContent = "Loading the model… " + data.megabytes + " MB received";
+      else if (data.working) byId("voiceHint").textContent = "Finding the title…";
       else if (data.error) failed(data.error);
       else findGames(data.title);
     };
