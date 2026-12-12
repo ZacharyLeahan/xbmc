@@ -15,9 +15,12 @@
     <nav aria-label="Dashboard"></nav>
   </aside>
   <main>
-    <div class="titlebar"><h1 id="title">Play</h1><button id="findGames" aria-label="Search games" title="Search games" hidden><span class="magnifier" aria-hidden="true"></span></button></div>
+    <h1 id="title">Play</h1>
     <div id="collections" aria-label="Game collections" hidden></div>
-    <h2 id="heading">Recently played</h2>
+    <div class="collection-heading">
+      <h2 id="heading">Recently played</h2>
+      <button id="findGames" aria-label="Search games" title="Search games" hidden><span class="magnifier" aria-hidden="true"></span></button>
+    </div>
     <p id="status" role="status">Loading your library…</p>
     <div id="grid"></div>
     <div id="actions"></div>
