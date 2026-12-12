@@ -19,6 +19,7 @@
     <div id="collections" aria-label="Game collections" hidden></div>
     <div class="collection-heading">
       <h2 id="heading">Recently played</h2>
+      <div class="filterChips" id="wallFilters" aria-label="Active game filters"></div>
       <button id="findGames" aria-label="Search games" title="Search games" hidden><span class="magnifier" aria-hidden="true"></span></button>
     </div>
     <p id="status" role="status">Loading your library…</p>
@@ -29,6 +30,7 @@
   <dialog id="finder" aria-labelledby="searchHeading">
     <form id="findForm">
       <header><h2 id="searchHeading">Search games</h2><button type="button" id="closeFind">Close</button></header>
+      <div class="filterChips" id="draftFilters" aria-label="Selected game filters"></div>
       <div class="searchbox">
         <input id="findTitle" aria-label="Search games and library details" type="search" maxlength="100" enterkeyhint="search" autocomplete="off" placeholder="Title, console, publisher, year…">
         <button id="voice" type="button" aria-label="Dictate a search" title="Dictate a search">

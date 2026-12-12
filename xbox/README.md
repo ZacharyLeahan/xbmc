@@ -113,7 +113,7 @@ The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers
 
 ### Search from the phone dashboard
 
-In Play, tap the magnifying glass and type a game title, console, publisher, developer, genre or year. Suggestions are labeled by category and update as you type. Tap a suggestion or **Show on Xbox** to see the results on both screens. The microphone enters search text using supported on-device speech recognition or the phone keyboard’s dictation. Search uses the dashboard’s existing JSON-RPC connection.
+In Play, tap the magnifying glass and type a game title, console, publisher, developer, genre or year. Suggestions are labeled by category and update as you type. Tap a console or other attribute to add a filter chip. Keep typing to narrow those games, or tap **Show on Xbox**. Selecting a game title applies it with the existing chips. Tap a chip’s × to remove that filter. The microphone enters search text using supported on-device speech recognition or the phone keyboard’s dictation. Search uses the dashboard’s existing JSON-RPC connection.
 
 ### Remote MCP directly from the Xbox
 

@@ -4,12 +4,16 @@ const collections = {recent:"Recently played",all:"All games",get:"Get games"};
 const icons = {games:"games",movies:"movies",pictures:"pictures",favorites:"favourites",addons:"addons",weather:"weather"};
 let sections = [], active, collection, folders = [], generation = 0, requestId = 0, launching = false;
 const gamePages = new Map();
-let appliedSearch;
+let appliedSearch, draftSearch = [];
 const fieldLabels = {platform:"Console", year:"Year", publisher:"Publisher", developer:"Developer", genre:"Genre", title:"Game"};
 
+function filtersFor(selections) {
+  return Object.fromEntries(selections.map(({field, value}) =>
+    [field, field === "title" ? titleVariants(value) : [value]]));
+}
+
 async function searchPage(offset) {
-  const {field, value} = appliedSearch;
-  const filters = {[field]:field === "title" ? titleVariants(value) : [value]};
+  const filters = filtersFor(appliedSearch);
   const {games, total} = await rpc("Xbox.Games", {action:"show_results", filters, offset, limit:24});
   return {total,items:games.map(game => ({id:game.game_id,label:game.title,art:game.art}))};
 }
@@ -22,10 +26,27 @@ function titleVariants(text) {
   return [...new Set([title, title.replace(/[- ]/g,""), title.replace(/ /g,"-"), title.replace(/-/g," ")])].filter(Boolean);
 }
 
-function findGames(selection) {
-  appliedSearch = selection;
-  byId("finder").close();
+function applySearch(selections) {
+  appliedSearch = selections.slice();
+  if (finder.open) finder.close();
   if (location.hash === "#home/games/search") render(); else navigate("games","search");
+}
+
+function drawChips(container, selections, remove) {
+  container.replaceChildren();
+  for (const chip of selections) {
+    const label = fieldLabels[chip.field] + " · " + chip.value;
+    const control = button(label + " ×", () => remove(chip.field));
+    control.type = "button";
+    control.setAttribute("aria-label", "Remove " + label);
+    container.append(control);
+  }
+}
+
+function selectSuggestion(entry) {
+  draftSearch = [...draftSearch, {field:entry.field, value:entry.value}];
+  if (entry.field === "title") applySearch(draftSearch);
+  else refreshDraft();
 }
 
 function firstGamePage(list) {
@@ -166,7 +187,10 @@ async function render() {
   byId("findGames").hidden=active!=="games";
   document.title=selected.label+" \u00b7 Kodi";
   byId("title").textContent=selected.label;
-  byId("heading").textContent=collection==="search"?(appliedSearch.field === "title" ? appliedSearch.value : appliedSearch.value + " · " + fieldLabels[appliedSearch.field]):active==="games"?collections[collection]:active==="movies"?"Movies":"";
+  const chips = collection === "search" ? appliedSearch : [];
+  byId("heading").hidden = chips.length > 0;
+  byId("heading").textContent = active === "games" ? collections[collection] || "All games" : active === "movies" ? "Movies" : "";
+  drawChips(byId("wallFilters"), chips, field => applySearch(chips.filter(chip => chip.field !== field)));
   for (const b of document.querySelector("nav").children) {
     if (b.dataset.id===active) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
   }
@@ -236,6 +260,7 @@ function updateSearch() {
     const ranked = [];
     let hasTitle = false;
     for (const [field, entries] of Object.entries(searchIndex)) {
+      if (draftSearch.some(chip => chip.field === field)) continue;
       for (const {value, lower} of entries) {
         const match = field === "title" ? terms.some(term => lower.includes(term)) : lower.includes(needle);
         if (!match) continue;
@@ -252,7 +277,7 @@ function updateSearch() {
     if (hasTitle && !(defaultSelection.rank === 0 && defaultSelection.field !== "title"))
       defaultSelection = {field:"title", value:title};
     for (const entry of ranked.slice(0, 30)) {
-      const choice = button(entry.value, () => findGames(entry));
+      const choice = button(entry.value, () => selectSuggestion(entry));
       choice.type = "button";
       const kind = document.createElement("span");
       kind.className = "matchKind"; kind.textContent = fieldLabels[entry.field];
@@ -261,24 +286,33 @@ function updateSearch() {
   }
   list.replaceChildren(rows);
   list.scrollTop = 0;
-  byId("showMatches").disabled = !defaultSelection;
+  byId("showMatches").disabled = query ? !defaultSelection : !draftSearch.length && !(collection === "search" && appliedSearch.length);
   byId("matchCount").textContent = !searchIndex ? "Loading search…" : !query ? "" :
     count ? count + (count === 1 ? " suggestion" : " suggestions") : "No matches";
 }
 findInput.oninput = updateSearch;
-byId("findGames").onclick = async () => {
-  const session = ++searchSession;
-  findInput.value = collection === "search" ? appliedSearch.value : "";
+byId("findGames").onclick = () => {
+  draftSearch = collection === "search" ? appliedSearch.slice() : [];
   byId("voiceHint").textContent = "";
-  searchIndex = null;
   positionFinder();
   finder.showModal();
   window.visualViewport?.addEventListener("resize", positionFinder);
   window.visualViewport?.addEventListener("scroll", positionFinder);
+  refreshDraft();
+};
+
+async function refreshDraft() {
+  const session = ++searchSession;
+  searchIndex = null;
+  findInput.value = "";
+  drawChips(byId("draftFilters"), draftSearch, field => {
+    draftSearch = draftSearch.filter(chip => chip.field !== field);
+    refreshDraft();
+  });
   findInput.focus();
   updateSearch();
   try {
-    const index = await rpc("Xbox.Games", {action:"search_index"});
+    const index = await rpc("Xbox.Games", {action:"search_index", filters:filtersFor(draftSearch)});
     if (session !== searchSession) return;
     searchIndex = Object.fromEntries(Object.keys(fieldLabels).map(field =>
       [field, [...new Set(index[field])].map(value => ({value, lower:value.toLowerCase()}))]));
@@ -286,7 +320,7 @@ byId("findGames").onclick = async () => {
   } catch (error) {
     if (session === searchSession) byId("matchCount").textContent = errorMessage(error);
   }
-};
+}
 byId("closeFind").onclick = () => finder.close();
 finder.onclose = () => {
   ++searchSession;
@@ -298,7 +332,8 @@ finder.onclose = () => {
 };
 byId("findForm").onsubmit = event => {
   event.preventDefault();
-  if (defaultSelection) findGames(defaultSelection);
+  if (!byId("showMatches").disabled)
+    applySearch(defaultSelection ? [...draftSearch, defaultSelection] : draftSearch);
 };
 byId("voice").onclick = () => {
   if (recognition) {recognition.stop(); return;}

@@ -44,6 +44,10 @@ dialog h2{margin:0}
   margin:16px 0 12px;background:#162a35;border-bottom:1px solid #354955
 }
 .collection-heading:has(#findGames:not([hidden])) h2{margin:0;min-width:0;overflow-wrap:anywhere}
+.filterChips{display:flex;gap:6px;align-items:center;min-width:0;overflow-x:auto}
+.filterChips:empty{display:none}
+.filterChips button{flex:none;border-radius:18px;padding:6px 10px;background:#234352}
+#draftFilters{flex:none;margin-top:8px}
 .collection-heading #findGames{flex:none;background:transparent;border-color:transparent}
 main:has(#collections:not([hidden])) .card{scroll-margin-top:56px}
 #findGames,#voice{width:44px;height:44px;display:inline-grid;place-items:center;padding:0}
