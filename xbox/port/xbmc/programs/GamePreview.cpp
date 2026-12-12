@@ -147,6 +147,8 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
     m_path = item->GetPath();
     m_since = Clock::now();
   }
+  if (m_frames && m_frames->ended)
+    m_texture.reset();
   if (!m_frames && (immediate || Clock::now() - m_since >= std::chrono::milliseconds(1200)))
   {
     if (m_worker.valid() && m_worker.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
@@ -179,6 +181,10 @@ void CGamePreview::Focus(const CFileItem* item, bool immediate)
             if (!shared.empty() && std::find(paths.begin(), paths.end(), shared) == paths.end())
               Decode({shared}, frames);
           }
+          // The wall returns to cover art at EOF. Drop the last CPU frame even
+          // if focus stays on this tile or the finished future is kept alive.
+          std::lock_guard<std::mutex> lock(frames->mutex);
+          std::vector<uint8_t>().swap(frames->pixels);
           frames->ended = true;
         });
   }
@@ -228,7 +234,7 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
     const double step = std::isfinite(fps) && fps >= 1 && fps <= 120 ? 1.0 / fps : 1.0 / 30;
     double last = -step, first = NAN, lastShown = -1;
     Clock::time_point start;
-    std::vector<uint8_t> pixels(width * height * 4);
+    std::vector<uint8_t> pixels(probe ? 0 : width * height * 4);
     bool eof = false;
     while (!frames->cancel)
     {
@@ -291,9 +297,10 @@ void CGamePreview::Decode(const std::vector<std::string>& paths, const std::shar
 
 bool CGamePreview::Draw(const std::string& path, const CRect& bounds)
 {
-  if (!m_frames || path != m_path || m_frames->ended) return false;
+  if (!m_frames || path != m_path) return false;
   {
     std::lock_guard<std::mutex> lock(m_frames->mutex);
+    if (m_frames->ended) return false;
     if (m_frames->serial != m_serial)
     {
       if (!m_texture) m_texture = CTexture::CreateTexture();

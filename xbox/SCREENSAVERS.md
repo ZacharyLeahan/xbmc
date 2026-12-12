@@ -10,11 +10,17 @@ Omega calls the idle setting **Screensaver mode**. For music playback, its Engli
 
 ### Play an MP3 with Stereo levels
 
-Choose **Settings → Player → Music → Visualisation → Stereo levels**, then enable **Settings → Media → Music → Switch to visualisation on playback**. Open a local MP3 from **Settings → File manager**. The upper bar follows the left channel and the lower bar follows the right. Back returns to browsing while the song continues. Turn off the automatic switch to stay in the browser when starting a song. Music can stay hidden on Home.
+Choose **Settings → Player → Music → Visualisation → Stereo levels**, then enable **Settings → Media → Music → Switch to visualisation on playback**. Open **Listen** on Home and select an MP3. The upper bar follows the left channel and the lower bar follows the right. Back returns to browsing while the song continues. Turn off the automatic switch to stay in the browser when starting a song. The phone dashboard also has a Listen section. Select a track there to play it on the Xbox. During playback, choose **Show on TV** to open the Xbox now-playing screen.
 
 To play an album, open an M3U playlist containing one MP3 path per line. The entries can point to files on the Xbox or to MP3 URLs on a LAN HTTP server that supplies the file length and supports byte ranges. Playback advances to the next track when the current one finishes.
 
 **Stereo levels** is built into the Xbox player. The port reads MP3 files with dr_mp3 and sends stereo PCM to SDL. The meters use the same samples delivered to the audio device. [Xbox decoder](port/xbmc/cores/XboxMusic.cpp) · [Credits](LICENSE-CREDITS.md#local-music-playback)
+
+### Physical music visualisation checks
+
+A 128 MiB Xbox played a 48-second stereo MP3 fixture. Its successive six-second sections included left-only, right-only, both channels and silence. A Cam Link recorded the picture and both HDMI audio channels. The upper meter lit for left-only audio, the lower for right-only, and both for stereo. Pause cleared both bars and silenced the output. Resume restored the bars and sound. During encoded silence both bars cleared. Back returned to browsing while the track continued. With automatic switching off, playback stayed at Home. With the visualisation set to None, forcing the music screen showed neither bar during the loud stereo section.
+
+For the navigation-sound check, five alternating Down/Up commands were sent during the same silent passage. With **Only when playback stopped** selected, all five stayed silent. With **Always** selected, all five produced a click in the HDMI recording. Both runs used the same fixture, decoder and sound pack. The idle-only run also produced cursor sounds after the player stopped.
 
 ## Effects and source credits
 

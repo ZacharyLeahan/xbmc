@@ -442,3 +442,7 @@ msgstr ""
 msgctxt "#39663"
 msgid "Choose a movie folder. Your Xbox will look up the titles and add posters to Watch."
 msgstr ""
+
+msgctxt "#39664"
+msgid "Listen"
+msgstr ""

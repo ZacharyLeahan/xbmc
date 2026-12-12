@@ -1,7 +1,7 @@
 "use strict";
 const byId = id => document.getElementById(id);
 const collections = {recent:"Recently played",all:"All games",get:"Get games"};
-const icons = {games:"games",movies:"movies",pictures:"pictures",favorites:"favourites",addons:"addons",weather:"weather"};
+const icons = {games:"games",movies:"movies",music:"music",pictures:"pictures",favorites:"favourites",addons:"addons",weather:"weather"};
 let sections = [], active, collection, folders = [], generation = 0, requestId = 0, launching = false;
 const gamePages = new Map();
 let appliedSearch, draftSearch = [];
@@ -133,7 +133,8 @@ async function play(item, tile) {
 async function page(offset, version) {
   const movies=active==="movies";
   const pictures=active==="pictures";
-  const response= pictures ? await rpc("Xbox.HomePictures",{folders,offset}) : movies ?
+  const music=active==="music";
+  const response= music ? await rpc("Xbox.HomeMusic",{folders,offset}) : pictures ? await rpc("Xbox.HomePictures",{folders,offset}) : movies ?
     await rpc("VideoLibrary.GetMovies",{limits:{start:offset,end:offset+24},sort:{method:"title",order:"ascending"}}) :
     collection === "search" ? await searchPage(offset) :
     offset === 0 && collection !== "get" ? await firstGamePage(collection) :
@@ -142,9 +143,18 @@ async function page(offset, version) {
   const rows=movies?response.movies:response.items;
   const total=movies?response.limits.total:response.total;
   for (const row of rows) {
-    if (pictures) {
-      const tile=card(row.label,row.art,"pictures",row.folder?"Folder":"",()=>{
-        if (row.folder) location.hash="home/pictures/"+[...folders,row.id].join("/");
+    if (pictures || music) {
+      const section=active;
+      const tile=card(row.label,row.art,section,row.folder?"Folder":"",async()=>{
+        if (row.folder) location.hash="home/"+section+"/"+[...folders,row.id].join("/");
+        else if (music) {
+          status("Opening "+row.label+" on the Xbox\u2026");
+          try {
+            await rpc("Xbox.HomeMusic",{folders,play:row.id});
+            if (version===generation) await musicControls(version, true);
+          }
+          catch (e) {if (version===generation) status(errorMessage(e));}
+        }
         else {byId("photoImage").src="/image/"+row.art;byId("photoImage").alt=row.label;byId("photo").showModal();}
       });
       byId("grid").append(tile);
@@ -153,7 +163,7 @@ async function page(offset, version) {
     byId("grid").append(movies ? card(row.label,row.thumbnail,"movies","",null,"/chorus.html#movie/"+row.movieid) :
       card(row.label,row.art,"games",row.badge,event=>play(row,event.currentTarget)));
   }
-  status(total ? "" : pictures ? (folders.length?"This folder has no pictures.":"No picture sources are configured on this Xbox.") : movies ? "Your movie library is empty." : collection==="recent" ?
+  status(total ? "" : music ? (folders.length?"This folder has no MP3 tracks.":"Add a music source in Listen on your Xbox.") : pictures ? (folders.length?"This folder has no pictures.":"No picture sources are configured on this Xbox.") : movies ? "Your movie library is empty." : collection==="recent" ?
     "Games you play on this Xbox will appear here." : collection==="get" ?
     "No catalog games are available for this Xbox library." : collection==="search" ? "No matching games on this Xbox." : "Your game library is empty.");
   byId("actions").replaceChildren();
@@ -164,9 +174,10 @@ async function page(offset, version) {
     });
     byId("actions").append(more);
   }
-  if (pictures && folders.length)
-    byId("actions").append(button("Up one folder",()=>{location.hash=["home","pictures",...folders.slice(0,-1)].join("/");}));
+  if ((pictures || music) && folders.length)
+    byId("actions").append(button("Up one folder",()=>{location.hash=["home",active,...folders.slice(0,-1)].join("/");}));
   if (movies) byId("actions").append(link("Movie library in Chorus2","/chorus.html#movies"));
+  if (music) await musicControls(version);
   if (active === "games" && collection === "recent" && !offset) {
     firstGamePage("all").then(result => {
       if (version !== generation) return;
@@ -176,10 +187,40 @@ async function page(offset, version) {
     }).catch(() => {}); // A tap retries a failed prefetch.
   }
 }
+async function musicControls(version, starting=false) {
+  for (let attempt=0; ; ++attempt) {
+    const players=await rpc("Player.GetActivePlayers");
+    if (version!==generation) return;
+    if (players.some(player=>player.type==="audio")) break;
+    if (!starting) return;
+    if (attempt===8) {status("Playback hasn't started. Check your Xbox.");return;}
+    await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  const properties=await rpc("Player.GetProperties",{playerid:0});
+  if (version!==generation) return;
+  if (starting) status("Playing on the Xbox.");
+  byId("musicControls")?.remove();
+  const controls=document.createElement("span");
+  controls.id="musicControls";
+  const pause=button(properties.speed?"Pause":"Resume",async()=>{
+    try {
+      const result=await rpc("Player.PlayPause",{playerid:0});
+      pause.textContent=result.speed?"Pause":"Resume";
+    } catch(e) {status(errorMessage(e));}
+  });
+  controls.append(pause,button("Stop",async()=>{
+    try {await rpc("Player.Stop",{playerid:0});controls.remove();status("");}
+    catch(e) {status(errorMessage(e));}
+  }),button("Show on TV",async()=>{
+    try {await rpc("GUI.SetFullscreen",{fullscreen:true});}
+    catch(e) {status(errorMessage(e));}
+  }));
+  byId("actions").append(controls);
+}
 async function render() {
   const version=++generation;
   const [,section,...parts]=location.hash.slice(1).split("/");
-  const list=parts[0];folders=section==="pictures"?parts:[];
+  const list=parts[0];folders=(section==="pictures" || section==="music")?parts:[];
   const selected=sections.find(s=>s.id===section) || sections[0];
   if (!selected) {status("No Home sections are enabled in Kodi.");return;}
   active=selected.id;collection=Object.prototype.hasOwnProperty.call(collections,list)?list:"recent";
@@ -197,7 +238,7 @@ async function render() {
   byId("collections").hidden=active!=="games";
   for (const tab of byId("collections").children) tab.setAttribute("aria-pressed",String(tab.dataset.list===collection));
   byId("grid").replaceChildren(); byId("actions").replaceChildren();
-  if (active==="games" || active==="movies" || active==="pictures") {
+  if (active==="games" || active==="movies" || active==="pictures" || active==="music") {
     status("Loading your library\u2026");
     try {await page(0,version);} catch(e){if(version===generation){status(errorMessage(e));byId("actions").append(button("Try again",render));}}
   } else if (active==="favorites") {

@@ -959,6 +959,16 @@
 						</item>
 
 						<item>
+							<label>$LOCALIZE[39664]</label>
+							<onclick condition="Library.HasContent(music)">ActivateWindow(Music,root,return)</onclick>
+							<onclick condition="!Library.HasContent(music)">ActivateWindow(Music,files,return)</onclick>
+							<property name="menu_id">$NUMBER[7000]</property>
+							<thumb>icons/sidemenu/music.png</thumb>
+							<property name="id">music</property>
+							<visible>!Skin.HasSetting(HomeMenuNoMusicButton)</visible>
+						</item>
+
+						<item>
 							<label>$LOCALIZE[39661]</label>
 							<onclick>ActivateWindow(Pictures,sources://pictures/,return)</onclick>
 							<property name="menu_id">$NUMBER[4000]</property>

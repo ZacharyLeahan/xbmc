@@ -60,6 +60,10 @@ Kodi opened its own ngrok SSH tunnel. Over public HTTPS, the Python MCP client d
 
 On the physical Xbox’s Visualisation screen, controller A paused and resumed the first LAN track. D-pad Up advanced to the second track early. The HDMI recording contained five seconds of 440 Hz, twelve seconds of silence, another second of 440 Hz, then 880 Hz. The LAN host received a request for the second MP3 during the skip. On a 128 MiB xemu guest, frame captures also showed the upper and lower meters responding to their respective channels and clearing during silence. With automatic visualisation enabled, Back returned to Home during playback. With it disabled, the song started in the browser. [Playback instructions](SCREENSAVERS.md#play-an-mp3-with-stereo-levels)
 
+**Listen on Xbox and phone.** Listen appears between Watch and Photos. It opens the music library when populated and the music file browser otherwise. The master profile can browse an existing `F:\Music` when it has no configured music sources. The phone browses configured music folders and starts MP3s on the Xbox. Controller selection and phone play, pause, resume and Stop were verified with Kimiko Ishizaka’s CC0 recording of Bach’s *Aria*. The track is in the console’s Open Goldberg Variations folder. A mobile-size Chromium session opened Listen on the installed dashboard and used Show on TV to open Now playing. Both level meters rendered during the track. The same session returned to the parent folder and opened Photos, Watch and Play. [Recording and licence](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_01_Aria.ogg)
+
+**Visualisations.** The physical HDMI tests cover Stereo levels, None, pause/resume, stereo channel separation and navigation sounds while music plays. MilkDrop and MilkDrop 2 still require an Xbox implementation for this fork. [Test results](SCREENSAVERS.md#physical-music-visualisation-checks)
+
 ## Startup
 
 **➕ Xbox build identification.** The packaged splash shows the upstream Omega version and the fork commit ID and subject. The generated image matched the copy read back from the test Xbox. Its appearance during boot still needs a Cam Link capture. [Splash generator](tools/build_splash.py)
@@ -68,11 +72,11 @@ On the physical Xbox’s Visualisation screen, controller A paused and resumed t
 
 ✅ **Controller navigation sounds.** The Xbox reads the action bindings and WAV files from Team Kodi’s [default Omega sound pack](https://github.com/xbmc/xbmc/tree/21.3-Omega/addons/resource.uisounds.kodi). Six alternating Down and Up presses on a retail Xbox produced six cursor sounds in a Cam Link HDMI audio capture. Window transitions and sound settings during movie playback still need a hardware check.
 
-**🟡 Controller reconnection.** XODK Omega recognized three controller reattachments in xemu, including recovery from an empty USB controller list. Menu navigation after reconnection and a matched Windows controller run remain unverified. [Xbox test sequence](KODI4XBOX-PARITY.md#open-issues-and-the-original-projects-stability-concerns)
+**🟡 Controller reconnection.** XODK Omega recognized three controller reattachments in xemu, including recovery from an empty USB controller list. The physical Xbox recovered from last-controller removal during a trigger hold and moved one row on fresh input. Omega also started from Redux with all four pads detached. A newly attached pad moved Home focus from Play to Watch. A matched Windows controller run remains unverified. [Xbox test sequence](KODI4XBOX-PARITY.md#open-issues-and-the-original-projects-stability-concerns)
 
 ## Movies
 
-The LAN feature reached natural EOF on a physical 128 MiB Xbox. Repeated Stop remains partial after a freeze on the 22nd cycle and an operator-ended repeat with two completed cycles. A separate MPEG-1 to MP3 check passed with the RGBA frame allocation released on close. [Stop and memory results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox)
+The LAN feature reached natural EOF on a physical 128 MiB Xbox. The original long run froze on cycle 22. A later bounded 720p transition test returned Home after 30/30 Stops. A separate run completed 26/26 LAN movie seek and Stop cycles with album playback and Games navigation between movies. A separate MPEG-1 to MP3 check passed with the RGBA frame allocation released on close. [Stop and memory results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox)
 
 | Status | Windows Omega workflow | Original Xbox result | Confidence and next check |
 | --- | --- | --- | --- |

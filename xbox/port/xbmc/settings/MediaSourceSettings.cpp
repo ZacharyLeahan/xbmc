@@ -11,6 +11,7 @@
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "Util.h"
+#include "filesystem/Directory.h"
 #include "media/MediaLockState.h"
 #include "profiles/ProfileManager.h"
 #include "settings/SettingsComponent.h"
@@ -67,7 +68,19 @@ void CMediaSourceSettings::OnSettingsUnloaded()
 
 bool CMediaSourceSettings::Load()
 {
-  return Load(GetSourcesFile());
+  const auto file = GetSourcesFile();
+  const bool loaded = Load(file);
+  // Older dashboards keep albums here even when this profile has no music sources.
+  if (m_musicSources.empty() && CServiceBroker::GetSettingsComponent()->GetProfileManager()->IsMasterProfile() &&
+      (loaded || !CFileUtils::Exists(file)) &&
+      XFILE::CDirectory::Exists("F:\\Music\\"))
+  {
+    CMediaSource music;
+    music.FromNameAndPaths("music", "F:\\Music", {"F:\\Music\\"});
+    music.m_ignore = true;
+    m_musicSources.push_back(music);
+  }
+  return loaded;
 }
 
 bool CMediaSourceSettings::Load(const std::string& file)

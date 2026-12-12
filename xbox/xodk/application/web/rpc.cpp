@@ -12,6 +12,7 @@
 #include "platform/xbox/filesystem/SnesLibrary.h"
 #include "utils/XBMCTinyXML.h"
 #include "utils/Crc32.h"
+#include "utils/StringUtils.h"
 #include <mutex>
 #include "McpDepth.h"
 #include "guilib/JpegIO.h"
@@ -291,13 +292,13 @@ Json HomeFavourites(const Json& args)
   return rows;
 }
 
-Json HomePictures(const Json& args)
+Json HomeMediaFiles(const Json& args, bool music)
 {
   const auto folders = args.value("folders", std::vector<std::string>{});
   const int offset = args.value("offset", 0);
   if (folders.size() > 32 || offset < 0) throw -32602;
   CFileItemList items;
-  const auto sources = CMediaSourceSettings::GetInstance().GetSources("pictures");
+  const auto sources = CMediaSourceSettings::GetInstance().GetSources(music ? "music" : "pictures");
   if (sources)
     for (const auto& source : *sources)
       if (source.m_iHasLock != LOCK_STATE_LOCKED) items.Add(std::make_shared<CFileItem>(source));
@@ -311,19 +312,32 @@ Json HomePictures(const Json& args)
     if (it == items.end()) throw -32602;
     const auto path = (*it)->GetPath();
     items.Clear();
-    if (!XFILE::CDirectory::GetDirectory(path, items, ".jpg|.jpeg|.png|.gif|.webp",
+    if (!XFILE::CDirectory::GetDirectory(path, items, music ? ".mp3" : ".jpg|.jpeg|.png|.gif|.webp",
                                          XFILE::DIR_FLAG_NO_FILE_DIRS)) throw -32603;
   }
   items.Sort(SortByLabel, SortOrderAscending);
   Json rows = Json::array();
+  const auto play = music ? args.value("play", std::string{}) : std::string{};
   int count = 0;
   for (const auto& item : items)
   {
-    if (item->IsParentFolder() || (!item->m_bIsFolder && !item->IsPicture())) continue;
+    if (item->IsParentFolder()) continue;
+    if (!item->m_bIsFolder && !(music ? StringUtils::EndsWithNoCase(item->GetPath(), ".mp3") : item->IsPicture()))
+      continue;
+    if (!play.empty())
+    {
+      if (!item->m_bIsFolder && std::to_string(Crc32::Compute(item->GetPath())) == play)
+      {
+        CServiceBroker::GetAppMessenger()->PostMsg(TMSG_MEDIA_PLAY, 0, 0, new CFileItem(*item));
+        return "OK";
+      }
+      continue;
+    }
     if (count++ < offset || rows.size() >= 24) continue;
     rows.push_back({{"id",std::to_string(Crc32::Compute(item->GetPath()))},{"label",item->GetLabel()},
-                    {"folder",item->m_bIsFolder},{"art",item->m_bIsFolder ? "" : ArtToken(item->GetPath())}});
+                    {"folder",item->m_bIsFolder},{"art",(music || item->m_bIsFolder) ? "" : ArtToken(item->GetPath())}});
   }
+  if (!play.empty()) throw -32602;
   return {{"items",rows},{"total",count}};
 }
 
@@ -386,7 +400,8 @@ Json Methods(const std::string& method, const Json& args)
   if (method.rfind("Input.", 0) == 0)
     return Input(method, args);
   if (method == "Xbox.HomeFavourites") return HomeFavourites(args);
-  if (method == "Xbox.HomePictures") return HomePictures(args);
+  if (method == "Xbox.HomePictures") return HomeMediaFiles(args, false);
+  if (method == "Xbox.HomeMusic") return HomeMediaFiles(args, true);
   if (method == "Xbox.HomeSections") return HomeSections();
   if (method == "Xbox.OpenHomeSection") return HomeSections(args.at("id").get<std::string>());
   if (method == "Xbox.HomeGames" || method == "Xbox.PlayHomeGame")
@@ -467,6 +482,8 @@ Json Methods(const std::string& method, const Json& args)
   if (method == "Player.GetActivePlayers")
   {
     Json active = Json::array();
+    if (player->IsPlayingAudio())
+      active.push_back({{"playerid", 0}, {"type", "audio"}, {"playertype", "internal"}});
     if (player->IsPlayingVideo())
       active.push_back({{"playerid", 1}, {"type", "video"}, {"playertype", "internal"}});
     return active;
@@ -550,11 +567,17 @@ Json Methods(const std::string& method, const Json& args)
       throw -32603;
     return "OK";
   }
-  if (method == "Player.PlayPause" || method == "Player.GetItem" ||
+  if (method == "Player.PlayPause" || method == "Player.Stop" || method == "Player.GetItem" ||
       method == "Player.GetProperties")
   {
-    if (Arg(args, "playerid", 0) != 1 || !player->IsPlayingVideo())
+    const auto id = Arg(args, "playerid", 0);
+    if (!(id == 0 && player->IsPlayingAudio()) && !(id == 1 && player->IsPlayingVideo()))
       throw -32602;
+    if (method == "Player.Stop")
+    {
+      CServiceBroker::GetAppMessenger()->PostMsg(TMSG_MEDIA_STOP, id.get<int>());
+      return "OK";
+    }
     if (method == "Player.PlayPause")
     {
       auto play = Arg(args, "play", 1, "toggle");
@@ -572,7 +595,7 @@ Json Methods(const std::string& method, const Json& args)
       return {{"item", {{"type", "file"}, {"label", item.GetLabel()}}}};
     }
     auto now = player->GetTime(), total = player->GetTotalTime();
-    return {{"playlistid", 1},
+    return {{"playlistid", id},
             {"speed", player->IsPaused() ? 0 : 1},
             {"position", playlists.GetCurrentItemIdx()},
             {"time", Clock(now)},
