@@ -72,6 +72,8 @@ On the physical Xbox’s Visualisation screen, controller A paused and resumed t
 
 ## Movies
 
+The LAN feature reached natural EOF on a physical 128 MiB Xbox. Repeated Stop remains partial after a freeze on the 22nd cycle and an operator-ended repeat with two completed cycles. A separate MPEG-1 to MP3 check passed with the RGBA frame allocation released on close. [Stop and memory results](tools/gui-parity/RESULTS.md#stop-timing-on-the-physical-xbox)
+
 | Status | Windows Omega workflow | Original Xbox result | Confidence and next check |
 | --- | --- | --- | --- |
 | **✅ Covered** | Movies → Titles | Both systems displayed the same movie poster, plot and selected row. Windows was captured at 1920×1080 and the physical Xbox at 1280×720, 60 Hz. At matched display proportions the poster geometry and column edges lined up. | Physical comparison. Reload Estuary after changing desktop resolution before comparing layout. |

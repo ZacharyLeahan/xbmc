@@ -4,11 +4,30 @@ Redux is the reference for controller navigation and launch behavior. Omega serv
 
 ✅ Covered · 🟡 Partial · ⛔ Blocked by an observed failure · ⬜ Open · 🔍 Unverified · ➕ Fork addition relative to the reviewed reference. Status applies to the named workflow on this fork. Each row identifies the evidence or the check still needed.
 
-**🟡 Partial · Repeated Games wall previews.** On Omega’s 966-entry wall, both the cover-only and preview runs returned to Home 30 times in 64 MiB xemu. Typical Home free RAM ended 772 KiB lower with previews. A matched Redux run would be needed for a dashboard comparison. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
+**🟡 Partial · Repeated Games wall previews.** On Omega’s 966-entry wall, both the cover-only and preview runs returned to Home 30 times in 64 MiB xemu. In cycles 26–30 the preview arm had 772 KiB less free RAM at Home than the cover-only arm. Within the preview run the median fell 128 KiB from cycles 6–10 to cycles 26–30. Texture storage returned to the same Home baseline in both arms. A matched Redux run would be needed for a dashboard comparison. [64 MiB xemu preview results](tools/preview-memory/RESULTS.md)
 
 🔍 **TV episode progress on Omega.** Movie playback evidence does not establish that two episodes retain independent bookmarks and watched flags. The [TV Shows acceptance test](OMEGA-PARITY.md#tv-shows-library) compares with Windows Omega first. A matched Redux run remains open.
 
 Kodi can serve Chorus2 to an authorized phone away from home while Kodi is the running title. Launching another XBE ends that session. [Remote browser evidence](OMEGA-PARITY.md#chorus2-over-tailscale)
+
+## December 11, 2026 tracker and hardware check
+
+The [Xodi 5.0 tracker](https://github.com/antonic901/xbmc4xbox-redux/issues/224) still lists navigation sounds during music, soundtrack management, FTP replacement, branding and additional visualizations/screensavers. The Redux tracker also includes a [WolfSSL certificate-loading hang](https://github.com/antonic901/xbmc4xbox-redux/issues/258) and [contribution policy](https://github.com/antonic901/xbmc4xbox-redux/issues/255). For Omega, stalled artwork or a stalled catalog fetch is a relevant user-visible symptom. The Redux ticket identifies a specific DLL-loader path, so diagnosing the same cause here requires evidence from Omega.
+
+On the physical Xbox, a PC on the LAN posted the phone dashboard's read-only `Xbox.Games` / `search_index` request to Kodi. The first request in this session took 2,370 ms for the full index. Five subsequent alternating pairs gave the following results, timed through receipt of the entire response body.
+
+| Filter | Title suggestions | JSON bytes | Warm median | Warm range |
+| --- | ---: | ---: | ---: | ---: |
+| All platforms | 6,780 | 173,582 | 315 ms | 258–372 ms |
+| Super Nintendo | 1,102 | 34,249 | 160 ms | 141–198 ms |
+
+Browser parsing, painting and controller-to-screen latency need separate measurements. The first full-index request is a candidate for improving time to the first suggestion.
+
+## December 12 parity review
+
+For music, the closest outstanding Xodi comparison is navigation sounds during a playing album. Local and LAN album playback, track advance and navigation have hardware evidence. A matched audio recording while navigating is still needed to evaluate mixing. Soundtrack management and additional visualizations are separate open items in the [Xodi release tracker](https://github.com/antonic901/xbmc4xbox-redux/issues/224).
+
+The fresh issue review also found [trainer heap release](https://github.com/antonic901/xbmc4xbox-redux/issues/229), [legacy system labels](https://github.com/antonic901/xbmc4xbox-redux/issues/268), [presence integration](https://github.com/antonic901/xbmc4xbox-redux/issues/267), [SQLite](https://github.com/antonic901/xbmc4xbox-redux/issues/233), [library build cleanup](https://github.com/antonic901/xbmc4xbox-redux/issues/269) and [formatting CI](https://github.com/antonic901/xbmc4xbox-redux/issues/228). The trainer ticket concerns Redux's trainer loader. Omega's open Games memory measurement concerns artwork and previews.
 
 ## What this fork adds beyond XBMC4Xbox Redux
 
@@ -24,7 +43,7 @@ Kodi can serve Chorus2 to an authorized phone away from home while Kodi is the r
 
 | Status | Redux workflow | Where Omega stands | Remaining work |
 | --- | --- | --- | --- |
-| **🟡 Partial** | Stop one movie and immediately start another | Redux clears the renderer stop flag in `PreInit` so the next movie observes its presentation wait. That fix motivated Omega’s A → B → A test. Ten cycles passed in each of SD and 720p xemu. Earlier physical testing passed in SD. | Omega also exposed a separate XODK memory-release bug. Physical 720p transitions and the stock/patched SDK comparison remain open. The Redux source change provides no per-stop memory benchmark. [Redux fix](https://github.com/antonic901/xbmc4xbox-redux/commit/152a0df2eef30c6a2e5ccff5cee8b4a6adfe79cb) · [Omega measurements](KODI4XBOX-PARITY.md#movie-transitions-and-lan-playback) |
+| **🟡 Partial** | Stop one movie and immediately start another | Redux clears the renderer stop flag in `PreInit` so the next movie observes its presentation wait. That fix motivated Omega’s A → B → A test. Ten cycles passed in each of SD and 720p xemu. Earlier physical testing passed in SD. | A matched physical SD run with stock and patched XODK completed 30 stops per build. Both ended at 71,752 KiB free. The separate page-release probe demonstrated the SDK defect and verified the override. One 720p A → B → A sequence also passed on the physical Xbox. Repeated 720p transitions and longer Stop reliability remain open. [Matched hardware results](tools/xodk-hardware/RESULTS.md#repeated-movie-stops) The Redux source change provides no per-stop memory benchmark. [Redux fix](https://github.com/antonic901/xbmc4xbox-redux/commit/152a0df2eef30c6a2e5ccff5cee8b4a6adfe79cb) · [Omega measurements](KODI4XBOX-PARITY.md#movie-transitions-and-lan-playback) |
 | **✅ Covered** | Audible feedback while navigating menus | Six controller moves produced six cursor sounds over HDMI on the retail Xbox. | The sound and action bindings come from [upstream Kodi Omega](OMEGA-PARITY.md#menu-navigation). |
 | **✅ Covered** | Browse games by cover and launch with the controller | A retail Xbox opened All Games and the platform collections. Trigger scrolling was exercised in each collection. One native Xbox game launched from its cover. | The sweep sampled visible titles in each collection. Original covers, game screenshots and labeled homebrew cards are distinguished in the [artwork guide](GAMES-ARTWORK.md). |
 | **✅ Covered** | See the current letter while scrolling alphabetically | Redux Estuary displays the selected item’s sort letter in its header. Omega uses that Kodi value in a badge on the right edge. The retail capture showed a digit followed by A, B and C, and the badge cleared between holds. [Redux skin control](https://github.com/antonic901/xbmc4xbox-redux/blob/8d587df1f0df297c991e298893198197a4cf5c1e/addons/skin.estuary/xml/Includes.xml#L1079-L1092) | A matched Redux test of trigger speed and stopping distance remains open. [Omega measurements](OMEGA-PARITY.md#games-and-estuary) |

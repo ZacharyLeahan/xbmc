@@ -93,6 +93,10 @@ On December 12 an instrumented build ran an accelerated movie, seek, Stop and al
 
 The subsequent candidate removes the whole-GPU wait before deleting the AVI player's planar textures. XODK v0.1.11 already retires each texture allocation after the fence for its last draw. The candidate preserves bookmark saving, audio teardown and renderer locking. Its XBE SHA-256 is `698fc9a4a7f9d0c10293ddd63522f90259e37570f1c08988eeb5fa76474827f6`.
 
+The operator ended the candidate run on December 12. After the feature, both short movies reached the requested seek, closed and returned Home. Both cycles completed the two LAN tracks, local track skip and local Stop. At the two short-movie closes Kodi reported 66,384 KiB free each time. These two cycles leave the original cycle-22 failure unresolved. The console exited to Redux and the isolated test skin was restored.
+
+On a separate short hardware check, the player released its RGBA staging vector on file close. The former clear operation retained the allocation until player destruction or reallocation. A synthetic 352 × 288 MPEG-1 clip used a 405,504-byte frame, decoded 195 frames and stopped. A local MP3 then opened, decoded 351,232 PCM frames and stopped. These are application buffer bytes. Whole-system RAM savings and any relationship to Games preview memory remain unmeasured.
+
 The full HTTP run logged about 148 minutes of player elapsed time for 102 minutes of media. Natural EOF and the decoder totals establish completion; retail real-time pacing remains open. The memory-release regression now has matched stock and patched results from a physical 128 MiB Xbox. [Physical hardware measurements](../xodk-hardware/RESULTS.md) [XODK contribution queue](../../XODK-UPSTREAM-CANDIDATES.md) · [Separate NXDK runtime investigations](../../NXDK-UPSTREAM-CANDIDATES.md)
 
 ### Event wakes and idle synopsis refresh

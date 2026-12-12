@@ -351,7 +351,9 @@ bool CNXDKPlayer::CloseFile(bool reopen)
   m_file.Close();
   m_width = m_height = m_rate = 0;
   m_duration = 0;
-  m_pixels.clear();
+  // A reused player can switch from RGBA video to audio-only or planar playback.
+  // Release the previous frame's backing storage when the file closes.
+  std::vector<uint8_t>().swap(m_pixels);
   m_frameReady = m_frameDirty = false;
 #ifdef XODK
   if (wasPlaying)
