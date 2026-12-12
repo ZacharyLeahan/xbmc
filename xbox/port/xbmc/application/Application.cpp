@@ -782,6 +782,16 @@ bool CApplication::OnAction(const CAction &action)
   const auto player = GetComponent<CApplicationPlayer>();
   if (player->IsPlaying())
   {
+    if (player->IsPlayingAudio())
+    {
+      if (action.GetID() == ACTION_PREV_ITEM && player->CanSeek() && GetTime() > ACTION_PREV_ITEM_THRESHOLD)
+      {
+        player->SeekTime(0);
+        return true;
+      }
+      if (CServiceBroker::GetPlaylistPlayer().OnAction(action))
+        return true;
+    }
     if (action.GetID() == ACTION_STOP)
     {
       StopPlaying();
@@ -1376,7 +1386,7 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
     CLog::Log(LOGERROR, "Playback failed: {}", item.GetPath());
 #ifndef KODI_XBOX_TEST_MOVIE
     if (item.IsAudio())
-      HELPERS::ShowOKDialogText(CVariant{"Music playback unavailable"}, CVariant{"Choose a local MP3 file. See kodi.log for details."});
+      HELPERS::ShowOKDialogText(CVariant{"Music playback unavailable"}, CVariant{"Check that the MP3 file or its network source is available."});
     else HELPERS::ShowOKDialogText(CVariant{"Playback unavailable"},
 #ifdef KODI_XBOX_FFMPEG
         CVariant{"Choose a local MPEG-1 or MPEG-2 program stream with MP2 audio, an H.264/AAC MP4, or an Xvid/MP3 AVI. "
@@ -1523,7 +1533,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
     const char* event = paused ? "OnPause" :
         message.GetMessage() == GUI_MSG_PLAYBACK_STARTED ? "OnPlay" : "OnResume";
     CVariant data;
-    data["player"]["playerid"] = PLAYLIST::TYPE_VIDEO;
+    data["player"]["playerid"] = m_itemCurrentFile->IsAudio() ? PLAYLIST::TYPE_MUSIC : PLAYLIST::TYPE_VIDEO;
     data["player"]["speed"] = paused ? 0 : 1;
     CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, event, m_itemCurrentFile, data);
     return true;
@@ -1534,13 +1544,18 @@ bool CApplication::OnMessage(CGUIMessage& message)
     // A replacement file can already be playing when an old stop message arrives.
     if (!GetComponent<CApplicationPlayer>()->IsPlaying())
     {
-      GetComponent<CApplicationPlayer>()->ClosePlayer();
-      CServiceBroker::GetJobManager()->UnPauseJobs();
+      const bool ended = message.GetMessage() == GUI_MSG_PLAYBACK_ENDED;
 #ifdef KODI_XODK_APPLICATION
       CVariant data;
-      data["end"] = message.GetMessage() == GUI_MSG_PLAYBACK_ENDED;
+      data["end"] = ended;
       CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnStop", m_itemCurrentFile, data);
 #endif
+      auto& playlists = CServiceBroker::GetPlaylistPlayer();
+      if (ended && m_itemCurrentFile->IsAudio() && playlists.GetCurrentPlaylist() == PLAYLIST::TYPE_MUSIC &&
+          playlists.PlayNext(1, true))
+        return true;
+      GetComponent<CApplicationPlayer>()->ClosePlayer();
+      CServiceBroker::GetJobManager()->UnPauseJobs();
       PlaybackCleanup();
       ResetCurrentItem();
     }

@@ -49,9 +49,10 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
     if (!StringUtils::EndsWithNoCase(mediaName, ".avi") &&
         !StringUtils::EndsWithNoCase(mediaName, ".mp4") &&
         !StringUtils::EndsWithNoCase(mediaName, ".mpg") &&
-        !StringUtils::EndsWithNoCase(mediaName, ".mpeg"))
+        !StringUtils::EndsWithNoCase(mediaName, ".mpeg") &&
+        !StringUtils::EndsWithNoCase(mediaName, ".mp3"))
     {
-      CLog::Log(LOGERROR, "Xbox HTTP movie playback requires an AVI, MP4 or MPEG program stream");
+      CLog::Log(LOGERROR, "Xbox HTTP playback requires AVI, MP4, MPEG program stream or MP3");
       return false;
     }
   }
@@ -68,7 +69,7 @@ bool CNXDKPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options)
   double fps = 0;
   m_failed = false;
   bool opened;
-  if (StringUtils::EndsWithNoCase(path, ".mp3"))
+  if (StringUtils::EndsWithNoCase(mediaName, ".mp3"))
   {
     m_music = std::make_shared<CXboxMusic>();
     opened = !options.videoOnly && m_music->Open(path, *this);

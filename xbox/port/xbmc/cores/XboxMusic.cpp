@@ -14,8 +14,17 @@ namespace
 std::atomic<unsigned> levels{0};
 size_t Read(void* context, void* out, size_t size)
 {
-  const auto n = static_cast<XFILE::CFile*>(context)->Read(out, size);
-  return n > 0 ? static_cast<size_t>(n) : 0;
+  // dr_mp3 treats a short read as EOF. HTTP can return a partial TCP segment.
+  auto& file = *static_cast<XFILE::CFile*>(context);
+  size_t total = 0;
+  while (total < size)
+  {
+    const auto count = file.Read(static_cast<uint8_t*>(out) + total, size - total);
+    if (count <= 0)
+      break;
+    total += static_cast<size_t>(count);
+  }
+  return total;
 }
 drmp3_bool32 Seek(void* context, int offset, drmp3_seek_origin origin)
 {

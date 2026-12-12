@@ -56,7 +56,9 @@ Kodi opened its own ngrok SSH tunnel. Over public HTTPS, the Python MCP client d
 
 ## Music playback
 
-🟡 **Local MP3 and full-screen visualisation.** On a 128 MiB xemu guest, a 44.1 kHz stereo MP3 opened Omega’s Visualisation window with **Switch to visualisation on playback** enabled. Framebuffer captures showed the upper and lower meters responding to their respective channel and clearing during silence. Back returned to Home during playback. A second run with the switch disabled played the track in the browser. Physical Xbox audio output and controller navigation remain unverified. [Playback instructions](SCREENSAVERS.md#play-an-mp3-with-stereo-levels)
+**MP3 albums on the physical Xbox.** The December 11 test used two generated 18-second, 44.1 kHz stereo MP3 tracks in an M3U playlist. HDMI audio on a 128 MiB Xbox contained the first track’s 440 Hz tone followed by the second track’s 880 Hz tone. This passed with both local file paths and LAN HTTP URLs. During the local album, the Programs window was visible and the second tone played while browsing. During the LAN album, pause silenced the capture and resume restored the first tone before the track handoff. Before the playlist fix, the same local fixture played 18 seconds of the first tone and then went silent.
+
+On the physical Xbox’s Visualisation screen, controller A paused and resumed the first LAN track. D-pad Up advanced to the second track early. The HDMI recording contained five seconds of 440 Hz, twelve seconds of silence, another second of 440 Hz, then 880 Hz. The LAN host received a request for the second MP3 during the skip. On a 128 MiB xemu guest, frame captures also showed the upper and lower meters responding to their respective channels and clearing during silence. With automatic visualisation enabled, Back returned to Home during playback. With it disabled, the song started in the browser. [Playback instructions](SCREENSAVERS.md#play-an-mp3-with-stereo-levels)
 
 ## Startup
 

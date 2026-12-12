@@ -38,7 +38,7 @@ The newer XODK Games launcher reused an installed Emustation pairing to start a 
 | **🔍 Unverified** | **5 · UnRARX/archive VFS and libcdio** | A browsable data disc establishes filesystem access. Archive browsing, CD track enumeration and disc information through the proposed libraries require separate tests. |
 | **⬜ Open** | **6 · Python, binary add-ons and on-demand libraries** | The comparison build has no demonstrated workflow for running a Python add-on, loading a visualization, screensaver or PVR binary, or reclaiming memory by unloading a library. |
 | **✅ Covered for tested formats** | **7 · FFmpeg and movie playback** | The Xbox player decodes MPEG-4 Part 2/MP3 AVI through FFmpeg and progressive MPEG-2/MP2 program streams through Koos’s decoder. Physical footage confirms local movie playback with stereo sound. The original roadmap proposed a DVDPlayer backport. This implementation uses a dedicated Xbox player. [Player](port/xbmc/cores/NXDKPlayer.cpp) · [Codec build and tests](BLURAY-ENCODING.md) |
-| **⬜ Open** | **7 · Music playback through PAPlayer** | A movie soundtrack exercises a different path. Standalone music browsing, playback and track transitions through PAPlayer still need implementation or demonstration. |
+| **✅ Covered for local and LAN MP3 albums** | **7 · Music playback through PAPlayer** | Kodi selects its music player and the Xbox port decodes MP3 through dr_mp3. A 128 MiB Xbox played both tracks of a local album while browsing and both tracks of a LAN album with a pause and resume. HDMI audio identified each track. [Music test](OMEGA-PARITY.md#music-playback) · [Xbox player selection](port/xbmc/cores/playercorefactory/PlayerCoreConfig.cpp) |
 
 ## Open issues and the original project's stability concerns
 
