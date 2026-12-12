@@ -87,6 +87,12 @@ The last successful poll arrived at 23:59:59, after 2 h 21 min 19 s of monitorin
 
 A separate 128 MiB xemu guest ran the short-movie and album sequence with the same XBE and fixtures. Its last usable application log, at 4 h 10 min elapsed, contained 136 movie seeks, 407 player closes and 270 full-length MP3 decodes. The log contained no movie decoder error or playback-clock stall. This comparison skipped the long feature and used a separate guest profile. It did not reproduce the retail freeze.
 
+#### Stop timing on the physical Xbox
+
+On December 12 an instrumented build ran an accelerated movie, seek, Stop and album sequence for one hour. All 142 movie seeks reached Stop and completed teardown. Between the bookmark callback returning and the source closing, audio-stream destruction took a median 54 ms and a maximum 65 ms. Renderer release took at most 1 ms on those successful stops. The diagnostic did not reproduce the original freeze or identify the operation that hung.
+
+The subsequent candidate removes the whole-GPU wait before deleting the AVI player's planar textures. XODK v0.1.11 already retires each texture allocation after the fence for its last draw. The candidate preserves bookmark saving, audio teardown and renderer locking. Its XBE SHA-256 is `698fc9a4a7f9d0c10293ddd63522f90259e37570f1c08988eeb5fa76474827f6`.
+
 The full HTTP run logged about 148 minutes of player elapsed time for 102 minutes of media. Natural EOF and the decoder totals establish completion; retail real-time pacing remains open. The memory-release regression now has matched stock and patched results from a physical 128 MiB Xbox. [Physical hardware measurements](../xodk-hardware/RESULTS.md) [XODK contribution queue](../../XODK-UPSTREAM-CANDIDATES.md) · [Separate NXDK runtime investigations](../../NXDK-UPSTREAM-CANDIDATES.md)
 
 ### Event wakes and idle synopsis refresh

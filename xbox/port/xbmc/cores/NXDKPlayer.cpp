@@ -623,7 +623,8 @@ void CNXDKPlayer::FlushRenderer()
   if (m_mp4 && m_mp4->HasPlanarTextures())
   {
     std::unique_lock<CCriticalSection> lock(CServiceBroker::GetWinSystem()->GetGfxContext());
-    glFinish();
+    // XODK retires deleted GL textures after their last GPU fence. Waiting
+    // for the entire GPU here also blocks the dashboard thread on Stop.
     m_mp4->ReleasePlanarTextures();
   }
 #endif
