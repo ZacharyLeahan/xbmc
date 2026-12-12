@@ -778,15 +778,7 @@ bool CGUIWindowPrograms::GetFilteredItems(const std::string& filter, CFileItemLi
   const auto& filters = items.IsPath("consoles://library/snes/") ? m_snesFilters : m_gameFilters;
   const bool baseFiltered = CGUIMediaWindow::GetFilteredItems(filter, items);
   if (items.IsPath("consoles://platforms/get/"))
-  {
-    CFileItemList available;
-    for (const auto& item : items)
-      if (item->GetProperty("native.availability").asString() == "Available to install")
-        available.Add(item);
-    items.ClearItems();
-    items.Append(available);
-    return true;
-  }
+    return baseFiltered;
   const bool custom = !items.IsPath(GameSystemsPath) &&
       (items.IsPath("xboxgames://installed/") || URIUtils::IsProtocol(items.GetPath(), "consoles")) &&
       (std::any_of(filters.begin(), filters.end(), [](const auto& field) { return !field.empty(); }) ||
@@ -1414,8 +1406,9 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
     OnFilterItems("");
     return true;
   }
-  if (!changeVersion && fromWall && pItem->GetProperty("native.availability").asString() == "Update available" &&
-      m_gameFilters[AVAILABILITY] == Selections{"Update available"})
+  const bool discovery = pItem->GetProperty("native.discovery").asBoolean();
+  if (!changeVersion && pItem->GetProperty("native.availability").asString() == "Update available" &&
+      (discovery || (fromWall && m_gameFilters[AVAILABILITY] == Selections{"Update available"})))
   {
     auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
     if (!dialog) return false;
@@ -1453,7 +1446,7 @@ bool CGUIWindowPrograms::LaunchLibraryGame(const CFileItemPtr& pItem, bool fromW
   {
     Ports::RefreshStatus(*pItem);
     const bool ready = pItem->GetProperty("native.ready").asBoolean();
-    bool usePort = ready && preferredPort;
+    bool usePort = discovery || (ready && preferredPort);
     if (changeVersion && ready)
     {
       auto* versions = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);

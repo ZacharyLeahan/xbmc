@@ -155,7 +155,7 @@ async function page(offset, version) {
   }
   status(total ? "" : pictures ? (folders.length?"This folder has no pictures.":"No picture sources are configured on this Xbox.") : movies ? "Your movie library is empty." : collection==="recent" ?
     "Games you play on this Xbox will appear here." : collection==="get" ?
-    "No more games available to install." : collection==="search" ? "No matching games on this Xbox." : "Your game library is empty.");
+    "No catalog games are available for this Xbox library." : collection==="search" ? "No matching games on this Xbox." : "Your game library is empty.");
   byId("actions").replaceChildren();
   if (offset+rows.length<total && rows.length) {
     const more=button("Show more",async()=>{

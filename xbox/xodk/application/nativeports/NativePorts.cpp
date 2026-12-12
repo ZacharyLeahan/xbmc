@@ -618,6 +618,11 @@ void RefreshStatus(CFileItem& tile)
     else
       tile.ClearProperty("native.secondary");
   }
+  if (tile.GetProperty("native.discovery").asBoolean())
+  {
+    if (badge.empty()) badge = availability;
+    tile.SetSpecialSort(availability == "Installed" || !Compatible(*r) ? SortSpecialOnBottom : SortSpecialNone);
+  }
   if (!Compatible(*r))
   {
     badge = fmt::format("Requires {} MB Xbox", r->minimumMiB);

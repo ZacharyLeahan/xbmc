@@ -709,6 +709,14 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
       {
         const auto& origin = game->GetProperty("game.platform").asString();
         if (picker) platforms.insert(origin);
+        else if (discovery)
+        {
+          if (!game->HasProperty("native.availability")) continue;
+          // The Get games badge and priority belong only to this collection.
+          auto entry = std::make_shared<CFileItem>(*game);
+          entry->SetProperty("native.discovery", true);
+          items.Add(entry);
+        }
         else if (all || platform == origin) items.Add(game);
       }
       if (!picker)
@@ -728,6 +736,17 @@ bool XFILE::CConsoleDirectory::ReadDirectory(const CURL& url, CFileItemList& ite
         }
       }
     }
+#ifdef KODI_XODK_APPLICATION
+    if (discovery)
+    {
+      // Kodi keeps the relative order of two items with the same special priority.
+      for (const auto& item : items) item->SetSpecialSort(SortSpecialNone);
+      items.ClearSortState();
+      items.Sort(SortByLabel, SortOrderAscending);
+      for (const auto& item : items) KODI::Xbox::NativePorts::RefreshStatus(*item);
+      items.ClearSortState();
+    }
+#endif
     items.SetLabel(picker ? "Platforms" : discovery ? "Get games" : all ? "All games" : platform);
     items.SetContent(picker ? "gameplatforms" : "games");
     if (picker)

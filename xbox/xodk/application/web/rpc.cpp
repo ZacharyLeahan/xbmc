@@ -350,15 +350,13 @@ Json HomeGames(const Json& args, bool launch)
   int count = 0;
   for (const auto& item : games)
   {
-    if (item->m_bIsFolder || (collection == "get" ?
-        item->GetProperty("native.availability").asString() != "Available to install" :
-        item->GetProperty("native.catalogonly").asBoolean())) continue;
+    if (item->m_bIsFolder || (collection != "get" && item->GetProperty("native.catalogonly").asBoolean())) continue;
     if (collection == "recent" && count == 12) break;
     if (launch && item->GetPath() == wanted)
     {
       auto& manager = CServiceBroker::GetGUI()->GetWindowManager();
       if (manager.HasModalDialog(false)) throw -32101;
-      CGUIMessage msg(CGUIWindowPrograms::WebPlayGame, 0, 0, collection == "get" && !item->GetProperty("native.standalone").asBoolean(), 0, item);
+      CGUIMessage msg(CGUIWindowPrograms::WebPlayGame, 0, 0, 0, 0, item);
       manager.SendThreadMessage(msg, WINDOW_PROGRAMS);
       return "OK";
     }
