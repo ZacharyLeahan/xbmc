@@ -4,14 +4,13 @@ const collections = {recent:"Recently played",all:"All games",get:"Get games"};
 const icons = {games:"games",movies:"movies",pictures:"pictures",favorites:"favourites",addons:"addons",weather:"weather"};
 let sections = [], active, collection, folders = [], generation = 0, requestId = 0, launching = false;
 const gamePages = new Map();
-let searchTitles = [];
-
-function queryGames(action, title, offset, limit) {
-  return rpc("Xbox.Games", {action, filters:{title}, offset, limit});
-}
+let appliedSearch;
+const fieldLabels = {platform:"Console", year:"Year", publisher:"Publisher", developer:"Developer", genre:"Genre", title:"Game"};
 
 async function searchPage(offset) {
-  const {games, total} = await queryGames("show_results", searchTitles, offset, 24);
+  const {field, value} = appliedSearch;
+  const filters = {[field]:field === "title" ? titleVariants(value) : [value]};
+  const {games, total} = await rpc("Xbox.Games", {action:"show_results", filters, offset, limit:24});
   return {total,items:games.map(game => ({id:game.game_id,label:game.title,art:game.art}))};
 }
 
@@ -23,9 +22,8 @@ function titleVariants(text) {
   return [...new Set([title, title.replace(/[- ]/g,""), title.replace(/ /g,"-"), title.replace(/-/g," ")])].filter(Boolean);
 }
 
-function findGames(title) {
-  if (!title.trim()) return;
-  searchTitles = titleVariants(title);
+function findGames(selection) {
+  appliedSearch = selection;
   byId("finder").close();
   if (location.hash === "#home/games/search") render(); else navigate("games","search");
 }
@@ -164,11 +162,11 @@ async function render() {
   const selected=sections.find(s=>s.id===section) || sections[0];
   if (!selected) {status("No Home sections are enabled in Kodi.");return;}
   active=selected.id;collection=Object.prototype.hasOwnProperty.call(collections,list)?list:"recent";
-  if (active==="games" && list==="search" && searchTitles.length) collection="search";
+  if (active==="games" && list==="search" && appliedSearch) collection="search";
   byId("findGames").hidden=active!=="games";
   document.title=selected.label+" \u00b7 Kodi";
   byId("title").textContent=selected.label;
-  byId("heading").textContent=collection==="search"?searchTitles[0]:active==="games"?collections[collection]:active==="movies"?"Movies":"";
+  byId("heading").textContent=collection==="search"?(appliedSearch.field === "title" ? appliedSearch.value : appliedSearch.value + " · " + fieldLabels[appliedSearch.field]):active==="games"?collections[collection]:active==="movies"?"Movies":"";
   for (const b of document.querySelector("nav").children) {
     if (b.dataset.id===active) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
   }
@@ -217,65 +215,96 @@ async function start() {
 }
 byId("closePhoto").onclick=()=>byId("photo").close();
 const finder = byId("finder"), findInput = byId("findTitle");
-let timer, revision = 0, searching = false, queued = false, recognition;
+let searchIndex, searchSession = 0, recognition, defaultSelection;
 
-async function suggest() {
-  if (searching) {queued = true; return;}
-  const version = revision;
-  searching = true;
-  try {
-    const {games, total} = await queryGames("search", titleVariants(findInput.value), 0, 8);
-    if (version !== revision) return;
-    byId("matchCount").textContent = total ? total + (total === 1 ? " match" : " matches") : "No matching games";
-    byId("showMatches").disabled = !total;
-    for (const title of new Set(games.map(game => game.title))) {
-      const choice = button(title, () => {findInput.value = title; findGames(title);});
-      choice.type = "button";
-      byId("matches").append(choice);
-    }
-  } catch (error) {
-    if (version === revision) byId("matchCount").textContent = errorMessage(error);
-  } finally {
-    searching = false;
-    if (queued) {queued = false; suggest();}
-  }
+function positionFinder() {
+  const viewport = window.visualViewport;
+  finder.style.setProperty("--visible-height", (viewport?.height || innerHeight) + "px");
+  finder.style.setProperty("--visible-top", (viewport?.offsetTop || 0) + "px");
 }
 
 function updateSearch() {
-  ++revision;
-  clearTimeout(timer);
-  queued = false;
-  byId("matches").replaceChildren();
-  const hasText = Boolean(findInput.value.trim());
-  byId("showMatches").disabled = !hasText;
-  byId("matchCount").textContent = hasText ? "Searching…" : "";
-  if (hasText) timer = setTimeout(suggest, 220);
+  const query = findInput.value.trim();
+  const title = titleVariants(query)[0] || "";
+  const list = byId("matches");
+  const rows = document.createDocumentFragment();
+  defaultSelection = null;
+  let count = 0;
+  if (query && searchIndex) {
+    const terms = titleVariants(query).map(term => term.toLowerCase());
+    const needle = query.toLowerCase();
+    const ranked = [];
+    let hasTitle = false;
+    for (const [field, entries] of Object.entries(searchIndex)) {
+      for (const {value, lower} of entries) {
+        const match = field === "title" ? terms.some(term => lower.includes(term)) : lower.includes(needle);
+        if (!match) continue;
+        if (field === "title") hasTitle = true;
+        const term = field === "title" ? title.toLowerCase() : needle;
+        const rank = lower === term ? 0 : lower.startsWith(term) ? 1 : 2;
+        ranked.push({field, value, rank});
+      }
+    }
+    ranked.sort((a,b) => a.rank - b.rank || Number(a.field === "title") - Number(b.field === "title") ||
+      a.value.length - b.value.length || a.value.localeCompare(b.value));
+    count = ranked.length;
+    defaultSelection = ranked[0];
+    if (hasTitle && !(defaultSelection.rank === 0 && defaultSelection.field !== "title"))
+      defaultSelection = {field:"title", value:title};
+    for (const entry of ranked.slice(0, 30)) {
+      const choice = button(entry.value, () => findGames(entry));
+      choice.type = "button";
+      const kind = document.createElement("span");
+      kind.className = "matchKind"; kind.textContent = fieldLabels[entry.field];
+      choice.append(kind); rows.append(choice);
+    }
+  }
+  list.replaceChildren(rows);
+  list.scrollTop = 0;
+  byId("showMatches").disabled = !defaultSelection;
+  byId("matchCount").textContent = !searchIndex ? "Loading search…" : !query ? "" :
+    count ? count + (count === 1 ? " suggestion" : " suggestions") : "No matches";
 }
 findInput.oninput = updateSearch;
-byId("findGames").onclick = () => {
-  findInput.value = collection === "search" ? searchTitles[0] : "";
+byId("findGames").onclick = async () => {
+  const session = ++searchSession;
+  findInput.value = collection === "search" ? appliedSearch.value : "";
   byId("voiceHint").textContent = "";
+  searchIndex = null;
+  positionFinder();
   finder.showModal();
+  window.visualViewport?.addEventListener("resize", positionFinder);
+  window.visualViewport?.addEventListener("scroll", positionFinder);
   findInput.focus();
   updateSearch();
+  try {
+    const index = await rpc("Xbox.Games", {action:"search_index"});
+    if (session !== searchSession) return;
+    searchIndex = Object.fromEntries(Object.keys(fieldLabels).map(field =>
+      [field, [...new Set(index[field])].map(value => ({value, lower:value.toLowerCase()}))]));
+    updateSearch();
+  } catch (error) {
+    if (session === searchSession) byId("matchCount").textContent = errorMessage(error);
+  }
 };
 byId("closeFind").onclick = () => finder.close();
 finder.onclose = () => {
-  ++revision;
-  clearTimeout(timer);
-  queued = false;
+  ++searchSession;
+  searchIndex = null;
+  window.visualViewport?.removeEventListener("resize", positionFinder);
+  window.visualViewport?.removeEventListener("scroll", positionFinder);
   recognition?.abort();
   recognition = null;
 };
 byId("findForm").onsubmit = event => {
   event.preventDefault();
-  if (!byId("showMatches").disabled) findGames(findInput.value);
+  if (defaultSelection) findGames(defaultSelection);
 };
 byId("voice").onclick = () => {
   if (recognition) {recognition.stop(); return;}
   findInput.focus();
   const hint = byId("voiceHint");
-  const keyboardHint = "Use the microphone on your keyboard to dictate a title.";
+  const keyboardHint = "Use the microphone on your keyboard to dictate a search.";
   hint.textContent = keyboardHint;
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Speech || !("processLocally" in Speech.prototype)) return;

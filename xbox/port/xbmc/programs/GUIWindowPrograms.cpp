@@ -626,6 +626,24 @@ nlohmann::json CGUIWindowPrograms::QueryGames(const nlohmann::json& args)
       throw std::runtime_error("Cannot read All games");
     library = &loaded;
   }
+  if (action == "search_index")
+  {
+    // The phone filters this snapshot while typing. Only the final selection updates the TV.
+    Json titles = Json::array();
+    std::array<std::set<std::string, sortstringbyname>, FIELD_COUNT> choices;
+    for (const auto& item : *library)
+    {
+      if (item->m_bIsFolder || !Matches(*item, filters)) continue;
+      titles.push_back(item->GetLabel());
+      for (const auto field : {PLATFORM, YEAR, PUBLISHER, DEVELOPER, GENRE})
+        for (const auto& value : Values(*item, field))
+          if (value != missing) choices[field].insert(value);
+    }
+    Json result = {{"title", std::move(titles)}};
+    for (const auto field : {PLATFORM, YEAR, PUBLISHER, DEVELOPER, GENRE})
+      result[keys[field]] = choices[field];
+    return result;
+  }
   if (action == "filter_values")
   {
     const int field = fieldIndex(args.at("field").get<std::string>());

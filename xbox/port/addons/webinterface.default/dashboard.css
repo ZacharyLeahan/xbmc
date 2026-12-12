@@ -44,8 +44,15 @@ dialog h2{margin:0}
 .magnifier{width:17px;height:17px;border:2px solid;border-radius:50%;position:relative;margin:-4px 4px 0 0}
 .magnifier::after{content:"";position:absolute;width:9px;height:2px;background:currentColor;right:-7px;bottom:-4px;transform:rotate(45deg)}
 .searchbox{display:flex;gap:6px;margin:16px 0 8px}
-#matches{display:grid;max-height:32vh;overflow:auto}
-#matches button{text-align:left;background:transparent;border:0;border-bottom:1px solid #405460;border-radius:0;min-height:44px}
+#finder[open]{position:fixed;inset:auto 0 auto;top:calc(var(--visible-top,0px) + 8px);margin:0 auto;height:min(480px,calc(var(--visible-height,100dvh) - 16px));max-height:none;overflow:auto}
+#findForm{height:100%;display:flex;flex-direction:column}
+#findForm header,.searchbox,#showMatches,#matchCount{flex:none}
+#findForm .searchbox input{font-size:16px}
+#matches{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.matchKind{font-size:12px;color:#a7cadb;margin-left:auto;white-space:nowrap}
+#matchCount{font-size:14px;min-height:20px;margin:6px 0}
+#findForm #matchCount:empty{display:block}
+#matches button{width:100%;display:flex;gap:8px;align-items:center;text-align:left;background:transparent;border:0;border-bottom:1px solid #405460;border-radius:0;min-height:44px}
 #matches button:hover,#matches button:focus-visible{background:#254354}
 #matchCount:empty{display:none}
 #showMatches:disabled{opacity:.5}
