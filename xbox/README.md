@@ -111,11 +111,9 @@ Search and details return `last_played` (Xbox local date and time, or `null` whe
 
 The XODK build reuses Kodi's HTTP listener, JSON parser and main-thread handlers. XbFoundry's [Xbox MCP sample](https://github.com/XbFoundry/xbdk/tree/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/samples/mcp) supplied the request nesting guard. Its [cxxmcp recipe](https://github.com/XbFoundry/xbdk/blob/ff78958951abb7f3b6a5a1fa288f2c66c892fc71/pkgbuilds/cxxmcp/PKGBUILD) builds the tool registry and protocol library for the XBDK toolchain with server-only dependencies.
 
-### Voice search from the phone dashboard
+### Search from the phone dashboard
 
-On the dashboard web page, open **Play → Voice search**. On iPhone, tap the keyboard microphone, say “Show Spider-Man games,” then tap **Show games**. You can also type the request. Browsers with an available local speech recognizer can submit the transcript directly. Keyboard dictation uses the phone's configured keyboard and language settings.
-
-The browser loads a quantized FLAN-T5-small model from the Xbox on the first voice request (about 100 MB). It extracts a title on the phone and calls the LAN MCP `games` tool with `show_results`. The phone displays the games returned by the Xbox while the TV opens the filtered Games wall. **Use game title** searches directly. Enable **Allow LAN MCP dashboard access** under **Settings → Services → Control** for both search modes.
+In Play, tap the magnifying glass and type a game title. Matches update as you type. Tap a title or **Show on Xbox** to see the results on both screens. The microphone enters a title using supported on-device speech recognition or the phone keyboard’s dictation. Search uses the dashboard’s existing JSON-RPC connection.
 
 ### Remote MCP directly from the Xbox
 

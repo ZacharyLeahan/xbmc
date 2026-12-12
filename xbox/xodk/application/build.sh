@@ -27,7 +27,8 @@ llvm-objcopy --strip-debug "$out/xbmc" "$out/kodi-stripped.exe"
 mkdir -p "$out/xiso"
 "$tools/cxbe" "-OUT:$out/xiso/default.xbe" "-TITLE:Kodi Omega XODK" -LIMIT64MB:no "$out/kodi-stripped.exe"
 cp "$XODK_SDK/share/certificates/mozilla_ca_bundle.pem" "$out/xiso/ca_bundle.pem"
+# copy_directory keeps removed assets in incremental packages.
+cmake -E rm -rf "$out/xiso/addons/webinterface.default/voice-v1" "$out/xiso/addons/webinterface.default/voice-worker.js"
 for assets in media system userdata addons; do
   cmake -E copy_directory "$src/$assets" "$out/xiso/$assets"
 done
-python3 "$xbox/tools/prepare_voice_model.py" "$out/xiso/addons/webinterface.default/voice-v1" "$out/voice-cache"

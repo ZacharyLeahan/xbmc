@@ -15,20 +15,27 @@
     <nav aria-label="Dashboard"></nav>
   </aside>
   <main>
-    <div class="titlebar"><h1 id="title">Play</h1><button id="findGames" hidden>Voice search</button></div>
+    <div class="titlebar"><h1 id="title">Play</h1><button id="findGames" aria-label="Search games" title="Search games" hidden><span class="magnifier" aria-hidden="true"></span></button></div>
     <div id="collections" aria-label="Game collections" hidden></div>
     <h2 id="heading">Recently played</h2>
     <p id="status" role="status">Loading your library…</p>
     <div id="grid"></div>
     <div id="actions"></div>
   </main>
-  <dialog id="finder">
+  <div id="launchNotice" role="status" aria-live="polite" aria-atomic="true"></div>
+  <dialog id="finder" aria-labelledby="searchHeading">
     <form id="findForm">
-      <header><h2>Find games on Xbox</h2><button type="button" id="closeFind">Close</button></header>
-      <label for="findTitle" id="findLabel">Game title</label>
-      <input id="findTitle" type="search" maxlength="100" required enterkeyhint="search" placeholder="Spider-Man">
-      <div class="commands"><button type="submit">Show games</button><button id="voice" type="button">Voice search</button></div>
+      <header><h2 id="searchHeading">Search games</h2><button type="button" id="closeFind">Close</button></header>
+      <div class="searchbox">
+        <input id="findTitle" aria-label="Game title" type="search" maxlength="100" enterkeyhint="search" autocomplete="off" placeholder="Search by title">
+        <button id="voice" type="button" aria-label="Dictate a title" title="Dictate a title">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg>
+        </button>
+      </div>
       <p id="voiceHint" role="status"></p>
+      <div id="matches" aria-label="Matching titles"></div>
+      <p id="matchCount" role="status"></p>
+      <button id="showMatches" type="submit" disabled>Show on Xbox</button>
     </form>
   </dialog>
   <dialog id="photo"><button id="closePhoto">Close</button><img id="photoImage" alt=""></dialog>

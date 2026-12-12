@@ -40,8 +40,18 @@ dialog h2{margin:0}
 
 .card{align-self:start}
 .titlebar{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-#findForm label{display:block;margin-top:18px}
-#findTitle{font:inherit;width:100%;padding:10px;margin:6px 0 14px}
+#findGames,#voice{width:44px;height:44px;display:inline-grid;place-items:center;padding:0}
+.magnifier{width:17px;height:17px;border:2px solid;border-radius:50%;position:relative;margin:-4px 4px 0 0}
+.magnifier::after{content:"";position:absolute;width:9px;height:2px;background:currentColor;right:-7px;bottom:-4px;transform:rotate(45deg)}
+.searchbox{display:flex;gap:6px;margin:16px 0 8px}
+#matches{display:grid;max-height:32vh;overflow:auto}
+#matches button{text-align:left;background:transparent;border:0;border-bottom:1px solid #405460;border-radius:0;min-height:44px}
+#matches button:hover,#matches button:focus-visible{background:#254354}
+#matchCount:empty{display:none}
+#showMatches:disabled{opacity:.5}
+#launchNotice:not(:empty){position:fixed;z-index:5;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 18px;border:1px solid #58bad8;border-radius:6px;background:#112d3a;color:white;box-shadow:0 4px 18px #0008;pointer-events:none}
+.card[aria-busy=true] .art{outline:3px solid #58bad8;outline-offset:-3px}
+#findTitle{font:inherit;flex:1;min-width:0;padding:10px}
 #voiceHint:empty{display:none}
 #photo{width:min(92vw,1000px);text-align:right}
 #photoImage{display:block;max-height:75vh;max-width:100%;margin:10px auto 0}
